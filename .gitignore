@@ -1,0 +1,17 @@
+# Godot 4+ specific ignores
+.godot/
+.import/
+
+# Build & export outputs
+build/
+tools/
+*.apk
+*.aab
+*.idsig
+*.keystore
+
+# Temporary & OS files
+*.tmp
+*~
+.DS_Store
+Thumbs.db

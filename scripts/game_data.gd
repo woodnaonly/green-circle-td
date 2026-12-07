@@ -1,0 +1,614 @@
+extends Node
+
+const SAVE_PATH: String = "user://save_v14.dat"
+const BATTLE_SAVE_PATH: String = "user://battle_resume_v14.dat"
+const HMAC_SALT: String = "WarcraftGreenCircleTD_v14_EndlessAbyss2"
+
+const TOWER_ORDER: Array[String] = ["archer", "frost", "poison", "cannon", "lightning", "aura"]
+
+const CHAPTERS: Array[Dictionary] = [
+	{
+		"tier": 0,
+		"name": "第1章 · 翡翠林单环",
+		"name_tw": "第1章 · 翡翠林單環",
+		"name_en": "Ch.1 · Emerald Single Loop",
+		"desc": "经典魔兽单环草地，24座塔基（4处拐角黄金高台）",
+		"desc_tw": "經典魔獸單環草地，24座塔基（4處拐角黃金高台）",
+		"desc_en": "Classic single loop meadow, 24 pads (4 corner VIP pads)",
+		"world_w": 1280.0,
+		"world_h": 720.0,
+		"rec_cp": 950,
+		"start_gold": 260,
+		"hp_mul": 1.82,
+		"monster_cap": 40
+	},
+	{
+		"tier": 1,
+		"name": "第2章 · 诺森德冰环",
+		"name_tw": "第2章 · 諾森德冰環",
+		"name_en": "Ch.2 · Northrend Twin Frost",
+		"desc": "极寒冻土双环走廊，通关解锁每塔第2宝石槽（共12槽）",
+		"desc_tw": "極寒凍土雙環走廊，通關解鎖每塔第2寶石槽（共12槽）",
+		"desc_en": "Twin frost loops; clear W30 to unlock 2nd Gem Slot (12 total)",
+		"world_w": 2560.0,
+		"world_h": 720.0,
+		"rec_cp": 2200,
+		"start_gold": 320,
+		"hp_mul": 3.25,
+		"monster_cap": 46
+	},
+	{
+		"tier": 2,
+		"name": "第3章 · 熔岩深渊环",
+		"name_tw": "第3章 · 熔岩深淵環",
+		"name_en": "Ch.3 · Molten Abyss Triple Loop",
+		"desc": "三环玄武熔岩，中环黄金收益区+右环首领分流道，解锁苦痛1-10阶",
+		"desc_tw": "三環玄武熔岩，中環黃金收益區+右環首領分流道，解鎖苦痛1-10階",
+		"desc_en": "Triple lava loops + Golden Econ Zone + Split Boss Lane; unlocks Ascension 1-10",
+		"world_w": 4480.0,
+		"world_h": 720.0,
+		"rec_cp": 4200,
+		"start_gold": 380,
+		"hp_mul": 4.55,
+		"monster_cap": 52
+	}
+]
+
+const TOWERS: Dictionary = {
+	"archer": {
+		"name": "神箭塔", "name_tw": "神箭塔", "name_en": "Archer Tower",
+		"cost": 85, "up_cost": [75, 140, 280, 540],
+		"dmg": 26.0, "rate": 0.52, "range": 235.0,
+		"color": Color(0.32, 0.86, 0.42),
+		"sprite": "res://assets/sprites/towers/tower_archer.png",
+		"turret": "res://assets/sprites/towers/turret_archer.png",
+		"branches": [
+			{"id": "sniper", "name": "鹰眼狙击", "name_tw": "鷹眼狙擊", "name_en": "Deadeye Sniper", "desc": "射程+35%，高暴击与护甲穿透", "desc_tw": "射程+35%，高暴擊與護甲穿透", "desc_en": "+35% Range, high Crit & Armor Pierce"},
+			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "同时齐射3支箭矢压制怪群", "desc_tw": "同時齊射3支箭矢壓制怪群", "desc_en": "Fires 3 arrows per volley"}
+		]
+	},
+	"frost": {
+		"name": "寒冰塔", "name_tw": "寒冰塔", "name_en": "Frost Tower",
+		"cost": 95, "up_cost": [80, 150, 300, 580],
+		"dmg": 20.0, "rate": 0.72, "range": 210.0,
+		"color": Color(0.35, 0.78, 1.0),
+		"sprite": "res://assets/sprites/towers/tower_frost.png",
+		"branches": [
+			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "范围冰环减速50%并概率冰封", "desc_tw": "範圍冰環減速50%並機率冰封", "desc_en": "AoE 50% slow & freeze proc"},
+			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "对减速/冰冻目标造成2.1倍碎冰伤害", "desc_tw": "對減速/冰凍目標造成2.1倍碎冰傷害", "desc_en": "2.1x shatter DMG vs slowed/frozen"}
+		]
+	},
+	"poison": {
+		"name": "剧毒塔", "name_tw": "劇毒塔", "name_en": "Poison Tower",
+		"cost": 95, "up_cost": [80, 150, 300, 580],
+		"dmg": 19.0, "rate": 0.66, "range": 215.0,
+		"color": Color(0.55, 0.94, 0.22),
+		"sprite": "res://assets/sprites/towers/tower_poison.png",
+		"branches": [
+			{"id": "venom_lord", "name": "腐化蚀骨", "name_tw": "腐化蝕骨", "name_en": "Corrosive Venom", "desc": "叠毒破甲并施加14秒强效禁疗", "desc_tw": "疊毒破甲並施加14秒強效禁療", "desc_en": "Armor shred DoT + 14s Anti-Heal"},
+			{"id": "plague_cloud", "name": "瘟疫毒雾", "name_tw": "瘟疫毒霧", "name_en": "Plague Miasma", "desc": "溅射毒云，死亡怪物引爆传染", "desc_tw": "濺射毒雲，死亡怪物引爆傳染", "desc_en": "Splash poison & death contagion"}
+		]
+	},
+	"cannon": {
+		"name": "重炮塔", "name_tw": "重砲塔", "name_en": "Siege Cannon",
+		"cost": 115, "up_cost": [95, 175, 340, 650],
+		"dmg": 46.0, "rate": 1.12, "range": 225.0,
+		"color": Color(1.0, 0.56, 0.20),
+		"sprite": "res://assets/sprites/towers/tower_cannon.png",
+		"turret": "res://assets/sprites/towers/turret_cannon.png",
+		"branches": [
+			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "超大溅射半径并分裂子炸弹", "desc_tw": "超大濺射半徑並分裂子炸彈", "desc_en": "Huge AoE splash + cluster bombs"},
+			{"id": "siege_breaker", "name": "震地巨炮", "name_tw": "震地巨砲", "name_en": "Earthshaker", "desc": "高额破甲重击并概率震晕目标", "desc_tw": "高額破甲重擊並機率震暈目標", "desc_en": "Heavy armor crush + stun proc"}
+		]
+	},
+	"lightning": {
+		"name": "雷霆塔", "name_tw": "雷霆塔", "name_en": "Lightning Spire",
+		"cost": 110, "up_cost": [90, 170, 330, 630],
+		"dmg": 34.0, "rate": 0.78, "range": 230.0,
+		"color": Color(0.62, 0.52, 1.0),
+		"sprite": "res://assets/sprites/towers/tower_lightning.png",
+		"branches": [
+			{"id": "chain_storm", "name": "狂雷闪电链", "name_tw": "狂雷閃電鏈", "name_en": "Tempest Chain", "desc": "弹跳6个目标，感电易伤+20%", "desc_tw": "彈跳6個目標，感電易傷+20%", "desc_en": "6 bounces + 20% shock vulnerability"},
+			{"id": "thunder_orb", "name": "天罚雷神", "name_tw": "天罰雷神", "name_en": "Wrath Conduit", "desc": "高频天雷轰击精英与飞行魔物", "desc_tw": "高頻天雷轟擊精英與飛行魔物", "desc_en": "Rapid smite vs elites & flyers"}
+		]
+	},
+	"aura": {
+		"name": "战鼓光环塔", "name_tw": "戰鼓光環塔", "name_en": "War Drum Aura",
+		"cost": 110, "up_cost": [90, 160, 330, 640],
+		"dmg": 14.0, "rate": 0.95, "range": 245.0,
+		"color": Color(1.0, 0.82, 0.28),
+		"sprite": "res://assets/sprites/towers/tower_aura.png",
+		"branches": [
+			{"id": "war_drum", "name": "嗜血战鼓", "name_tw": "嗜血戰鼓", "name_en": "Bloodlust Drums", "desc": "周围友塔伤害+28%、攻速+22%", "desc_tw": "周圍友塔傷害+28%、攻速+22%", "desc_en": "Nearby towers +28% DMG & +22% SPD"},
+			{"id": "gold_totem", "name": "财神圣坛", "name_tw": "財神聖壇", "name_en": "Fortune Totem", "desc": "周围击杀赏金+24%，攻击暴击率+12%", "desc_tw": "周圍擊殺賞金+24%，攻擊暴擊率+12%", "desc_en": "Nearby +24% Bounty & +12% Crit"}
+		]
+	}
+}
+
+const MYTHIC_TOWERS: Dictionary = {
+	"frost_dragon": {
+		"p1": "frost", "p2": "lightning", "cost": 880,
+		"name": "冰霜巨龙栖木", "name_tw": "冰霜巨龍棲木", "name_en": "Frost Wyrm Roost",
+		"dmg": 325.0, "rate": 0.58, "range": 300.0,
+		"color": Color(0.38, 0.88, 1.0),
+		"sprite": "res://assets/sprites/towers/tower_frost_dragon.png",
+		"desc": "寒冰+雷霆合体：冰雷吐息连锁5目标并深度冻结",
+		"desc_tw": "寒冰+雷霆合體：冰雷吐息連鎖5目標並深度凍結",
+		"desc_en": "Frost+Lightning: Chain cryo-lightning breath across 5 foes"
+	},
+	"plague_doom": {
+		"p1": "poison", "p2": "cannon", "cost": 920,
+		"name": "瘟疫末日巨炮", "name_tw": "瘟疫末日巨砲", "name_en": "Plague Doom Cannon",
+		"dmg": 410.0, "rate": 0.82, "range": 295.0,
+		"color": Color(0.68, 0.96, 0.24),
+		"sprite": "res://assets/sprites/towers/tower_plague_doom.png",
+		"desc": "剧毒+重炮合体：大范围腐蚀核爆+碎甲+14秒禁疗",
+		"desc_tw": "劇毒+重砲合體：大範圍腐蝕核爆+碎甲+14秒禁療",
+		"desc_en": "Poison+Cannon: Massive corrosive blast, armor shred & 14s anti-heal"
+	},
+	"lunar_temple": {
+		"p1": "archer", "p2": "aura", "cost": 860,
+		"name": "月神裁决圣殿", "name_tw": "月神裁決聖殿", "name_en": "Lunar Judgment Temple",
+		"dmg": 350.0, "rate": 0.54, "range": 320.0,
+		"color": Color(0.95, 0.88, 1.0),
+		"sprite": "res://assets/sprites/towers/tower_lunar_temple.png",
+		"desc": "神箭+光环合体：同时降下5道无视护甲月火真伤并增幅全队",
+		"desc_tw": "神箭+光環合體：同時降下5道無視護甲月火真傷並增幅全隊",
+		"desc_en": "Archer+Aura: 5-target true lunar beams + supreme command aura"
+	},
+	"storm_shrine": {
+		"p1": "archer", "p2": "lightning", "cost": 890,
+		"name": "雷暴神箭祭坛", "name_tw": "雷暴神箭祭壇", "name_en": "Tempest Arrow Shrine",
+		"dmg": 285.0, "rate": 0.46, "range": 310.0,
+		"color": Color(0.56, 0.68, 1.0),
+		"sprite": "res://assets/sprites/towers/tower_storm_shrine.png",
+		"desc": "神箭+雷霆合体：4连齐射×4次跳跃闪电箭雨清场",
+		"desc_tw": "神箭+雷霆合體：4連齊射×4次跳躍閃電箭雨清場",
+		"desc_en": "Archer+Lightning: 4-arrow volley × 4-chain storm arcs"
+	},
+	"cryo_fortress": {
+		"p1": "cannon", "p2": "frost", "cost": 900,
+		"name": "极寒冰爆要塞", "name_tw": "極寒冰爆要塞", "name_en": "Absolute Zero Fortress",
+		"dmg": 395.0, "rate": 0.78, "range": 290.0,
+		"color": Color(0.45, 0.84, 0.98),
+		"sprite": "res://assets/sprites/towers/tower_cryo_fortress.png",
+		"desc": "重炮+寒冰合体：绝对零度重炮轰击，范围冰封与双倍碎冰",
+		"desc_tw": "重砲+寒冰合體：絕對零度重砲轟擊，範圍冰封與雙倍碎冰",
+		"desc_en": "Cannon+Frost: Subzero siege blast freezing packs for 2x shatter"
+	},
+	"wither_altar": {
+		"p1": "poison", "p2": "aura", "cost": 880,
+		"name": "凋零巫毒祭坛", "name_tw": "凋零巫毒祭壇", "name_en": "Wither Voodoo Altar",
+		"dmg": 330.0, "rate": 0.56, "range": 300.0,
+		"color": Color(0.72, 0.42, 0.95),
+		"sprite": "res://assets/sprites/towers/tower_wither_altar.png",
+		"desc": "剧毒+光环合体：330基础+2.8%最大生命真伤光环+全域禁疗增幅",
+		"desc_tw": "劇毒+光環合體：330基礎+2.8%最大生命真傷光環+全域禁療增幅",
+		"desc_en": "Poison+Aura: 330 DMG + 2.8% Max-HP true burn + anti-heal aura"
+	}
+}
+
+const BONDS: Array[Dictionary] = [
+	{"id": "frost_shatter", "req": ["frost", "cannon"], "name": "碎冰重击", "name_tw": "碎冰重擊", "name_en": "Cryo Shatter", "desc": "重炮对减速敌军伤害+25%", "desc_tw": "重砲對減速敵軍傷害+25%", "desc_en": "+25% Cannon DMG vs slowed"},
+	{"id": "storm_hunt", "req": ["archer", "lightning"], "name": "风雷狩猎", "name_tw": "風雷狩獵", "name_en": "Storm Hunt", "desc": "神箭与雷霆攻速+16%", "desc_tw": "神箭與雷霆攻速+16%", "desc_en": "+16% Archer & Lightning SPD"},
+	{"id": "toxic_rot", "req": ["poison", "frost"], "name": "寒毒蚀心", "name_tw": "寒毒蝕心", "name_en": "Venom Chill", "desc": "中毒目标移速额外-12%且毒伤+22%", "desc_tw": "中毒目標移速額外-12%且毒傷+22%", "desc_en": "Poisoned foes -12% spd & +22% DoT"},
+	{"id": "war_volley", "req": ["archer", "aura"], "name": "精灵战歌", "name_tw": "精靈戰歌", "name_en": "Elven Warcry", "desc": "全军暴击率+10%", "desc_tw": "全軍暴擊率+10%", "desc_en": "+10% Global Crit Chance"},
+	{"id": "siege_thunder", "req": ["cannon", "lightning"], "name": "雷火轰鸣", "name_tw": "雷火轟鳴", "name_en": "Thunder Siege", "desc": "溅射与闪电链伤害+18%", "desc_tw": "濺射與閃電鏈傷害+18%", "desc_en": "+18% Splash & Chain DMG"},
+	{"id": "dark_ritual", "req": ["poison", "aura"], "name": "巫毒祭礼", "name_tw": "巫毒祭禮", "name_en": "Voodoo Rite", "desc": "首领与精英承受伤害+16%", "desc_tw": "首領與精英承受傷害+16%", "desc_en": "+16% DMG to Bosses & Elites"}
+]
+
+const HEROES: Dictionary = {
+	"blademaster": {
+		"name": "剑圣 · 萨穆罗", "name_tw": "劍聖 · 薩穆羅", "name_en": "Blademaster Samuro",
+		"role": "近战暴击 / 剑刃风暴", "role_tw": "近戰暴擊 / 劍刃風暴", "role_en": "Melee Crit / Bladestorm",
+		"ult_name": "剑刃风暴", "ult_name_tw": "劍刃風暴", "ult_name_en": "Bladestorm",
+		"dmg": 58.0, "rate": 0.48, "range": 145.0, "speed": 265.0,
+		"portrait": "res://assets/sprites/heroes/hero_blademaster.png",
+		"anim": "res://assets/sprites/heroes/blademaster_anim.png",
+		"color": Color(1.0, 0.36, 0.26)
+	},
+	"archmage": {
+		"name": "大法师 · 安东尼达斯", "name_tw": "大法師 · 安東尼達斯", "name_en": "Archmage Antonidas",
+		"role": "远程奥术 / 辉煌光环减CD", "role_tw": "遠程奧術 / 輝煌光環減CD", "role_en": "Arcane AoE / Cooldown Aura",
+		"ult_name": "奥术流星雨", "ult_name_tw": "奧術流星雨", "ult_name_en": "Arcane Meteor Shower",
+		"dmg": 46.0, "rate": 0.58, "range": 255.0, "speed": 240.0,
+		"portrait": "res://assets/sprites/heroes/hero_archmage.png",
+		"anim": "res://assets/sprites/heroes/archmage_anim.png",
+		"color": Color(0.36, 0.78, 1.0)
+	},
+	"shadow_hunter": {
+		"name": "暗影猎手 · 沃金", "name_tw": "暗影獵手 · 沃金", "name_en": "Shadow Hunter Vol'jin",
+		"role": "弹射巫毒 / 妖术破甲增伤", "role_tw": "彈射巫毒 / 妖術破甲增傷", "role_en": "Glaive Bounce / Hex Vulnerability",
+		"ult_name": "毒蛇守卫图腾阵", "ult_name_tw": "毒蛇守衛圖騰陣", "ult_name_en": "Serpent Ward Totems",
+		"dmg": 49.0, "rate": 0.52, "range": 245.0, "speed": 250.0,
+		"portrait": "res://assets/sprites/heroes/hero_shadow_hunter.png",
+		"anim": "res://assets/sprites/heroes/shadow_hunter_anim.png",
+		"color": Color(0.72, 0.42, 0.98)
+	}
+}
+
+const ENEMIES: Dictionary = {
+	"ghoul": {"name": "食尸鬼", "name_tw": "食屍鬼", "name_en": "Ghoul", "hp": 115.0, "spd": 108.0, "armor": 1.0, "gold": 9, "sprite": "res://assets/sprites/enemies/ghoul_walk.png"},
+	"grunt": {"name": "兽人步兵", "name_tw": "獸人步兵", "name_en": "Orc Grunt", "hp": 180.0, "spd": 94.0, "armor": 3.0, "gold": 12, "sprite": "res://assets/sprites/enemies/grunt_walk.png"},
+	"troll": {"name": "巨魔猎头者", "name_tw": "巨魔獵頭者", "name_en": "Troll Berserker", "hp": 155.0, "spd": 118.0, "armor": 2.0, "gold": 13, "regen": 6.0, "sprite": "res://assets/sprites/enemies/troll_walk.png"},
+	"gargoyle": {"name": "石像鬼(飞行)", "name_tw": "石像鬼(飛行)", "name_en": "Gargoyle (Flyer)", "hp": 150.0, "spd": 130.0, "armor": 2.0, "gold": 14, "flying": true, "sprite": "res://assets/sprites/enemies/gargoyle_walk.png"},
+	"knight": {"name": "重甲死亡骑士", "name_tw": "重甲死亡騎士", "name_en": "Death Knight", "hp": 295.0, "spd": 88.0, "armor": 8.0, "gold": 18, "sprite": "res://assets/sprites/enemies/knight_walk.png"},
+	"shade": {"name": "暗影怨灵", "name_tw": "暗影怨靈", "name_en": "Shadow Shade", "hp": 165.0, "spd": 136.0, "armor": 3.0, "gold": 16, "evasion": 0.16, "sprite": "res://assets/sprites/enemies/shade_walk.png"},
+	"abomination": {"name": "缝合憎恶", "name_tw": "縫合憎惡", "name_en": "Abomination", "hp": 390.0, "spd": 76.0, "armor": 6.0, "gold": 22, "regen": 14.0, "sprite": "res://assets/sprites/enemies/abomination_walk.png"},
+	"goblin_bounty": {"name": "赏金哥布林大王", "name_tw": "賞金哥布林大王", "name_en": "Goblin Bounty King", "hp": 1450.0, "spd": 112.0, "armor": 5.0, "gold": 220, "boss": true, "bounty_boss": true, "sprite": "res://assets/sprites/enemies/goblin_bounty_walk.png"},
+	"infernal": {"name": "地狱火领主", "name_tw": "地獄火領主", "name_en": "Infernal Overlord", "hp": 2200.0, "spd": 76.0, "armor": 8.0, "gold": 190, "boss": true, "sprite": "res://assets/sprites/enemies/infernal_walk.png"},
+	"abom_boss": {"name": "瘟疫缝合暴君", "name_tw": "瘟疫縫合暴君", "name_en": "Plague Stitched Tyrant", "hp": 2750.0, "spd": 72.0, "armor": 9.0, "gold": 230, "regen": 48.0, "boss": true, "sprite": "res://assets/sprites/enemies/abomination_walk.png"},
+	"frost_wyrm": {"name": "冰霜骨龙王", "name_tw": "冰霜骨龍王", "name_en": "Frost Wyrm Monarch", "hp": 3200.0, "spd": 88.0, "armor": 10.0, "gold": 280, "flying": true, "boss": true, "sprite": "res://assets/sprites/enemies/boss_frost_wyrm_walk.png"},
+	"lich_lord": {"name": "巫妖之王 · 冰封统帅", "name_tw": "巫妖之王 · 冰封統帥", "name_en": "Lich Lord of Icecrown", "hp": 4200.0, "spd": 74.0, "armor": 13.0, "gold": 420, "boss": true, "ice_seal": true, "sprite": "res://assets/sprites/enemies/boss_lich_lord_walk.png"}
+}
+
+const RELICS: Array[Dictionary] = [
+	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +18%", "desc_tw": "全塔傷害 +18%", "desc_en": "All Towers +18% DMG"},
+	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +15%", "desc_tw": "全塔攻速 +15%", "desc_en": "All Towers +15% Attack Speed"},
+	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14% 且暴击率 +8%", "desc_tw": "全塔射程 +14% 且暴擊率 +8%", "desc_en": "+14% Range & +8% Crit Chance"},
+	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G", "desc_en": "+20% Kill Gold & +25G Interest Cap"},
+	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英增伤 +28%，穿透 +4", "desc_tw": "對首領與精英增傷 +28%，穿透 +4", "desc_en": "+28% Boss/Elite DMG & +4 Armor Pierce"},
+	{"id": "frost_heart", "name": "凛冬冰晶核", "name_tw": "凜冬冰晶核", "name_en": "Winter Core", "desc": "减速效果增强且对被控敌人增伤 +22%", "desc_tw": "減速效果增強且對被控敵人增傷 +22%", "desc_en": "Stronger Slow & +22% DMG vs Slowed"},
+	{"id": "arcane_tome", "name": "达拉然秘典", "name_tw": "達拉然秘典", "name_en": "Dalaran Tome", "desc": "统帅主动技能伤害 +35% 且冷却 -20%", "desc_tw": "統帥主動技能傷害 +35% 且冷卻 -20%", "desc_en": "+35% Skill DMG & -20% Cooldown"},
+	{"id": "mythic_crown", "name": "诸神合体冠冕", "name_tw": "諸神合體冠冕", "name_en": "Mythic Fusion Crown", "desc": "神话合体神塔伤害 +30% 且合体费 -15%", "desc_tw": "神話合體神塔傷害 +30% 且合體費 -15%", "desc_en": "+30% Mythic DMG & -15% Fusion Cost"}
+]
+
+const ABYSS_BLESSINGS: Array[Dictionary] = [
+	{"id": "abyss_wrath", "abyss": true, "name": "🔥深渊赐福 · 弑神狂怒", "name_tw": "🔥深淵賜福 · 弒神狂怒", "name_en": "🔥Abyss Blessing: Godslayer", "desc": "可叠加：全神塔终伤 +24% 且穿透 +3", "desc_tw": "可疊加：全神塔終傷 +24% 且穿透 +3", "desc_en": "Stackable: +24% Final DMG & +3 Pierce"},
+	{"id": "abyss_starforge", "abyss": true, "name": "🔥深渊赐福 · 星铸神威", "name_tw": "🔥深淵賜福 · 星鑄神威", "name_en": "🔥Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2🔨 神铸锤 + 750G，突破费 -10%", "desc_tw": "可疊加：即刻獲贈 2🔨 神鑄錘 + 750G，突破費 -10%", "desc_en": "Stackable: +2🔨 Hammers, +750G & -10% Star Cost"},
+	{"id": "abyss_chrono", "abyss": true, "name": "🔥深渊赐福 · 永恒极速", "name_tw": "🔥深淵賜福 · 永恆極速", "name_en": "🔥Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +18% 且暴击伤害 +35%", "desc_tw": "可疊加：全軍攻速 +18% 且暴擊傷害 +35%", "desc_en": "Stackable: +18% Attack SPD & +35% Crit DMG"}
+]
+
+const MUTATORS: Array[Dictionary] = [
+	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -6，但击杀赏金 +25% 且灵魂收益 +30%", "desc_tw": "怪物上限 -6，但擊殺賞金 +25% 且靈魂收益 +30%", "desc_en": "-6 Monster Cap, +25% Bounty & +30% Souls"},
+	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +5，结算星尘与钥匙收益 +35%", "desc_tw": "敵軍護甲 +5，結算星塵與鑰匙收益 +35%", "desc_en": "+5 Enemy Armor, +35% Stardust & Key Rewards"},
+	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20%，结算灵魂晶石 +35%", "desc_tw": "敵軍移速 +20%，結算靈魂晶石 +35%", "desc_en": "+20% Enemy Speed, +35% Soul Crystals"}
+]
+
+const TALENTS: Array[Dictionary] = [
+	{"id": "atk_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "火力专精", "name_tw": "火力專精", "name_en": "Firepower Mastery", "desc": "每级全塔基础伤害 +5%", "desc_tw": "每級全塔基礎傷害 +5%", "desc_en": "+5% All Tower DMG per level"},
+	{"id": "econ_mastery", "max": 10, "base_cost": 16, "step_cost": 12, "name": "黄金储备", "name_tw": "黃金儲備", "name_en": "War Chest", "desc": "每级开局金币 +25G 且利息上限 +6G", "desc_tw": "每級開局金幣 +25G 且利息上限 +6G", "desc_en": "+25 Start Gold & +6 Interest Cap/lv"},
+	{"id": "mythic_mastery", "max": 10, "base_cost": 24, "step_cost": 18, "name": "神话共鸣", "name_tw": "神話共鳴", "name_en": "Mythic Resonance", "desc": "每级神话神塔伤害 +7% 且暴击 +1.5%", "desc_tw": "每級神話神塔傷害 +7% 且暴擊 +1.5%", "desc_en": "+7% Mythic DMG & +1.5% Crit/lv"},
+	{"id": "cap_mastery", "max": 8, "base_cost": 22, "step_cost": 18, "name": "环阵扩容", "name_tw": "環陣擴容", "name_en": "Ring Capacity", "desc": "每级场上怪物溢出上限 +2", "desc_tw": "每級場上怪物溢出上限 +2", "desc_en": "+2 Monster Overflow Cap per level"}
+]
+
+const ACHIEVEMENTS: Array[Dictionary] = [
+	{"id": "clear_ch1", "reward_souls": 40, "reward_keys": 1, "name": "翡翠守护者", "name_tw": "翡翠守護者", "name_en": "Emerald Guardian", "desc": "通关第1章第30波", "desc_tw": "通關第1章第30波", "desc_en": "Clear Chapter 1 Wave 30"},
+	{"id": "clear_ch2", "reward_souls": 75, "reward_keys": 2, "name": "诺森德破冰者", "name_tw": "諾森德破冰者", "name_en": "Northrend Breaker", "desc": "通关第2章并解锁双宝石槽", "desc_tw": "通關第2章並解鎖雙寶石槽", "desc_en": "Clear Chapter 2 & unlock 2nd Gem Slot"},
+	{"id": "clear_ch3", "reward_souls": 120, "reward_keys": 3, "name": "熔岩深渊征服者", "name_tw": "熔岩深淵征服者", "name_en": "Molten Conqueror", "desc": "通关第3章并开启苦痛深渊", "desc_tw": "通關第3章並開啟苦痛深淵", "desc_en": "Clear Chapter 3 & unlock Ascension"},
+	{"id": "first_mythic", "reward_souls": 50, "reward_keys": 1, "name": "神话降临", "name_tw": "神話降臨", "name_en": "Mythic Awakening", "desc": "首次合体任意 Lv.6 神话神塔", "desc_tw": "首次合體任意 Lv.6 神話神塔", "desc_en": "Fuse any Lv.6 Mythic God-Tower"},
+	{"id": "endless_40", "reward_souls": 90, "reward_keys": 2, "name": "深渊先锋 (W40)", "name_tw": "深淵先鋒 (W40)", "name_en": "Abyss Vanguard (W40)", "desc": "无尽深渊突破至第 40 波", "desc_tw": "無盡深淵突破至第 40 波", "desc_en": "Reach Wave 40 in Endless Abyss"},
+	{"id": "endless_60", "reward_souls": 180, "reward_keys": 4, "name": "永恒噬魂领主 (W60)", "name_tw": "永恆噬魂領主 (W60)", "name_en": "Eternal Overlord (W60)", "desc": "无尽深渊突破至第 60 波", "desc_tw": "無盡深淵突破至第 60 波", "desc_en": "Reach Wave 60 in Endless Abyss"}
+]
+
+var souls: int = 60
+var stardust: int = 120
+var silver_keys: int = 3
+var gold_keys: int = 2
+var selected_hero: String = "blademaster"
+var hero_stars: Dictionary = {"blademaster": 1, "archmage": 1, "shadow_hunter": 1}
+var talents: Dictionary = {"atk_mastery": 0, "econ_mastery": 0, "mythic_mastery": 0, "cap_mastery": 0}
+var best_waves: Dictionary = {0: 0, 1: 0, 2: 0}
+var max_ascension_unlocked: int = 0
+var selected_ascension: int = 0
+var active_mutators: Array[String] = []
+var mythic_fused_once: bool = false
+var codex_seen: Dictionary = {"ghoul": true, "grunt": true}
+var codex_claimed: Dictionary = {}
+var ach_claimed: Dictionary = {}
+var patrol_last_ts: int = 0
+var carnival_day: int = 1
+var carnival_last_day_key: String = ""
+var carnival_claimed_days: Array[int] = []
+var vault_day_key: String = ""
+var vault_tickets: int = 2
+var highest_endless_title: String = "rank_c"
+
+func _ready() -> void:
+	patrol_last_ts = int(Time.get_unix_time_from_system()) - 1800
+	load_data()
+	_refresh_daily_counters()
+
+func _today_key() -> String:
+	var dt: Dictionary = Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1))]
+
+func _refresh_daily_counters() -> void:
+	var tk: String = _today_key()
+	if vault_day_key != tk:
+		vault_day_key = tk
+		vault_tickets = 2
+	if carnival_last_day_key != tk:
+		if carnival_last_day_key != "" and carnival_claimed_days.has(carnival_day):
+			carnival_day = mini(7, carnival_day + 1)
+
+func is_chapter_unlocked(tier: int) -> bool:
+	if tier <= 0:
+		return true
+	return is_chapter_cleared(tier - 1)
+
+func is_chapter_cleared(tier: int) -> bool:
+	return int(best_waves.get(tier, 0)) >= 30
+
+func get_endless_rank_info(wave: int) -> Dictionary:
+	if wave >= 65:
+		return {"grade": "SSS", "title_key": "rank_sss", "color": Color(1.0, 0.32, 0.36)}
+	if wave >= 55:
+		return {"grade": "SS", "title_key": "rank_ss", "color": Color(1.0, 0.68, 0.18)}
+	if wave >= 45:
+		return {"grade": "S", "title_key": "rank_s", "color": Color(0.76, 0.42, 1.0)}
+	if wave >= 35:
+		return {"grade": "A", "title_key": "rank_a", "color": Color(0.35, 0.80, 1.0)}
+	return {"grade": "B", "title_key": "rank_c", "color": Color(0.72, 0.82, 0.78)}
+
+func record_wave_progress(tier: int, wave: int, ascension_used: int) -> void:
+	var prev: int = int(best_waves.get(tier, 0))
+	if wave > prev:
+		best_waves[tier] = wave
+	if tier == 2 and wave >= 30:
+		if max_ascension_unlocked == 0:
+			max_ascension_unlocked = 1
+		elif ascension_used >= max_ascension_unlocked and max_ascension_unlocked < 10:
+			max_ascension_unlocked = mini(10, ascension_used + 1)
+	if wave >= 35:
+		var order: Array[String] = ["rank_c", "rank_a", "rank_s", "rank_ss", "rank_sss"]
+		var cur_k: String = str(get_endless_rank_info(wave)["title_key"])
+		if order.find(cur_k) > order.find(highest_endless_title):
+			highest_endless_title = cur_k
+	save_data()
+
+func get_combat_power() -> int:
+	var cp: int = 620
+	var h_star: int = int(hero_stars.get(selected_hero, 1))
+	cp += h_star * 240
+	for tid in talents.keys():
+		cp += int(talents[tid]) * 145
+	cp += GemSystem.get_gem_combat_power()
+	return cp
+
+func get_talent_level(tid: String) -> int:
+	return int(talents.get(tid, 0))
+
+func upgrade_talent(tid: String) -> bool:
+	for meta in TALENTS:
+		if str(meta["id"]) == tid:
+			var lv: int = get_talent_level(tid)
+			if lv >= int(meta["max"]):
+				return false
+			var cost: int = int(meta["base_cost"]) + lv * int(meta["step_cost"])
+			if souls < cost:
+				return false
+			souls -= cost
+			talents[tid] = lv + 1
+			save_data()
+			return true
+	return false
+
+func upgrade_hero_star(hid: String) -> bool:
+	var cur: int = int(hero_stars.get(hid, 1))
+	if cur >= 5:
+		return false
+	var cost: int = 45 * cur
+	if souls < cost:
+		return false
+	souls -= cost
+	hero_stars[hid] = cur + 1
+	save_data()
+	return true
+
+func mark_enemy_seen(eid: String) -> void:
+	if not codex_seen.has(eid):
+		codex_seen[eid] = true
+
+func is_achievement_unlocked(aid: String) -> bool:
+	var max_w: int = maxi(int(best_waves.get(0, 0)), maxi(int(best_waves.get(1, 0)), int(best_waves.get(2, 0))))
+	match aid:
+		"clear_ch1":
+			return is_chapter_cleared(0)
+		"clear_ch2":
+			return is_chapter_cleared(1)
+		"clear_ch3":
+			return is_chapter_cleared(2)
+		"first_mythic":
+			return mythic_fused_once
+		"endless_40":
+			return max_w >= 40
+		"endless_60":
+			return max_w >= 60
+	return false
+
+func claim_all_codex() -> int:
+	var count: int = 0
+	for eid in ENEMIES.keys():
+		if bool(codex_seen.get(eid, false)) and not bool(codex_claimed.get(eid, false)):
+			codex_claimed[eid] = true
+			souls += 15
+			stardust += 25
+			count += 1
+	if count > 0:
+		save_data()
+	return count
+
+func claim_achievement(aid: String) -> bool:
+	if bool(ach_claimed.get(aid, false)) or not is_achievement_unlocked(aid):
+		return false
+	for meta in ACHIEVEMENTS:
+		if str(meta["id"]) == aid:
+			ach_claimed[aid] = true
+			souls += int(meta["reward_souls"])
+			gold_keys += int(meta["reward_keys"])
+			save_data()
+			return true
+	return false
+
+func get_patrol_elapsed_sec() -> int:
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	return clampi(now_ts - patrol_last_ts, 0, 43200)
+
+func claim_patrol_rewards() -> Dictionary:
+	var sec: int = get_patrol_elapsed_sec()
+	if sec < 60:
+		return {}
+	var mins: float = float(sec) / 60.0
+	var gain_souls: int = maxi(4, int(round(mins * 0.45)))
+	var gain_dust: int = maxi(10, int(round(mins * 1.1)))
+	var gain_silver: int = 1 if mins >= 25.0 else 0
+	souls += gain_souls
+	stardust += gain_dust
+	silver_keys += gain_silver
+	var gem: Dictionary = {}
+	if mins >= 15.0:
+		gem = GemSystem.roll_gem(1 if mins >= 90.0 else 0)
+	patrol_last_ts = int(Time.get_unix_time_from_system())
+	save_data()
+	return {"souls": gain_souls, "dust": gain_dust, "silver": gain_silver, "gem": gem}
+
+func claim_carnival_today() -> Dictionary:
+	_refresh_daily_counters()
+	if carnival_claimed_days.has(carnival_day):
+		return {}
+	carnival_claimed_days.append(carnival_day)
+	carnival_last_day_key = _today_key()
+	var s_gain: int = 25 + carnival_day * 12
+	var d_gain: int = 40 + carnival_day * 15
+	var k_gain: int = 2 if carnival_day == 7 else 1
+	souls += s_gain
+	stardust += d_gain
+	gold_keys += k_gain
+	var bonus_gem: Dictionary = {}
+	if carnival_day == 3 or carnival_day == 7:
+		bonus_gem = GemSystem.roll_gem(3 if carnival_day == 7 else 2)
+	save_data()
+	return {"day": carnival_day, "souls": s_gain, "dust": d_gain, "gold_keys": k_gain, "gem": bonus_gem}
+
+func _sign_json(json_str: String) -> String:
+	return (json_str + "|" + HMAC_SALT).sha256_text()
+
+func save_data() -> void:
+	var payload: Dictionary = {
+		"lang": I18n.lang,
+		"bgm": AudioManager.bgm_enabled,
+		"sfx": AudioManager.sfx_enabled,
+		"souls": souls,
+		"stardust": stardust,
+		"silver_keys": silver_keys,
+		"gold_keys": gold_keys,
+		"selected_hero": selected_hero,
+		"hero_stars": hero_stars,
+		"talents": talents,
+		"best_waves": {"0": int(best_waves.get(0, 0)), "1": int(best_waves.get(1, 0)), "2": int(best_waves.get(2, 0))},
+		"max_ascension_unlocked": max_ascension_unlocked,
+		"selected_ascension": selected_ascension,
+		"active_mutators": active_mutators,
+		"mythic_fused_once": mythic_fused_once,
+		"codex_seen": codex_seen,
+		"codex_claimed": codex_claimed,
+		"ach_claimed": ach_claimed,
+		"patrol_last_ts": patrol_last_ts,
+		"carnival_day": carnival_day,
+		"carnival_last_day_key": carnival_last_day_key,
+		"carnival_claimed_days": carnival_claimed_days,
+		"vault_day_key": vault_day_key,
+		"vault_tickets": vault_tickets,
+		"highest_endless_title": highest_endless_title,
+		"gems": GemSystem.serialize()
+	}
+	var raw_json: String = JSON.stringify(payload)
+	var wrapper: Dictionary = {"data": raw_json, "sig": _sign_json(raw_json)}
+	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(wrapper))
+		f.close()
+
+func load_data() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		GemSystem.deserialize({})
+		return
+	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var txt: String = f.get_as_text()
+	f.close()
+	var parsed: Variant = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var wrap: Dictionary = parsed
+	var raw_json: String = str(wrap.get("data", ""))
+	var sig: String = str(wrap.get("sig", ""))
+	if raw_json == "" or _sign_json(raw_json) != sig:
+		return
+	var data_var: Variant = JSON.parse_string(raw_json)
+	if typeof(data_var) != TYPE_DICTIONARY:
+		return
+	var d: Dictionary = data_var
+	I18n.set_lang(str(d.get("lang", "zh_cn")))
+	AudioManager.bgm_enabled = bool(d.get("bgm", true))
+	AudioManager.sfx_enabled = bool(d.get("sfx", true))
+	souls = int(d.get("souls", 60))
+	stardust = int(d.get("stardust", 120))
+	silver_keys = int(d.get("silver_keys", 3))
+	gold_keys = int(d.get("gold_keys", 2))
+	selected_hero = str(d.get("selected_hero", "blademaster"))
+	var hs: Dictionary = d.get("hero_stars", {})
+	for k in hero_stars.keys():
+		if hs.has(k):
+			hero_stars[k] = int(hs[k])
+	var tl: Dictionary = d.get("talents", {})
+	for k in talents.keys():
+		if tl.has(k):
+			talents[k] = int(tl[k])
+	var bw: Dictionary = d.get("best_waves", {})
+	for t in [0, 1, 2]:
+		best_waves[t] = int(bw.get(str(t), bw.get(t, 0)))
+	max_ascension_unlocked = int(d.get("max_ascension_unlocked", 0))
+	selected_ascension = clampi(int(d.get("selected_ascension", 0)), 0, max_ascension_unlocked)
+	active_mutators.clear()
+	for m in d.get("active_mutators", []):
+		active_mutators.append(str(m))
+	mythic_fused_once = bool(d.get("mythic_fused_once", false))
+	codex_seen = (d.get("codex_seen", {"ghoul": true}) as Dictionary).duplicate(true)
+	codex_claimed = (d.get("codex_claimed", {}) as Dictionary).duplicate(true)
+	ach_claimed = (d.get("ach_claimed", {}) as Dictionary).duplicate(true)
+	patrol_last_ts = int(d.get("patrol_last_ts", patrol_last_ts))
+	carnival_day = clampi(int(d.get("carnival_day", 1)), 1, 7)
+	carnival_last_day_key = str(d.get("carnival_last_day_key", ""))
+	carnival_claimed_days.clear()
+	for cd in d.get("carnival_claimed_days", []):
+		carnival_claimed_days.append(int(cd))
+	vault_day_key = str(d.get("vault_day_key", ""))
+	vault_tickets = int(d.get("vault_tickets", 2))
+	highest_endless_title = str(d.get("highest_endless_title", "rank_c"))
+	GemSystem.deserialize(d.get("gems", {}))
+
+func has_battle_checkpoint() -> bool:
+	return FileAccess.file_exists(BATTLE_SAVE_PATH)
+
+func save_battle_checkpoint(state: Dictionary) -> void:
+	var raw_json: String = JSON.stringify(state)
+	var wrap: Dictionary = {"data": raw_json, "sig": _sign_json(raw_json)}
+	var f: FileAccess = FileAccess.open(BATTLE_SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(wrap))
+		f.close()
+
+func load_battle_checkpoint() -> Dictionary:
+	if not FileAccess.file_exists(BATTLE_SAVE_PATH):
+		return {}
+	var f: FileAccess = FileAccess.open(BATTLE_SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return {}
+	var txt: String = f.get_as_text()
+	f.close()
+	var parsed: Variant = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	var wrap: Dictionary = parsed
+	var raw_json: String = str(wrap.get("data", ""))
+	if raw_json == "" or _sign_json(raw_json) != str(wrap.get("sig", "")):
+		return {}
+	var st: Variant = JSON.parse_string(raw_json)
+	return st if typeof(st) == TYPE_DICTIONARY else {}
+
+func clear_battle_checkpoint() -> void:
+	if FileAccess.file_exists(BATTLE_SAVE_PATH):
+		DirAccess.remove_absolute(BATTLE_SAVE_PATH)

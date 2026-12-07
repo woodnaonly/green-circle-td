@@ -1,0 +1,143 @@
+extends Node
+
+signal lang_changed(new_lang: String)
+
+var lang: String = "zh_cn"
+
+const LANG_ORDER: Array[String] = ["zh_cn", "zh_tw", "en"]
+
+const DICT: Dictionary = {
+	"game_title": {"zh_cn": "魔兽争霸 · 绿色循环圈 TD", "zh_tw": "魔獸爭霸 · 綠色循環圈 TD", "en": "Warcraft · Green Circle TD"},
+	"version_tag": {"zh_cn": "v14.0 无尽深渊 2.0", "zh_tw": "v14.0 無盡深淵 2.0", "en": "v14.0 Endless Abyss 2.0"},
+	"lang_btn": {"zh_cn": "🌐 简中", "zh_tw": "🌐 繁中", "en": "🌐 EN"},
+	"cp_label": {"zh_cn": "统帅战力", "zh_tw": "統帥戰力", "en": "Combat Power"},
+	"rec_cp": {"zh_cn": "推荐战力", "zh_tw": "推薦戰力", "en": "Rec. CP"},
+	"best_wave": {"zh_cn": "最高波次", "zh_tw": "最高波次", "en": "Best Wave"},
+	"start_campaign": {"zh_cn": "⚔ 出征战役", "zh_tw": "⚔ 出征戰役", "en": "⚔ Start Campaign"},
+	"resume_battle": {"zh_cn": "▶ 继续战局", "zh_tw": "▶ 繼續戰局", "en": "▶ Resume Run"},
+	"direct_endless": {"zh_cn": "🔥 直入无尽", "zh_tw": "🔥 直入無盡", "en": "🔥 Direct Endless"},
+	"direct_endless_locked": {"zh_cn": "🔒 通关W30解锁无尽", "zh_tw": "🔒 通關W30解鎖無盡", "en": "🔒 Clear W30 for Endless"},
+	"goblin_vault": {"zh_cn": "🪙 黄金宝库", "zh_tw": "🪙 黃金寶庫", "en": "🪙 Gold Vault"},
+	"gem_workshop": {"zh_cn": "💎 宝石工坊", "zh_tw": "💎 寶石工坊", "en": "💎 Gem Forge"},
+	"shrine_btn": {"zh_cn": "🏛 统帅神殿", "zh_tw": "🏛 統帥神殿", "en": "🏛 Shrine"},
+	"patrol_btn": {"zh_cn": "⏳ 挂机巡逻", "zh_tw": "⏳ 掛機巡邏", "en": "⏳ Idle Patrol"},
+	"carnival_btn": {"zh_cn": "🎁 七日签到", "zh_tw": "🎁 七日簽到", "en": "🎁 7-Day Sign"},
+	"mutator_btn": {"zh_cn": "☠ 词缀挑战", "zh_tw": "☠ 詞綴挑戰", "en": "☠ Mutators"},
+	"ascension_label": {"zh_cn": "苦痛深渊", "zh_tw": "苦痛深淵", "en": "Ascension"},
+	"asc_tier_fmt": {"zh_cn": "苦痛 %d 阶", "zh_tw": "苦痛 %d 階", "en": "Ascension %d"},
+	"asc_normal": {"zh_cn": "普通难度", "zh_tw": "普通難度", "en": "Normal Mode"},
+	"close": {"zh_cn": "关闭", "zh_tw": "關閉", "en": "Close"},
+	"confirm": {"zh_cn": "确定", "zh_tw": "確定", "en": "Confirm"},
+	"cancel": {"zh_cn": "取消", "zh_tw": "取消", "en": "Cancel"},
+	"claim": {"zh_cn": "领取", "zh_tw": "領取", "en": "Claim"},
+	"claimed": {"zh_cn": "已领取", "zh_tw": "已領取", "en": "Claimed"},
+	"claim_all": {"zh_cn": "🎁 一键全领", "zh_tw": "🎁 一鍵全領", "en": "🎁 Claim All"},
+	"wave_fmt": {"zh_cn": "第 %d / 30 波", "zh_tw": "第 %d / 30 波", "en": "Wave %d / 30"},
+	"wave_endless_fmt": {"zh_cn": "🔥无尽 W%d", "zh_tw": "🔥無盡 W%d", "en": "🔥Endless W%d"},
+	"vault_timer_fmt": {"zh_cn": "🪙宝库 %ds", "zh_tw": "🪙寶庫 %ds", "en": "🪙Vault %ds"},
+	"alive_cap_fmt": {"zh_cn": "👾 场上 %d / %d", "zh_tw": "👾 場上 %d / %d", "en": "👾 Alive %d / %d"},
+	"next_wave": {"zh_cn": "📯 下一波", "zh_tw": "📯 下一波", "en": "📯 Next Wave"},
+	"auto_wave_on": {"zh_cn": "⏩ 连波:开", "zh_tw": "⏩ 連波:開", "en": "⏩ Auto:ON"},
+	"auto_wave_off": {"zh_cn": "⏩ 连波:关", "zh_tw": "⏩ 連波:關", "en": "⏩ Auto:OFF"},
+	"quick_upgrade": {"zh_cn": "⚡ 一键升", "zh_tw": "⚡ 一鍵升", "en": "⚡ Quick Up"},
+	"soul_overdrive": {"zh_cn": "⚡3🔮 圣印超载", "zh_tw": "⚡3🔮 聖印超載", "en": "⚡3🔮 Overdrive"},
+	"summon_bounty": {"zh_cn": "👹 赏金首领", "zh_tw": "👹 賞金首領", "en": "👹 Bounty Boss"},
+	"dps_meter": {"zh_cn": "📊 伤害", "zh_tw": "📊 傷害", "en": "📊 DPS"},
+	"pause_btn": {"zh_cn": "⚙ 菜单", "zh_tw": "⚙ 選單", "en": "⚙ Menu"},
+	"skill_blizzard": {"zh_cn": "❄ 暴风雪", "zh_tw": "❄ 暴風雪", "en": "❄ Blizzard"},
+	"skill_thunder": {"zh_cn": "⚡ 雷霆一击", "zh_tw": "⚡ 雷霆一擊", "en": "⚡ Thunder"},
+	"bullet_time_tip": {"zh_cn": "🎯 拖拽瞄准 · 松手施放", "zh_tw": "🎯 拖拽瞄準 · 鬆手施放", "en": "🎯 Drag to Aim · Release to Cast"},
+	"holy_ready": {"zh_cn": "🛡圣光就绪", "zh_tw": "🛡聖光就緒", "en": "🛡Grace Ready"},
+	"holy_used": {"zh_cn": "🛡圣光已耗", "zh_tw": "🛡聖光已耗", "en": "🛡Grace Used"},
+	"holy_triggered": {"zh_cn": "🛡 圣光庇护触发！净化半数敌军并冰封全场 5 秒！", "zh_tw": "🛡 聖光庇護觸發！淨化半數敵軍並冰封全場 5 秒！", "en": "🛡 Holy Redemption! Purged 50% creeps & froze 5s!"},
+	"holy_recharged": {"zh_cn": "🛡 圣光庇护已重新充能！", "zh_tw": "🛡 聖光庇護已重新充能！", "en": "🛡 Holy Redemption Recharged!"},
+	"build_tower": {"zh_cn": "建造防御塔", "zh_tw": "建造防禦塔", "en": "Build Tower"},
+	"vip_pad_bonus": {"zh_cn": "★黄金高台 (+15%攻速/射程)", "zh_tw": "★黃金高台 (+15%攻速/射程)", "en": "★VIP Highground (+15% SPD/RNG)"},
+	"econ_zone_bonus": {"zh_cn": "🪙黄金收益区 (辅助塔+12%赏金)", "zh_tw": "🪙黃金收益區 (輔助塔+12%賞金)", "en": "🪙Golden Zone (Aura +12% Bounty)"},
+	"link_preview": {"zh_cn": "🔗可连携", "zh_tw": "🔗可連攜", "en": "🔗Linkable"},
+	"upgrade": {"zh_cn": "升级", "zh_tw": "升級", "en": "Upgrade"},
+	"hammer_up": {"zh_cn": "🔨神铸直升", "zh_tw": "🔨神鑄直升", "en": "🔨Hammer Up"},
+	"star_break": {"zh_cn": "★神塔突破", "zh_tw": "★神塔突破", "en": "★Star Break"},
+	"fuse_mythic": {"zh_cn": "🔥神话合体", "zh_tw": "🔥神話合體", "en": "🔥Mythic Fuse"},
+	"sell": {"zh_cn": "出售", "zh_tw": "出售", "en": "Sell"},
+	"confirm_sell": {"zh_cn": "⚠确认出售", "zh_tw": "⚠確認出售", "en": "⚠Confirm Sell"},
+	"ice_sealed_tap": {"zh_cn": "❄点击破冰!", "zh_tw": "❄點擊破冰!", "en": "❄Tap Unfreeze!"},
+	"branch_pick_title": {"zh_cn": "选择 Lv.4 专精流派", "zh_tw": "選擇 Lv.4 專精流派", "en": "Choose Lv.4 Specialization"},
+	"relic_pick_title": {"zh_cn": "选择统帅圣物 / 深渊赐福", "zh_tw": "選擇統帥聖物 / 深淵賜福", "en": "Choose Commander Relic / Abyss Blessing"},
+	"victory_title": {"zh_cn": "🏆 战役凯旋！通关第 30 波", "zh_tw": "🏆 戰役凱旋！通關第 30 波", "en": "🏆 Campaign Victory! Wave 30 Cleared"},
+	"defeat_title": {"zh_cn": "💀 防线崩溃 · 怪物溢出", "zh_tw": "💀 防線崩潰 · 怪物溢出", "en": "💀 Defense Overrun · Monster Cap Reached"},
+	"endless_settle_title": {"zh_cn": "👑 无尽深渊荣耀结算", "zh_tw": "👑 無盡深淵榮耀結算", "en": "👑 Endless Abyss Glorious Settlement"},
+	"vault_settle_title": {"zh_cn": "🪙 哥布林黄金宝库结算", "zh_tw": "🪙 哥布林黃金寶庫結算", "en": "🪙 Goblin Gold Vault Settlement"},
+	"enter_endless": {"zh_cn": "🔥 进入无尽深渊", "zh_tw": "🔥 進入無盡深淵", "en": "🔥 Enter Endless Abyss"},
+	"back_lobby": {"zh_cn": "🏠 返回大厅", "zh_tw": "🏠 返回大廳", "en": "🏠 Back to Lobby"},
+	"retry_battle": {"zh_cn": "🔄 重新挑战", "zh_tw": "🔄 重新挑戰", "en": "🔄 Retry"},
+	"early_settle": {"zh_cn": "🪙 提前结算", "zh_tw": "🪙 提前結算", "en": "🪙 Settle Now"},
+	"resume_game": {"zh_cn": "▶ 继续战斗", "zh_tw": "▶ 繼續戰鬥", "en": "▶ Resume"},
+	"save_and_exit": {"zh_cn": "💾 保存并回大厅", "zh_tw": "💾 保存並回大廳", "en": "💾 Save & Exit"},
+	"bgm_toggle": {"zh_cn": "🎵 音乐", "zh_tw": "🎵 音樂", "en": "🎵 BGM"},
+	"sfx_toggle": {"zh_cn": "🔊 音效", "zh_tw": "🔊 音效", "en": "🔊 SFX"},
+	"preset_a": {"zh_cn": "套装 A", "zh_tw": "套裝 A", "en": "Preset A"},
+	"preset_b": {"zh_cn": "套装 B", "zh_tw": "套裝 B", "en": "Preset B"},
+	"auto_equip": {"zh_cn": "⚡ 一键镶嵌", "zh_tw": "⚡ 一鍵鑲嵌", "en": "⚡ Auto Equip"},
+	"merge_3": {"zh_cn": "✨ 三合一升品", "zh_tw": "✨ 三合一升品", "en": "✨ 3-in-1 Merge"},
+	"reforge_gem": {"zh_cn": "🔄 星尘洗炼 (40★)", "zh_tw": "🔄 星塵洗煉 (40★)", "en": "🔄 Reforge (40★)"},
+	"open_silver": {"zh_cn": "🗝 银箱 ×1", "zh_tw": "🗝 銀箱 ×1", "en": "🗝 Silver ×1"},
+	"open_gold": {"zh_cn": "🔑 金箱 ×1", "zh_tw": "🔑 金箱 ×1", "en": "🔑 Gold ×1"},
+	"open_gold_10": {"zh_cn": "👑 金箱十连", "zh_tw": "👑 金箱十連", "en": "👑 Gold ×10"},
+	"gem_locked_tip": {"zh_cn": "🔒 已锁定，无法洗炼或合成", "zh_tw": "🔒 已鎖定，無法洗煉或合成", "en": "🔒 Locked against merge & reforge"},
+	"all_filter": {"zh_cn": "全部", "zh_tw": "全部", "en": "All"},
+	"tab_heroes": {"zh_cn": "⚔ 统帅英雄", "zh_tw": "⚔ 統帥英雄", "en": "⚔ Heroes"},
+	"tab_talents": {"zh_cn": "🔥 神塔天赋", "zh_tw": "🔥 神塔天賦", "en": "🔥 Talents"},
+	"tab_codex": {"zh_cn": "📖 魔物图鉴", "zh_tw": "📖 魔物圖鑑", "en": "📖 Codex"},
+	"tab_ach": {"zh_cn": "🏅 荣耀成就", "zh_tw": "🏅 榮耀成就", "en": "🏅 Achievements"},
+	"deploy_hero": {"zh_cn": "出战中", "zh_tw": "出戰中", "en": "Deployed"},
+	"select_hero": {"zh_cn": "设为统帅", "zh_tw": "設為統帥", "en": "Deploy"},
+	"star_up_hero": {"zh_cn": "★ 升星突破", "zh_tw": "★ 升星突破", "en": "★ Star Up"},
+	"anom_blood": {"zh_cn": "🩸血月狂潮 (怪速+18% · 赏金+35%)", "zh_tw": "🩸血月狂潮 (怪速+18% · 賞金+35%)", "en": "🩸Blood Moon (+18% Spd · +35% Gold)"},
+	"anom_rift": {"zh_cn": "⚡时空裂隙 (技能与神塔攻速+25%)", "zh_tw": "⚡時空裂隙 (技能與神塔攻速+25%)", "en": "⚡Time Rift (+25% Tower & Skill Haste)"},
+	"anom_soul": {"zh_cn": "🔮灵魂井喷 (击杀灵魂掉率翻倍 · 超载增伤)", "zh_tw": "🔮靈魂井噴 (擊殺靈魂掉率翻倍 · 超載增傷)", "en": "🔮Soul Surge (2x Soul Gain · Overdrive+)"},
+	"rank_c": {"zh_cn": "⚔ 环阵守卫", "zh_tw": "⚔ 環陣守衛", "en": "⚔ Ring Defender"},
+	"rank_a": {"zh_cn": "🛡 深渊先锋", "zh_tw": "🛡 深淵先鋒", "en": "🛡 Abyss Vanguard"},
+	"rank_s": {"zh_cn": "⚡ 破界统帅", "zh_tw": "⚡ 破界統帥", "en": "⚡ Realm Breaker"},
+	"rank_ss": {"zh_cn": "🔥 噬魂领主", "zh_tw": "🔥 噬魂領主", "en": "🔥 Soul Devourer"},
+	"rank_sss": {"zh_cn": "👑 永恒神王", "zh_tw": "👑 永恆神王", "en": "👑 Eternal God-King"},
+	"combo_fmt": {"zh_cn": "🔥%d连斩 (+%d%%赏金)", "zh_tw": "🔥%d連斬 (+%d%%賞金)", "en": "🔥%d Combo (+%d%% Gold)"}
+}
+
+func t(key: String) -> String:
+	if DICT.has(key):
+		var entry: Dictionary = DICT[key]
+		if entry.has(lang):
+			return str(entry[lang])
+		if entry.has("zh_cn"):
+			return str(entry["zh_cn"])
+	return key
+
+func tf(key: String, args: Array) -> String:
+	return t(key) % args
+
+func pick(entry: Dictionary, field_base: String) -> String:
+	var k_lang: String = field_base + "_" + lang
+	if entry.has(k_lang):
+		return str(entry[k_lang])
+	if lang == "zh_tw" and entry.has(field_base + "_tw"):
+		return str(entry[field_base + "_tw"])
+	if lang == "en" and entry.has(field_base + "_en"):
+		return str(entry[field_base + "_en"])
+	if entry.has(field_base):
+		return str(entry[field_base])
+	return ""
+
+func cycle_lang() -> String:
+	var idx: int = LANG_ORDER.find(lang)
+	idx = (idx + 1) % LANG_ORDER.size()
+	set_lang(LANG_ORDER[idx])
+	return lang
+
+func set_lang(new_lang: String) -> void:
+	if not LANG_ORDER.has(new_lang):
+		new_lang = "zh_cn"
+	if lang == new_lang:
+		return
+	lang = new_lang
+	lang_changed.emit(lang)
