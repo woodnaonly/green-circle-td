@@ -8,7 +8,7 @@ const LANG_ORDER: Array[String] = ["zh_cn", "zh_tw", "en"]
 
 const DICT: Dictionary = {
 	"game_title": {"zh_cn": "魔兽争霸 · 绿色循环圈 TD", "zh_tw": "魔獸爭霸 · 綠色循環圈 TD", "en": "Warcraft · Green Circle TD"},
-	"version_tag": {"zh_cn": "v14.0 无尽深渊 2.0", "zh_tw": "v14.0 無盡深淵 2.0", "en": "v14.0 Endless Abyss 2.0"},
+	"version_tag": {"zh_cn": "v14.1.0 无尽深渊 2.0", "zh_tw": "v14.1.0 無盡深淵 2.0", "en": "v14.1.0 Endless Abyss 2.0"},
 	"lang_btn": {"zh_cn": "🌐 简中", "zh_tw": "🌐 繁中", "en": "🌐 EN"},
 	"cp_label": {"zh_cn": "统帅战力", "zh_tw": "統帥戰力", "en": "Combat Power"},
 	"rec_cp": {"zh_cn": "推荐战力", "zh_tw": "推薦戰力", "en": "Rec. CP"},
