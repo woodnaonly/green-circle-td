@@ -41,6 +41,7 @@ var combo_timer: float = 0.0
 var active_anomaly: String = ""
 
 var loops: Array[PackedVector2Array] = []
+var loop_rects: Array[Rect2] = []
 var loop_lengths: Array[float] = []
 var pads: Array[Dictionary] = []
 var props: Array[Dictionary] = []
@@ -64,8 +65,8 @@ var damage_stats: Dictionary = {
 
 var hero: Dictionary = {
 	"id": "blademaster",
-	"pos": Vector2(640.0, 360.0),
-	"target_pos": Vector2(640.0, 360.0),
+	"pos": Vector2(640.0, 356.0),
+	"target_pos": Vector2(640.0, 356.0),
 	"dashing": false,
 	"lv": 1,
 	"xp": 0.0,
@@ -87,6 +88,39 @@ var _econ_zone_bonus: float = 0.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
+	resized.connect(_on_resized)
+
+func _on_resized() -> void:
+	_clamp_camera()
+	queue_redraw()
+
+func _vp_w() -> float:
+	return maxf(640.0, size.x)
+
+func _vp_h() -> float:
+	return maxf(360.0, size.y)
+
+func _view_offset_x() -> float:
+	var vw: float = _vp_w()
+	if world_w < vw:
+		return (vw - world_w) * 0.5
+	return 0.0
+
+func _view_offset_y() -> float:
+	var vh: float = _vp_h()
+	if vh > world_h:
+		return (vh - world_h) * 0.5
+	return 0.0
+
+func _clamp_camera() -> void:
+	var max_cx: float = maxf(0.0, world_w - _vp_w())
+	cam_x = clampf(cam_x, 0.0, max_cx)
+
+func world_to_screen(wpos: Vector2) -> Vector2:
+	return Vector2(wpos.x - cam_x + _view_offset_x(), wpos.y + _view_offset_y())
+
+func screen_to_world(spos: Vector2) -> Vector2:
+	return Vector2(spos.x + cam_x - _view_offset_x(), spos.y - _view_offset_y())
 
 func _get_tex(path: String) -> Texture2D:
 	if path == "":
@@ -106,6 +140,7 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 	world_w = float(cmeta["world_w"])
 	world_h = float(cmeta["world_h"])
 	cam_x = 0.0
+	_clamp_camera()
 	ascension_lv = 0 if is_vault else GameData.selected_ascension
 	vault_mode = is_vault
 	vault_timer = 90.0
@@ -143,8 +178,8 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 	var hid: String = GameData.selected_hero
 	hero = {
 		"id": hid,
-		"pos": Vector2(640.0, 360.0),
-		"target_pos": Vector2(640.0, 360.0),
+		"pos": Vector2(640.0, 356.0),
+		"target_pos": Vector2(640.0, 356.0),
 		"dashing": false,
 		"lv": 1,
 		"xp": 0.0,
@@ -175,37 +210,52 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 
 func _build_chapter_layout(tier: int) -> void:
 	loops.clear()
+	loop_rects.clear()
 	loop_lengths.clear()
 	pads.clear()
 	props.clear()
 	if tier == 0:
-		_add_rect_loop(Rect2(190.0, 128.0, 900.0, 464.0))
-		_place_ring_pads(Rect2(190.0, 128.0, 900.0, 464.0), true)
+		var r0: Rect2 = Rect2(190.0, 152.0, 900.0, 404.0)
+		_add_rect_loop(r0)
+		_place_ring_pads(r0, true)
 	elif tier == 1:
-		_add_rect_loop(Rect2(170.0, 130.0, 980.0, 460.0))
-		_add_rect_loop(Rect2(1410.0, 130.0, 980.0, 460.0))
-		_place_ring_pads_sparse(Rect2(170.0, 130.0, 980.0, 460.0), 12, [0, 5, 11])
-		_place_ring_pads_sparse(Rect2(1410.0, 130.0, 980.0, 460.0), 12, [0, 6])
-		pads.append(_make_pad(Vector2(1280.0, 360.0), true, false))
+		var r1a: Rect2 = Rect2(170.0, 152.0, 980.0, 404.0)
+		var r1b: Rect2 = Rect2(1410.0, 152.0, 980.0, 404.0)
+		_add_rect_loop(r1a)
+		_add_rect_loop(r1b)
+		_place_ring_pads_sparse(r1a, 12, [0, 5, 11])
+		_place_ring_pads_sparse(r1b, 12, [0, 6])
+		pads.append(_make_pad(Vector2(1280.0, 354.0), true, false))
 	else:
-		_add_rect_loop(Rect2(170.0, 132.0, 1180.0, 456.0))
-		_add_rect_loop(Rect2(1650.0, 132.0, 1180.0, 456.0))
-		_add_rect_loop(Rect2(3110.0, 122.0, 1160.0, 210.0))
-		_add_rect_loop(Rect2(3110.0, 388.0, 1160.0, 210.0))
-		_place_ring_pads_sparse(Rect2(170.0, 132.0, 1180.0, 456.0), 10, [0, 5])
-		_place_ring_pads_sparse(Rect2(1650.0, 132.0, 1180.0, 456.0), 12, [2, 8], true)
-		_place_ring_pads_sparse(Rect2(3110.0, 122.0, 1160.0, 476.0), 10, [1, 6])
+		var r2a: Rect2 = Rect2(170.0, 152.0, 1180.0, 404.0)
+		var r2b: Rect2 = Rect2(1650.0, 152.0, 1180.0, 404.0)
+		var r2c_top: Rect2 = Rect2(3110.0, 148.0, 1160.0, 180.0)
+		var r2c_bot: Rect2 = Rect2(3110.0, 380.0, 1160.0, 180.0)
+		_add_rect_loop(r2a)
+		_add_rect_loop(r2b)
+		_add_rect_loop(r2c_top)
+		_add_rect_loop(r2c_bot)
+		_place_ring_pads_sparse(r2a, 10, [0, 5])
+		_place_ring_pads_sparse(r2b, 12, [2, 8], true)
+		_place_ring_pads_sparse(Rect2(3110.0, 148.0, 1160.0, 412.0), 10, [1, 6])
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 1400 + tier * 77
-	var prop_count: int = int(world_w / 110.0)
+	rng.seed = 1420 + tier * 77
+	var prop_count: int = int(world_w / 135.0)
 	for i in range(prop_count):
-		var px: float = rng.randf_range(48.0, world_w - 48.0)
-		var py: float = rng.randf_range(54.0, 95.0) if i % 2 == 0 else rng.randf_range(632.0, 682.0)
+		var px: float = rng.randf_range(56.0, world_w - 56.0)
+		var py: float = rng.randf_range(76.0, 92.0) if i % 2 == 0 else rng.randf_range(618.0, 634.0)
 		var kind: String = "pine" if (tier != 2 and i % 3 != 0) else ("torch" if i % 3 == 0 else "rock")
-		props.append({"pos": Vector2(px, py), "kind": kind})
+		var too_close: bool = false
+		for p in pads:
+			if (p["pos"] as Vector2).distance_to(Vector2(px, py)) < 72.0:
+				too_close = true
+				break
+		if not too_close:
+			props.append({"pos": Vector2(px, py), "kind": kind})
 	props.append({"pos": loops[0][0], "kind": "portal"})
 
 func _add_rect_loop(r: Rect2) -> void:
+	loop_rects.append(r)
 	var pts: PackedVector2Array = PackedVector2Array([
 		r.position,
 		Vector2(r.end.x, r.position.y),
@@ -238,24 +288,24 @@ func _make_pad(pos: Vector2, vip: bool, econ_zone: bool) -> Dictionary:
 	}
 
 func _place_ring_pads(r: Rect2, with_corners_vip: bool) -> void:
-	var inner_top: float = r.position.y + 72.0
-	var inner_bot: float = r.end.y - 72.0
+	var inner_top: float = r.position.y + 68.0
+	var inner_bot: float = r.end.y - 68.0
 	for i in range(6):
-		var x: float = lerpf(r.position.x + 110.0, r.end.x - 110.0, float(i) / 5.0)
+		var x: float = lerpf(r.position.x + 112.0, r.end.x - 112.0, float(i) / 5.0)
 		var is_vip_t: bool = with_corners_vip and (i == 0 or i == 5)
 		var is_vip_b: bool = with_corners_vip and (i == 0 or i == 5)
 		pads.append(_make_pad(Vector2(x, inner_top), is_vip_t, false))
 		pads.append(_make_pad(Vector2(x, inner_bot), is_vip_b, false))
-	var out_top: float = r.position.y - 56.0
-	var out_bot: float = r.end.y + 56.0
+	var out_top: float = r.position.y - 52.0
+	var out_bot: float = r.end.y + 50.0
 	for i in range(4):
 		var xo: float = lerpf(r.position.x + 180.0, r.end.x - 180.0, float(i) / 3.0)
 		pads.append(_make_pad(Vector2(xo, out_top), false, false))
 		pads.append(_make_pad(Vector2(xo, out_bot), false, false))
 	for j in range(2):
-		var ym: float = lerpf(r.position.y + 150.0, r.end.y - 150.0, float(j))
-		pads.append(_make_pad(Vector2(r.position.x + 76.0, ym), false, false))
-		pads.append(_make_pad(Vector2(r.end.x - 76.0, ym), false, false))
+		var ym: float = lerpf(r.position.y + 138.0, r.end.y - 138.0, float(j))
+		pads.append(_make_pad(Vector2(r.position.x + 74.0, ym), false, false))
+		pads.append(_make_pad(Vector2(r.end.x - 74.0, ym), false, false))
 
 func _place_ring_pads_sparse(r: Rect2, count: int, vip_indices: Array, econ_zone: bool = false) -> void:
 	var half: int = maxi(2, count / 2)
@@ -264,9 +314,9 @@ func _place_ring_pads_sparse(r: Rect2, count: int, vip_indices: Array, econ_zone
 		var x: float = lerpf(r.position.x + 115.0, r.end.x - 115.0, t)
 		var idx1: int = i * 2
 		var idx2: int = i * 2 + 1
-		pads.append(_make_pad(Vector2(x, r.position.y + 72.0), vip_indices.has(idx1), econ_zone))
+		pads.append(_make_pad(Vector2(x, r.position.y + 68.0), vip_indices.has(idx1), econ_zone))
 		if pads.size() < 64 and idx2 < count:
-			pads.append(_make_pad(Vector2(x, r.end.y - 72.0), vip_indices.has(idx2), econ_zone))
+			pads.append(_make_pad(Vector2(x, r.end.y - 68.0), vip_indices.has(idx2), econ_zone))
 
 func get_monster_cap() -> int:
 	if vault_mode:
@@ -304,9 +354,7 @@ func launch_next_wave() -> void:
 			toast_requested.emit(I18n.t("holy_recharged"), Color(1.0, 0.88, 0.32))
 	AudioManager.play_sfx("horn", -3.0)
 	_populate_wave_spawns(wave)
-	if not vault_mode and not endless_mode:
-		GameData.save_battle_checkpoint(serialize_battle())
-	elif endless_mode:
+	if not vault_mode:
 		GameData.save_battle_checkpoint(serialize_battle())
 	hud_dirty.emit()
 
@@ -354,8 +402,7 @@ func summon_bounty_boss() -> bool:
 	if bounty_cd > 0.0 or vault_mode:
 		return false
 	bounty_cd = 28.0
-	var lp: int = 0
-	_spawn_enemy({"id": "goblin_bounty", "boss": true, "loop": lp, "bounty": true})
+	_spawn_enemy({"id": "goblin_bounty", "boss": true, "loop": 0, "bounty": true})
 	AudioManager.play_sfx("bounty", -2.5)
 	hud_dirty.emit()
 	return true
@@ -424,7 +471,8 @@ func _spawn_enemy(spec: Dictionary) -> void:
 		"hex_timer": 0.0,
 		"cast_cd": 6.5 if is_boss else 999.0,
 		"shield_taps": 3 if (is_boss and dual_affix) else 0,
-		"anim_t": randf() * 6.0
+		"anim_t": randf() * 6.0,
+		"facing": 1.0
 	}
 	_next_enemy_uid += 1
 	enemies.append(en)
@@ -526,10 +574,14 @@ func _update_enemies(dt: float) -> void:
 				sl = clampf(sl + 0.12, 0.0, 0.76)
 			cur_spd *= (1.0 - sl)
 			var lp: int = int(en["loop"])
+			var prev_pos: Vector2 = en["pos"]
 			var new_dist: float = float(en["dist"]) + cur_spd * dt
 			en["dist"] = new_dist
 			en["laps"] = new_dist / maxf(1.0, loop_lengths[lp])
-			en["pos"] = _sample_loop_pos(lp, new_dist)
+			var next_pos: Vector2 = _sample_loop_pos(lp, new_dist)
+			if absf(next_pos.x - prev_pos.x) > 0.2:
+				en["facing"] = -1.0 if next_pos.x < prev_pos.x else 1.0
+			en["pos"] = next_pos
 		if bool(en["boss"]) and float(en["hp"]) > 0.0:
 			en["cast_cd"] = float(en["cast_cd"]) - dt
 			if float(en["cast_cd"]) <= 0.0:
@@ -582,6 +634,9 @@ func _update_hero(dt: float) -> void:
 		var rng: float = float(hmeta["range"])
 		var target: Dictionary = _find_target(hero["pos"], rng, true)
 		if not target.is_empty():
+			var dx_t: float = (target["pos"] as Vector2).x - (hero["pos"] as Vector2).x
+			if absf(dx_t) > 4.0:
+				hero["facing"] = -1.0 if dx_t < 0.0 else 1.0
 			var h_star: int = int(GameData.hero_stars.get(hid, 1))
 			var lv: int = int(hero["lv"])
 			var dmg: float = float(hmeta["dmg"]) * (1.0 + float(lv - 1) * 0.14) * (1.0 + float(h_star - 1) * 0.18)
@@ -607,7 +662,7 @@ func _hero_dash_landing(pos: Vector2) -> void:
 	AudioManager.play_sfx("thunder", -4.5, 1.15)
 
 func command_hero_move(world_pos: Vector2) -> void:
-	var clamped: Vector2 = Vector2(clampf(world_pos.x, 45.0, world_w - 45.0), clampf(world_pos.y, 70.0, world_h - 70.0))
+	var clamped: Vector2 = Vector2(clampf(world_pos.x, 50.0, world_w - 50.0), clampf(world_pos.y, 82.0, world_h - 82.0))
 	var dist: float = (hero["pos"] as Vector2).distance_to(clamped)
 	hero["target_pos"] = clamped
 	hero["dashing"] = dist > 420.0
@@ -1112,10 +1167,10 @@ func _collect_loot(d: Dictionary, gold_ratio: float) -> void:
 		_spawn_float_text(d["pos"], "+%dG" % g, Color(1.0, 0.86, 0.25))
 	elif k == "hammer":
 		hammers += 1
-		_spawn_float_text(d["pos"], "+1🔨", Color(1.0, 0.65, 0.25))
+		_spawn_float_text(d["pos"], "+1⚒", Color(1.0, 0.65, 0.25))
 	else:
 		soul_overdrive_timer = maxf(soul_overdrive_timer, 5.0)
-		_spawn_float_text(d["pos"], "⚡战意!", Color(0.55, 0.92, 1.0))
+		_spawn_float_text(d["pos"], "⚡+5s!", Color(0.55, 0.92, 1.0))
 	AudioManager.play_sfx("pickup", -5.0)
 	hud_dirty.emit()
 
@@ -1168,7 +1223,7 @@ func _on_wave_cleared() -> void:
 	var interest: int = mini(int_cap, int(round(b1 + b2 + b3)))
 	var clear_bonus: int = 32 + wave * 4
 	gold += interest + clear_bonus
-	_spawn_float_text(hero["pos"], "+%dG (利息+%d)" % [interest + clear_bonus, interest], Color(1.0, 0.88, 0.30))
+	_spawn_float_text(hero["pos"], "+%dG (+%d)" % [interest + clear_bonus, interest], Color(1.0, 0.88, 0.30))
 	GameData.record_wave_progress(chapter_tier, wave, ascension_lv)
 	if wave == 30 and not endless_mode:
 		_finish_battle("victory")
@@ -1538,7 +1593,8 @@ func focus_active_boss() -> void:
 	var b: Dictionary = get_active_boss()
 	if not b.is_empty():
 		var bx: float = (b["pos"] as Vector2).x
-		cam_x = clampf(bx - 640.0, 0.0, maxf(0.0, world_w - 1280.0))
+		cam_x = bx - _vp_w() * 0.5
+		_clamp_camera()
 		queue_redraw()
 
 func get_active_boss() -> Dictionary:
@@ -1592,12 +1648,13 @@ func _gui_input(event: InputEvent) -> void:
 				var moved: float = mb.position.distance_to(_press_pos)
 				_dragging_pan = false
 				if moved < 16.0:
-					_handle_arena_tap(mb.position + Vector2(cam_x, 0.0))
+					_handle_arena_tap(screen_to_world(mb.position))
 	elif event is InputEventMouseMotion and _dragging_pan:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		if world_w > 1280.0:
+		if world_w > _vp_w():
 			var dx: float = mm.position.x - _press_pos.x
-			cam_x = clampf(_press_cam_x - dx, 0.0, world_w - 1280.0)
+			cam_x = _press_cam_x - dx
+			_clamp_camera()
 			queue_redraw()
 
 func _handle_arena_tap(wpos: Vector2) -> void:
@@ -1605,7 +1662,7 @@ func _handle_arena_tap(wpos: Vector2) -> void:
 		if int(en.get("shield_taps", 0)) > 0 and (en["pos"] as Vector2).distance_to(wpos) <= 58.0:
 			en["shield_taps"] = int(en["shield_taps"]) - 1
 			AudioManager.play_sfx("shield_break", -3.0)
-			_spawn_float_text(en["pos"], "🛡破盾!" if int(en["shield_taps"]) <= 0 else "🛡-1", Color(0.45, 0.95, 1.0))
+			_spawn_float_text(en["pos"], "🛡!" if int(en["shield_taps"]) <= 0 else "🛡-1", Color(0.45, 0.95, 1.0))
 			return
 	for li in range(loot_drops.size() - 1, -1, -1):
 		if (loot_drops[li]["pos"] as Vector2).distance_to(wpos) <= 52.0:
@@ -1614,11 +1671,11 @@ func _handle_arena_tap(wpos: Vector2) -> void:
 			return
 	for pi in range(pads.size()):
 		var p: Dictionary = pads[pi]
-		if (p["pos"] as Vector2).distance_to(wpos) <= 44.0:
+		if (p["pos"] as Vector2).distance_to(wpos) <= 42.0:
 			if int(p["ice_seal_hp"]) > 0:
 				p["ice_seal_hp"] = 0
 				AudioManager.play_sfx("shield_break", -3.0)
-				_spawn_float_text(p["pos"], "❄破冰!", Color(0.55, 0.95, 1.0))
+				_spawn_float_text(p["pos"], "❄!", Color(0.55, 0.95, 1.0))
 				hud_dirty.emit()
 				return
 			selected_pad = pi
@@ -1633,138 +1690,219 @@ func _handle_arena_tap(wpos: Vector2) -> void:
 		return
 	command_hero_move(wpos)
 
+func _draw_tex_keep_aspect(tex: Texture2D, center: Vector2, target_h: float, flip_x: bool = false, mod: Color = Color.WHITE, anchor_y: float = 0.55) -> void:
+	if tex == null:
+		return
+	var tw: float = maxf(1.0, float(tex.get_width()))
+	var th: float = maxf(1.0, float(tex.get_height()))
+	var w: float = target_h * (tw / th)
+	var rx: float = center.x - w * 0.5
+	var ry: float = center.y - target_h * anchor_y
+	var dst: Rect2 = Rect2(rx + w, ry, -w, target_h) if flip_x else Rect2(rx, ry, w, target_h)
+	draw_texture_rect(tex, dst, false, mod)
+
+func _draw_strip_frame(tex: Texture2D, center: Vector2, frames: int, frame_idx: int, target_h: float, flip_x: bool = false, mod: Color = Color.WHITE) -> void:
+	if tex == null:
+		return
+	var f_cnt: int = maxi(1, frames)
+	var fw: float = float(tex.get_width()) / float(f_cnt)
+	var fh: float = maxf(1.0, float(tex.get_height()))
+	var src_r: Rect2 = Rect2(float(frame_idx % f_cnt) * fw, 0.0, fw, fh)
+	var w: float = target_h * (fw / fh)
+	var rx: float = center.x - w * 0.5
+	var ry: float = center.y - target_h * 0.56
+	var dst: Rect2 = Rect2(rx + w, ry, -w, target_h) if flip_x else Rect2(rx, ry, w, target_h)
+	draw_texture_rect_region(tex, dst, src_r, mod)
+
+func _draw_textured_road_rect(r_world: Rect2, road_tex: Texture2D, curb_col: Color, inner_tint: Color) -> void:
+	var tl: Vector2 = world_to_screen(r_world.position)
+	var br: Vector2 = world_to_screen(r_world.end)
+	var rw: float = 44.0
+	var hw: float = rw * 0.5
+	var top_bar: Rect2 = Rect2(tl.x - hw, tl.y - hw, (br.x - tl.x) + rw, rw)
+	var bot_bar: Rect2 = Rect2(tl.x - hw, br.y - hw, (br.x - tl.x) + rw, rw)
+	var left_bar: Rect2 = Rect2(tl.x - hw, tl.y + hw, rw, maxf(0.0, (br.y - tl.y) - rw))
+	var right_bar: Rect2 = Rect2(br.x - hw, tl.y + hw, rw, maxf(0.0, (br.y - tl.y) - rw))
+	for seg_r in [top_bar, bot_bar, left_bar, right_bar]:
+		draw_rect(seg_r.grow(4.0), curb_col)
+		if road_tex != null:
+			draw_texture_rect(road_tex, seg_r, true, inner_tint)
+		else:
+			draw_rect(seg_r, inner_tint)
+	draw_rect(Rect2(tl.x - hw - 3.0, tl.y - hw - 3.0, (br.x - tl.x) + rw + 6.0, (br.y - tl.y) + rw + 6.0), Color(0.95, 0.78, 0.30, 0.22), false, 2.0)
+	draw_rect(Rect2(tl.x + hw + 3.0, tl.y + hw + 3.0, maxf(0.0, (br.x - tl.x) - rw - 6.0), maxf(0.0, (br.y - tl.y) - rw - 6.0)), Color(0.95, 0.78, 0.30, 0.18), false, 2.0)
+
 func _draw() -> void:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = I18n.main_font if I18n.main_font != null else ThemeDB.fallback_font
+	var vw: float = _vp_w()
+	var vh: float = _vp_h()
 	var terrain_path: String = "res://assets/maps/tile_grass.png"
-	var road_col: Color = Color(0.32, 0.27, 0.19)
+	var road_path: String = "res://assets/maps/tile_road.png"
+	var curb_col: Color = Color(0.08, 0.10, 0.09, 0.90)
+	var road_tint: Color = Color(0.96, 0.94, 0.90)
 	if chapter_tier == 1:
 		terrain_path = "res://assets/maps/tile_snow.png"
-		road_col = Color(0.36, 0.56, 0.74)
+		road_path = "res://assets/maps/tile_ice_road.png"
+		curb_col = Color(0.10, 0.18, 0.28, 0.90)
+		road_tint = Color(0.92, 0.97, 1.0)
 	elif chapter_tier == 2:
 		terrain_path = "res://assets/maps/tile_lava.png"
-		road_col = Color(0.28, 0.16, 0.14)
+		road_path = "res://assets/maps/tile_road.png"
+		curb_col = Color(0.14, 0.07, 0.06, 0.92)
+		road_tint = Color(0.86, 0.68, 0.62)
+
 	var bg_tex: Texture2D = _get_tex(terrain_path)
 	if bg_tex != null:
 		var tw: float = 256.0
-		var start_tx: int = int(floor(cam_x / tw))
-		var end_tx: int = int(ceil((cam_x + 1280.0) / tw))
+		var ox: float = _view_offset_x() - cam_x
+		var oy: float = _view_offset_y()
+		var start_tx: int = int(floor(-ox / tw)) - 1
+		var end_tx: int = int(ceil((vw - ox) / tw)) + 1
+		var start_ty: int = int(floor(-oy / tw)) - 1
+		var end_ty: int = int(ceil((vh - oy) / tw)) + 1
 		for tx in range(start_tx, end_tx + 1):
-			for ty in range(0, 3):
-				draw_texture_rect(bg_tex, Rect2(float(tx) * tw - cam_x, float(ty) * tw, tw, tw), false)
+			for ty in range(start_ty, end_ty + 1):
+				draw_texture_rect(bg_tex, Rect2(float(tx) * tw + ox, float(ty) * tw + oy, tw, tw), false)
 	else:
-		draw_rect(Rect2(0.0, 0.0, 1280.0, 720.0), Color(0.11, 0.18, 0.12))
+		draw_rect(Rect2(0.0, 0.0, vw, vh), Color(0.11, 0.18, 0.12))
+
 	if chapter_tier == 2:
-		var ez_x: float = 1650.0 - cam_x
-		draw_rect(Rect2(ez_x, 90.0, 1180.0, 540.0), Color(1.0, 0.78, 0.18, 0.08))
-		draw_rect(Rect2(ez_x, 90.0, 1180.0, 540.0), Color(1.0, 0.80, 0.22, 0.38), false, 2.0)
-	for lp in loops:
-		var shifted: PackedVector2Array = PackedVector2Array()
-		for pt in lp:
-			shifted.append(pt - Vector2(cam_x, 0.0))
-		draw_polyline(shifted, Color(0.06, 0.06, 0.08, 0.75), 50.0, true)
-		draw_polyline(shifted, road_col, 42.0, true)
+		var ez_tl: Vector2 = world_to_screen(Vector2(1610.0, 112.0))
+		draw_rect(Rect2(ez_tl.x, ez_tl.y, 1260.0, 484.0), Color(1.0, 0.78, 0.18, 0.09))
+		draw_rect(Rect2(ez_tl.x, ez_tl.y, 1260.0, 484.0), Color(1.0, 0.82, 0.24, 0.42), false, 2.0)
+
+	var road_tex: Texture2D = _get_tex(road_path)
+	for lr in loop_rects:
+		_draw_textured_road_rect(lr, road_tex, curb_col, road_tint)
+
 	for pr in props:
-		var ppos: Vector2 = (pr["pos"] as Vector2) - Vector2(cam_x, 0.0)
-		if ppos.x < -80.0 or ppos.x > 1360.0:
+		var ppos: Vector2 = world_to_screen(pr["pos"])
+		if ppos.x < -90.0 or ppos.x > vw + 90.0:
 			continue
 		var ptex: Texture2D = _get_tex("res://assets/maps/props/prop_" + str(pr["kind"]) + ".png")
-		if ptex != null:
-			draw_texture_rect(ptex, Rect2(ppos - Vector2(30.0, 30.0), Vector2(60.0, 60.0)), false)
+		var psz: float = 64.0 if str(pr["kind"]) == "portal" else 52.0
+		_draw_tex_keep_aspect(ptex, ppos, psz, false, Color.WHITE, 0.55)
+
 	if selected_pad >= 0 and selected_pad < pads.size():
 		var sp: Dictionary = pads[selected_pad]
-		var spos: Vector2 = (sp["pos"] as Vector2) - Vector2(cam_x, 0.0)
+		var spos: Vector2 = world_to_screen(sp["pos"])
+		var sel_tid: String = str(sp["tower_id"])
+		if sel_tid != "":
+			var sel_mid: String = str(sp["mythic_id"])
+			var rng_show: float = float(GameData.MYTHIC_TOWERS[sel_mid]["range"]) if sel_mid != "" else float(GameData.TOWERS[sel_tid]["range"])
+			if bool(sp["vip"]):
+				rng_show *= 1.15
+			draw_circle(spos, rng_show, Color(0.45, 0.86, 1.0, 0.08))
+			draw_arc(spos, rng_show, 0.0, TAU, 64, Color(0.55, 0.90, 1.0, 0.35), 1.8)
 		for oi in range(pads.size()):
 			if oi == selected_pad:
 				continue
 			var op: Dictionary = pads[oi]
 			if (sp["pos"] as Vector2).distance_to(op["pos"]) <= 275.0 and str(op["tower_id"]) != "":
-				var opos: Vector2 = (op["pos"] as Vector2) - Vector2(cam_x, 0.0)
-				draw_dashed_line(spos, opos, Color(1.0, 0.86, 0.28, 0.85), 2.5, 8.0)
+				var opos: Vector2 = world_to_screen(op["pos"])
+				draw_dashed_line(spos, opos, Color(1.0, 0.86, 0.28, 0.88), 2.5, 8.0)
 				if font != null:
-					draw_string(font, (spos + opos) * 0.5, I18n.t("link_preview"), HORIZONTAL_ALIGNMENT_CENTER, -1, 13, Color(1.0, 0.90, 0.35))
+					draw_string(font, (spos + opos) * 0.5, I18n.t("link_preview"), HORIZONTAL_ALIGNMENT_CENTER, -1, 13, Color(1.0, 0.92, 0.38))
+
 	var pad_stone: Texture2D = _get_tex("res://assets/maps/props/prop_pad_stone.png")
 	var pad_gold: Texture2D = _get_tex("res://assets/maps/props/prop_pad_gold.png")
 	for pi in range(pads.size()):
 		var p: Dictionary = pads[pi]
-		var spt: Vector2 = (p["pos"] as Vector2) - Vector2(cam_x, 0.0)
-		if spt.x < -70.0 or spt.x > 1350.0:
+		var spt: Vector2 = world_to_screen(p["pos"])
+		if spt.x < -80.0 or spt.x > vw + 80.0:
 			continue
 		var ptex_pad: Texture2D = pad_gold if bool(p["vip"]) else pad_stone
 		if ptex_pad != null:
-			draw_texture_rect(ptex_pad, Rect2(spt - Vector2(30.0, 30.0), Vector2(60.0, 60.0)), false)
+			_draw_tex_keep_aspect(ptex_pad, spt, 54.0, false, Color.WHITE, 0.50)
 		else:
-			draw_circle(spt, 26.0, Color(0.85, 0.72, 0.24) if bool(p["vip"]) else Color(0.32, 0.35, 0.38))
+			draw_circle(spt, 25.0, Color(0.85, 0.72, 0.24) if bool(p["vip"]) else Color(0.32, 0.35, 0.38))
 		if pi == selected_pad:
-			draw_arc(spt, 34.0, 0.0, TAU, 32, Color(1.0, 0.90, 0.28), 3.0)
+			draw_arc(spt, 32.0, 0.0, TAU, 36, Color(1.0, 0.90, 0.28), 3.0)
 		var tid: String = str(p["tower_id"])
 		if tid != "":
 			var mid: String = str(p["mythic_id"])
 			var sp_path: String = str(GameData.MYTHIC_TOWERS[mid]["sprite"]) if mid != "" else str(GameData.TOWERS[tid]["sprite"])
 			var ttex: Texture2D = _get_tex(sp_path)
-			var sz: float = 70.0 if mid != "" else 58.0
-			if ttex != null:
-				draw_texture_rect(ttex, Rect2(spt - Vector2(sz * 0.5, sz * 0.55), Vector2(sz, sz)), false)
+			var th_target: float = 72.0 if mid != "" else 58.0
+			_draw_tex_keep_aspect(ttex, spt, th_target, false, Color.WHITE, 0.64)
 			var badge: String = "M" if mid != "" else "Lv.%d" % int(p["level"])
 			if int(p["star_lv"]) > 0:
-				badge += " ★%d" % int(p["star_lv"])
+				badge += "★%d" % int(p["star_lv"])
 			if font != null:
-				draw_string(font, spt + Vector2(-24.0, 34.0), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.92, 0.42))
+				var bw_pill: float = maxf(38.0, float(badge.length()) * 8.2 + 10.0)
+				var pill_r: Rect2 = Rect2(spt.x - bw_pill * 0.5, spt.y + 15.0, bw_pill, 17.0)
+				draw_rect(pill_r, Color(0.05, 0.08, 0.11, 0.84))
+				draw_rect(pill_r, Color(0.92, 0.76, 0.28, 0.65), false, 1.0)
+				draw_string(font, Vector2(pill_r.position.x + 4.0, pill_r.position.y + 13.0), badge, HORIZONTAL_ALIGNMENT_CENTER, bw_pill - 8.0, 12, Color(1.0, 0.92, 0.42))
 			if int(p["ice_seal_hp"]) > 0:
-				draw_circle(spt, 32.0, Color(0.35, 0.85, 1.0, 0.55))
+				draw_circle(spt, 31.0, Color(0.35, 0.85, 1.0, 0.55))
 				if font != null:
 					draw_string(font, spt + Vector2(-36.0, -34.0), I18n.t("ice_sealed_tap"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.65, 0.96, 1.0))
+
 	for tg in telegraphs:
-		var tpos: Vector2 = (tg["pos"] as Vector2) - Vector2(cam_x, 0.0)
-		var tcol: Color = Color(0.35, 0.88, 1.0, 0.35) if bool(tg["ice"]) else Color(1.0, 0.25, 0.22, 0.35)
+		var tpos: Vector2 = world_to_screen(tg["pos"])
+		var tcol: Color = Color(0.35, 0.88, 1.0, 0.32) if bool(tg["ice"]) else Color(1.0, 0.25, 0.22, 0.32)
 		draw_circle(tpos, float(tg["radius"]), tcol)
+
 	for en in enemies:
-		var epos: Vector2 = (en["pos"] as Vector2) - Vector2(cam_x, 0.0)
-		if epos.x < -80.0 or epos.x > 1360.0:
+		var epos: Vector2 = world_to_screen(en["pos"])
+		if epos.x < -90.0 or epos.x > vw + 90.0:
 			continue
 		var emeta: Dictionary = GameData.ENEMIES[str(en["id"])]
 		var etex: Texture2D = _get_tex(str(emeta["sprite"]))
-		var esz: float = 78.0 if bool(en["boss"]) else (56.0 if bool(en["elite"]) else 46.0)
+		var esz: float = 76.0 if bool(en["boss"]) else (54.0 if bool(en["elite"]) else 44.0)
+		draw_circle(epos + Vector2(0.0, esz * 0.30), esz * 0.26, Color(0.0, 0.0, 0.0, 0.34))
 		if etex != null:
 			var frames: int = maxi(1, int(round(float(etex.get_width()) / maxf(1.0, float(etex.get_height())))))
 			var f_idx: int = int(floor(float(en["anim_t"]))) % frames
-			var fw: float = float(etex.get_width()) / float(frames)
-			var src_r: Rect2 = Rect2(float(f_idx) * fw, 0.0, fw, float(etex.get_height()))
 			var mod: Color = Color(0.55, 0.88, 1.0) if float(en["freeze_timer"]) > 0.0 else Color.WHITE
-			draw_texture_rect_region(etex, Rect2(epos - Vector2(esz * 0.5, esz * 0.55), Vector2(esz, esz)), src_r, mod)
+			_draw_strip_frame(etex, epos, frames, f_idx, esz, float(en.get("facing", 1.0)) < 0.0, mod)
 		else:
 			draw_circle(epos, esz * 0.35, Color(0.92, 0.28, 0.26))
 		var hp_ratio: float = clampf(float(en["hp"]) / maxf(1.0, float(en["max_hp"])), 0.0, 1.0)
 		var bw: float = 56.0 if bool(en["boss"]) else 36.0
-		draw_rect(Rect2(epos.x - bw * 0.5, epos.y - esz * 0.58, bw, 6.0), Color(0.08, 0.08, 0.10, 0.85))
-		draw_rect(Rect2(epos.x - bw * 0.5, epos.y - esz * 0.58, bw * hp_ratio, 6.0), Color(1.0, 0.26, 0.28) if bool(en["boss"]) else Color(0.32, 0.92, 0.42))
-	var hpos_s: Vector2 = (hero["pos"] as Vector2) - Vector2(cam_x, 0.0)
+		draw_rect(Rect2(epos.x - bw * 0.5 - 1.0, epos.y - esz * 0.60 - 1.0, bw + 2.0, 7.0), Color(0.05, 0.06, 0.08, 0.90))
+		draw_rect(Rect2(epos.x - bw * 0.5, epos.y - esz * 0.60, bw * hp_ratio, 5.0), Color(1.0, 0.28, 0.30) if bool(en["boss"]) else Color(0.32, 0.92, 0.42))
+
+	var hpos_s: Vector2 = world_to_screen(hero["pos"])
 	var hmeta: Dictionary = GameData.HEROES.get(str(hero["id"]), GameData.HEROES["blademaster"])
-	var htex: Texture2D = _get_tex(str(hmeta["portrait"]))
-	draw_circle(hpos_s + Vector2(0.0, 22.0), 22.0, Color(1.0, 0.84, 0.24, 0.35))
-	if htex != null:
-		draw_texture_rect(htex, Rect2(hpos_s - Vector2(32.0, 36.0), Vector2(64.0, 64.0)), false)
+	draw_circle(hpos_s + Vector2(0.0, 18.0), 22.0, Color(1.0, 0.84, 0.24, 0.32))
+	draw_arc(hpos_s + Vector2(0.0, 18.0), 22.0, 0.0, TAU, 32, Color(1.0, 0.88, 0.32, 0.78), 2.0)
+	var hanim: Texture2D = _get_tex(str(hmeta["anim"]))
+	if hanim != null:
+		var hframes: int = maxi(1, int(round(float(hanim.get_width()) / maxf(1.0, float(hanim.get_height())))))
+		var walk_cap: int = mini(4, hframes)
+		var moving: bool = (hero["pos"] as Vector2).distance_to(hero["target_pos"]) > 6.0
+		var hf_idx: int = (int(floor(float(hero["anim_t"]))) % walk_cap) if moving else 0
+		_draw_strip_frame(hanim, hpos_s, hframes, hf_idx, 64.0, float(hero["facing"]) < 0.0, Color.WHITE)
+	else:
+		_draw_tex_keep_aspect(_get_tex(str(hmeta["portrait"])), hpos_s, 62.0, float(hero["facing"]) < 0.0, Color.WHITE, 0.58)
+
 	for ld in loot_drops:
-		var lpos: Vector2 = (ld["pos"] as Vector2) - Vector2(cam_x, 0.0)
+		var lpos: Vector2 = world_to_screen(ld["pos"])
 		var ltex: Texture2D = _get_tex("res://assets/sprites/loot/loot_" + str(ld["kind"]) + ".png")
-		if ltex != null:
-			draw_texture_rect(ltex, Rect2(lpos - Vector2(20.0, 20.0), Vector2(40.0, 40.0)), false)
+		_draw_tex_keep_aspect(ltex, lpos, 38.0, false, Color.WHITE, 0.50)
+
 	for prj in projectiles:
-		var ppos_s: Vector2 = (prj["pos"] as Vector2) - Vector2(cam_x, 0.0)
+		var ppos_s: Vector2 = world_to_screen(prj["pos"])
 		draw_circle(ppos_s, 5.5, prj["col"])
+
 	for pt in particles:
 		if bool(pt.get("beam", false)):
-			draw_line((pt["a"] as Vector2) - Vector2(cam_x, 0.0), (pt["b"] as Vector2) - Vector2(cam_x, 0.0), pt["col"], 3.0)
+			draw_line(world_to_screen(pt["a"]), world_to_screen(pt["b"]), pt["col"], 3.0)
 		else:
-			draw_circle((pt["pos"] as Vector2) - Vector2(cam_x, 0.0), float(pt["r"]), pt["col"])
+			draw_circle(world_to_screen(pt["pos"]), float(pt["r"]), pt["col"])
+
 	if bullet_time_active and aim_skill_id != "":
-		var apos: Vector2 = aim_world_pos - Vector2(cam_x, 0.0)
+		var apos: Vector2 = world_to_screen(aim_world_pos)
 		var arad: float = 185.0 if aim_skill_id == "blizzard" else 165.0
 		var acol: Color = Color(0.38, 0.86, 1.0, 0.28) if aim_skill_id == "blizzard" else Color(1.0, 0.78, 0.24, 0.28)
 		draw_circle(apos, arad, acol)
 		draw_arc(apos, arad, 0.0, TAU, 48, acol.lightened(0.4), 3.0)
+
 	if font != null:
 		for ft in floating_texts:
-			var fpos: Vector2 = (ft["pos"] as Vector2) - Vector2(cam_x, 0.0)
+			var fpos: Vector2 = world_to_screen(ft["pos"])
 			draw_string(font, fpos, str(ft["txt"]), HORIZONTAL_ALIGNMENT_CENTER, -1, 16, ft["col"])
 
 func serialize_battle() -> Dictionary:

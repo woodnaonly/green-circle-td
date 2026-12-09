@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cua70oaggxqmf"
-path="res://.godot/imported/cjk_font.ttf-99996b6815cd7cdd825dfd3ef8f55c00.fontdata"
+uid="uid://bamw6bpcqer4o"
+path="res://.godot/imported/dejavu_symbols.ttf-8dc68df2a0b337e0d7c2c78b8e2e4ca1.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/cjk_font.ttf"
-dest_files=["res://.godot/imported/cjk_font.ttf-99996b6815cd7cdd825dfd3ef8f55c00.fontdata"]
+source_file="res://assets/fonts/dejavu_symbols.ttf"
+dest_files=["res://.godot/imported/dejavu_symbols.ttf-8dc68df2a0b337e0d7c2c78b8e2e4ca1.fontdata"]
 
 [params]
 

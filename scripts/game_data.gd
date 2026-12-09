@@ -254,9 +254,9 @@ const RELICS: Array[Dictionary] = [
 ]
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
-	{"id": "abyss_wrath", "abyss": true, "name": "🔥深渊赐福 · 弑神狂怒", "name_tw": "🔥深淵賜福 · 弒神狂怒", "name_en": "🔥Abyss Blessing: Godslayer", "desc": "可叠加：全神塔终伤 +24% 且穿透 +3", "desc_tw": "可疊加：全神塔終傷 +24% 且穿透 +3", "desc_en": "Stackable: +24% Final DMG & +3 Pierce"},
-	{"id": "abyss_starforge", "abyss": true, "name": "🔥深渊赐福 · 星铸神威", "name_tw": "🔥深淵賜福 · 星鑄神威", "name_en": "🔥Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2🔨 神铸锤 + 750G，突破费 -10%", "desc_tw": "可疊加：即刻獲贈 2🔨 神鑄錘 + 750G，突破費 -10%", "desc_en": "Stackable: +2🔨 Hammers, +750G & -10% Star Cost"},
-	{"id": "abyss_chrono", "abyss": true, "name": "🔥深渊赐福 · 永恒极速", "name_tw": "🔥深淵賜福 · 永恆極速", "name_en": "🔥Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +18% 且暴击伤害 +35%", "desc_tw": "可疊加：全軍攻速 +18% 且暴擊傷害 +35%", "desc_en": "Stackable: +18% Attack SPD & +35% Crit DMG"}
+	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全神塔终伤 +24% 且穿透 +3", "desc_tw": "可疊加：全神塔終傷 +24% 且穿透 +3", "desc_en": "Stackable: +24% Final DMG & +3 Pierce"},
+	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2⚒ 神铸锤 + 750G，突破费 -10%", "desc_tw": "可疊加：即刻獲贈 2⚒ 神鑄錘 + 750G，突破費 -10%", "desc_en": "Stackable: +2⚒ Hammers, +750G & -10% Star Cost"},
+	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +18% 且暴击伤害 +35%", "desc_tw": "可疊加：全軍攻速 +18% 且暴擊傷害 +35%", "desc_en": "Stackable: +18% Attack SPD & +35% Crit DMG"}
 ]
 
 const MUTATORS: Array[Dictionary] = [
