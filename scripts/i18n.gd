@@ -9,7 +9,15 @@ const LANG_ORDER: Array[String] = ["zh_cn", "zh_tw", "en"]
 
 const DICT: Dictionary = {
 	"game_title": {"zh_cn": "魔兽争霸 · 绿色循环圈 TD", "zh_tw": "魔獸爭霸 · 綠色循環圈 TD", "en": "Warcraft · Green Circle TD"},
-	"version_tag": {"zh_cn": "v14.6.0 智能英雄自动战斗版", "zh_tw": "v14.6.0 智能英雄自動戰鬥版", "en": "v14.6.0 Auto-Hero Combat Edition"},
+	"version_tag": {"zh_cn": "v14.7.0 手绘木牌绘本界面版", "zh_tw": "v14.7.0 手繪木牌繪本介面版", "en": "v14.7.0 Storybook UI Edition"},
+	"shield_next": {"zh_cn": "下一波", "zh_tw": "下一波", "en": "NEXT WAVE"},
+	"shield_early_fmt": {"zh_cn": "+%dG (%ds)", "zh_tw": "+%dG (%ds)", "en": "+%dG (%ds)"},
+	"shield_spawn_fmt": {"zh_cn": "出怪 (%d)", "zh_tw": "出怪 (%d)", "en": "SPAWN (%d)"},
+	"plaque_upgrade": {"zh_cn": "一键升", "zh_tw": "一鍵升", "en": "UPGRADE"},
+	"bounty_short": {"zh_cn": "♛赏金", "zh_tw": "♛賞金", "en": "♛BOSS"},
+	"bounty_done_short": {"zh_cn": "♛已召", "zh_tw": "♛已召", "en": "♛USED"},
+	"auto_wave_short_on": {"zh_cn": "⏩连波", "zh_tw": "⏩連波", "en": "⏩WAVE"},
+	"auto_wave_short_off": {"zh_cn": "⏸单波", "zh_tw": "⏸單波", "en": "⏸HOLD"},
 	"auto_combat_on": {"zh_cn": "⚔ 自动:开", "zh_tw": "⚔ 自動:開", "en": "⚔ Auto:ON"},
 	"auto_combat_off": {"zh_cn": "⚔ 自动:关", "zh_tw": "⚔ 自動:關", "en": "⚔ Auto:OFF"},
 	"auto_combat_toast_on": {"zh_cn": "⚔ 已开启：英雄自动索敌平A + 自动释放大招与技能", "zh_tw": "⚔ 已開啟：英雄自動索敵平A + 自動釋放大招與技能", "en": "⚔ Auto-Combat ON: Hero Auto-Chase, Basic Attack & Auto-Skills"},

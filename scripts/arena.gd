@@ -2468,7 +2468,7 @@ func _spawn_float_text(pos: Vector2, txt: String, col: Color) -> void:
 	floating_texts.append({"pos": pos, "txt": txt, "col": col, "t": 1.1})
 
 func _get_radar_rect() -> Rect2:
-	return Rect2(28.0, 70.0, 236.0, 24.0)
+	return Rect2(266.0, 16.0, 224.0, 26.0)
 
 func _scrub_radar_at(spos: Vector2) -> void:
 	var rr: Rect2 = _get_radar_rect()
@@ -2832,11 +2832,13 @@ func _draw() -> void:
 			if int(p["star_lv"]) > 0:
 				badge += "★%d" % int(p["star_lv"])
 			if font != null:
-				var bw_pill: float = maxf(40.0, float(badge.length()) * 8.2 + 10.0)
-				var pill_r: Rect2 = Rect2(spt.x - bw_pill * 0.5, spt.y + 15.0, bw_pill, 17.0)
-				draw_rect(pill_r, Color(0.05, 0.08, 0.11, 0.86))
-				draw_rect(pill_r, Color(0.92, 0.76, 0.28, 0.68), false, 1.0)
-				draw_string(font, Vector2(pill_r.position.x + 4.0, pill_r.position.y + 13.0), badge, HORIZONTAL_ALIGNMENT_CENTER, bw_pill - 8.0, 12, Color(1.0, 0.92, 0.42))
+				var bw_pill: float = maxf(42.0, float(badge.length()) * 8.4 + 12.0)
+				var pill_r: Rect2 = Rect2(spt.x - bw_pill * 0.5, spt.y + 15.0, bw_pill, 18.0)
+				draw_rect(Rect2(pill_r.position + Vector2(0.0, 2.0), pill_r.size), Color(0.12, 0.06, 0.02, 0.72))
+				draw_rect(pill_r, Color(0.32, 0.19, 0.09, 0.94))
+				draw_rect(pill_r, Color(0.94, 0.74, 0.28, 0.92), false, 1.4)
+				draw_string_outline(font, Vector2(pill_r.position.x + 4.0, pill_r.position.y + 13.5), badge, HORIZONTAL_ALIGNMENT_CENTER, bw_pill - 8.0, 12, 3, Color(0.15, 0.07, 0.02, 0.96))
+				draw_string(font, Vector2(pill_r.position.x + 4.0, pill_r.position.y + 13.5), badge, HORIZONTAL_ALIGNMENT_CENTER, bw_pill - 8.0, 12, Color(1.0, 0.93, 0.52))
 			if int(p["ice_seal_hp"]) > 0:
 				draw_circle(spt, 31.0, Color(0.35, 0.85, 1.0, 0.55))
 				if font != null:
@@ -2977,15 +2979,19 @@ func _draw() -> void:
 
 	if font != null:
 		for ft in floating_texts:
-			draw_string(font, ft["pos"], str(ft["txt"]), HORIZONTAL_ALIGNMENT_CENTER, -1, 16, ft["col"])
+			var ftxt: String = str(ft["txt"])
+			var fp: Vector2 = ft["pos"]
+			draw_string_outline(font, fp, ftxt, HORIZONTAL_ALIGNMENT_CENTER, -1, 18, 4, Color(0.16, 0.08, 0.03, 0.96))
+			draw_string(font, fp, ftxt, HORIZONTAL_ALIGNMENT_CENTER, -1, 18, ft["col"])
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_boss_alert_rect = Rect2()
 
 	if _is_radar_visible():
 		var rr: Rect2 = _get_radar_rect()
-		draw_rect(rr, Color(0.05, 0.08, 0.12, 0.86))
-		draw_rect(rr, Color(0.78, 0.66, 0.28, 0.82), false, 1.5)
+		draw_rect(Rect2(rr.position + Vector2(0.0, 2.0), rr.size), Color(0.1, 0.05, 0.02, 0.55))
+		draw_rect(rr, Color(0.24, 0.14, 0.07, 0.9))
+		draw_rect(rr, Color(0.92, 0.72, 0.26, 0.92), false, 2.0)
 		for p in pads:
 			if str(p["tower_id"]) != "":
 				var px_r: float = rr.position.x + ((p["pos"] as Vector2).x / world_w) * rr.size.x
