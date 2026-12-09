@@ -24,6 +24,7 @@ var hud_bounty_btn: Button
 var hud_next_wave_btn: Button
 var hud_auto_btn: Button
 var hud_speed_btn: Button
+var hud_zoom_btn: Button
 var hud_hero_btn: Button
 var hud_blizzard_btn: Button
 var hud_thunder_btn: Button
@@ -564,7 +565,7 @@ func _rebuild_battle_hud() -> void:
 	top_mc.add_child(top_p)
 
 	var thb: HBoxContainer = HBoxContainer.new()
-	thb.add_theme_constant_override("separation", 12)
+	thb.add_theme_constant_override("separation", 8)
 	top_p.add_child(thb)
 
 	hud_wave_lbl = Label.new()
@@ -597,7 +598,35 @@ func _rebuild_battle_hud() -> void:
 	hud_combo_lbl.add_theme_color_override("font_color", Color(1.0, 0.76, 0.26))
 	thb.add_child(hud_combo_lbl)
 
-	var dps_b: Button = _make_btn(I18n.t("dps_meter"), Vector2(90.0, 48.0), Color(0.18, 0.3, 0.44), 14)
+	var z_box: HBoxContainer = HBoxContainer.new()
+	z_box.add_theme_constant_override("separation", 4)
+	thb.add_child(z_box)
+
+	var z_out_b: Button = _make_btn("－", Vector2(48.0, 48.0), Color(0.18, 0.28, 0.36), 16)
+	z_out_b.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click", -6.0)
+		arena.step_zoom(-0.18)
+		_refresh_live_counters()
+	)
+	z_box.add_child(z_out_b)
+
+	hud_zoom_btn = _make_btn("🔍 88%", Vector2(84.0, 48.0), Color(0.2, 0.34, 0.44), 13)
+	hud_zoom_btn.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click", -5.0)
+		arena.cycle_zoom_preset()
+		_refresh_live_counters()
+	)
+	z_box.add_child(hud_zoom_btn)
+
+	var z_in_b: Button = _make_btn("＋", Vector2(48.0, 48.0), Color(0.18, 0.28, 0.36), 16)
+	z_in_b.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click", -6.0)
+		arena.step_zoom(0.18)
+		_refresh_live_counters()
+	)
+	z_box.add_child(z_in_b)
+
+	var dps_b: Button = _make_btn(I18n.t("dps_meter"), Vector2(84.0, 48.0), Color(0.18, 0.3, 0.44), 14)
 	dps_b.pressed.connect(func () -> void:
 		dps_panel_open = not dps_panel_open
 		dps_panel.visible = dps_panel_open
@@ -822,6 +851,9 @@ func _refresh_live_counters() -> void:
 	var tcd: float = float(arena.skill_cds["thunder"])
 	hud_thunder_btn.text = "%s%s" % [I18n.t("skill_thunder"), (" %.0fs" % tcd) if tcd > 0.0 else ""]
 
+	if hud_zoom_btn != null:
+		hud_zoom_btn.text = "🔍 %d%%" % int(round(arena.cam_zoom * 100.0))
+
 	if hud_bounty_btn != null:
 		if arena.vault_mode:
 			hud_bounty_btn.text = I18n.t("early_settle")
@@ -856,6 +888,8 @@ func _refresh_battle_hud() -> void:
 	if not battle_layer.visible or hud_speed_btn == null:
 		return
 	hud_speed_btn.text = "⏩ %.1fx" % arena.game_speed
+	if hud_zoom_btn != null:
+		hud_zoom_btn.text = "🔍 %d%%" % int(round(arena.cam_zoom * 100.0))
 	hud_auto_btn.text = I18n.t("auto_wave_on") if arena.auto_wave else I18n.t("auto_wave_off")
 	if arena.active_anomaly != "":
 		hud_anomaly_lbl.text = I18n.t("anom_" + arena.active_anomaly)
@@ -1378,6 +1412,8 @@ func _clear_modals() -> void:
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _create_modal_card(title_txt: String, card_sz: Vector2 = Vector2(980.0, 560.0), dismiss_on_outside: bool = false) -> VBoxContainer:
+	if arena != null:
+		arena.reset_touch_gestures()
 	_clear_modals()
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim: ColorRect = ColorRect.new()

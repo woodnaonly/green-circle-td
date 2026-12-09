@@ -9,7 +9,10 @@ const LANG_ORDER: Array[String] = ["zh_cn", "zh_tw", "en"]
 
 const DICT: Dictionary = {
 	"game_title": {"zh_cn": "魔兽争霸 · 绿色循环圈 TD", "zh_tw": "魔獸爭霸 · 綠色循環圈 TD", "en": "Warcraft · Green Circle TD"},
-	"version_tag": {"zh_cn": "v14.4.0 无尽深渊 2.0", "zh_tw": "v14.4.0 無盡深淵 2.0", "en": "v14.4.0 Endless Abyss 2.0"},
+	"version_tag": {"zh_cn": "v14.5.0 自由缩放触控版", "zh_tw": "v14.5.0 自由縮放觸控版", "en": "v14.5.0 Pinch-Zoom Edition"},
+	"zoom_fit_toast": {"zh_cn": "🔍 全景视距 (%d%%) · 支持双指捏合缩放", "zh_tw": "🔍 全景視距 (%d%%) · 支援雙指捏合縮放", "en": "🔍 Full Map (%d%%) · Pinch to Zoom"},
+	"zoom_std_toast": {"zh_cn": "🔍 标准视距 (%d%%)", "zh_tw": "🔍 標準視距 (%d%%)", "en": "🔍 Standard Zoom (%d%%)"},
+	"zoom_close_toast": {"zh_cn": "🔍 近景微操视距 (%d%%)", "zh_tw": "🔍 近景微操視距 (%d%%)", "en": "🔍 Close-Up Zoom (%d%%)"},
 	"lang_btn": {"zh_cn": "◆ 简中", "zh_tw": "◆ 繁中", "en": "◆ EN"},
 	"cp_label": {"zh_cn": "统帅战力", "zh_tw": "統帥戰力", "en": "Combat Power"},
 	"rec_cp": {"zh_cn": "推荐战力", "zh_tw": "推薦戰力", "en": "Rec. CP"},

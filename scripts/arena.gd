@@ -13,6 +13,8 @@ var ascension_lv: int = 0
 var world_w: float = 1280.0
 var world_h: float = 720.0
 var cam_x: float = 0.0
+var cam_center: Vector2 = Vector2(640.0, 360.0)
+var cam_zoom: float = 0.88
 
 var wave: int = 0
 var in_wave: bool = false
@@ -87,9 +89,20 @@ var hero: Dictionary = {
 }
 
 var _tex_cache: Dictionary = {}
-var _dragging_pan: bool = false
-var _press_pos: Vector2 = Vector2.ZERO
-var _press_cam_x: float = 0.0
+var _touches: Dictionary = {}
+var _gesture_had_multitouch: bool = false
+var _panning_active: bool = false
+var _tap_start_pos: Vector2 = Vector2.ZERO
+var _tap_max_drift: float = 0.0
+var _pan_anchor_world: Vector2 = Vector2.ZERO
+var _pinch_start_dist: float = 100.0
+var _pinch_start_zoom: float = 0.88
+var _pinch_anchor_world: Vector2 = Vector2.ZERO
+var _radar_scrub_touch: int = -99
+var _boss_alert_rect: Rect2 = Rect2()
+var _saw_screen_touch: bool = false
+var _mouse_dragging: bool = false
+var _mouse_press_pos: Vector2 = Vector2.ZERO
 var _next_enemy_uid: int = 1
 var _gem_bonuses: Dictionary = {}
 var _econ_zone_bonus: float = 0.0
@@ -113,27 +126,115 @@ func _vp_w() -> float:
 func _vp_h() -> float:
 	return maxf(360.0, size.y)
 
-func _view_offset_x() -> float:
-	var vw: float = _vp_w()
-	if world_w < vw:
-		return (vw - world_w) * 0.5
-	return 0.0
+func get_min_zoom() -> float:
+	var fit_w: float = maxf(320.0, _vp_w() - 28.0) / maxf(1.0, world_w)
+	var fit_h: float = maxf(200.0, _vp_h() - 140.0) / maxf(1.0, world_h)
+	return clampf(minf(fit_w, fit_h) * 0.94, 0.32, 0.70)
 
-func _view_offset_y() -> float:
-	var vh: float = _vp_h()
-	if vh > world_h:
-		return (vh - world_h) * 0.5
-	return 0.0
+func get_fit_zoom() -> float:
+	var fit_w: float = maxf(320.0, _vp_w() - 32.0) / maxf(1.0, world_w)
+	var fit_h: float = maxf(200.0, _vp_h() - 142.0) / 648.0
+	return clampf(minf(fit_w, fit_h), get_min_zoom(), 0.90)
+
+func get_default_zoom() -> float:
+	return 0.88 if chapter_tier == 0 else 0.86
+
+func get_max_zoom() -> float:
+	return 2.25
+
+func reset_touch_gestures() -> void:
+	_touches.clear()
+	_gesture_had_multitouch = false
+	_panning_active = false
+	_radar_scrub_touch = -99
+	_mouse_dragging = false
 
 func _clamp_camera() -> void:
-	var max_cx: float = maxf(0.0, world_w - _vp_w())
-	cam_x = clampf(cam_x, 0.0, max_cx)
+	cam_zoom = clampf(cam_zoom, get_min_zoom(), get_max_zoom())
+	var vis_w: float = _vp_w() / cam_zoom
+	var vis_h: float = _vp_h() / cam_zoom
+	var pad_x: float = 84.0 + 32.0 / cam_zoom
+	var pad_top: float = 56.0 + 72.0 / cam_zoom
+	var pad_bot: float = 56.0 + 76.0 / cam_zoom
+	var min_wx: float = -pad_x
+	var max_wx: float = world_w + pad_x
+	var min_wy: float = -pad_top
+	var max_wy: float = world_h + pad_bot
+	if vis_w >= (max_wx - min_wx):
+		cam_center.x = (min_wx + max_wx) * 0.5
+	else:
+		cam_center.x = clampf(cam_center.x, min_wx + vis_w * 0.5, max_wx - vis_w * 0.5)
+	if vis_h >= (max_wy - min_wy):
+		cam_center.y = (min_wy + max_wy) * 0.5
+	else:
+		cam_center.y = clampf(cam_center.y, min_wy + vis_h * 0.5, max_wy - vis_h * 0.5)
+	cam_x = cam_center.x - vis_w * 0.5
 
 func world_to_screen(wpos: Vector2) -> Vector2:
-	return Vector2(wpos.x - cam_x + _view_offset_x(), wpos.y + _view_offset_y())
+	var vp_c: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
+	return (wpos - cam_center) * cam_zoom + vp_c
 
 func screen_to_world(spos: Vector2) -> Vector2:
-	return Vector2(spos.x + cam_x - _view_offset_x(), spos.y - _view_offset_y())
+	var vp_c: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
+	return (spos - vp_c) / cam_zoom + cam_center
+
+func _world_xform_origin() -> Vector2:
+	return Vector2(_vp_w() * 0.5, _vp_h() * 0.5) - cam_center * cam_zoom
+
+func _apply_world_draw_xform() -> void:
+	draw_set_transform(_world_xform_origin(), 0.0, Vector2(cam_zoom, cam_zoom))
+
+func set_zoom_at_screen(new_zoom: float, focal_screen: Vector2) -> void:
+	var anchor_w: Vector2 = screen_to_world(focal_screen)
+	cam_zoom = clampf(new_zoom, get_min_zoom(), get_max_zoom())
+	var vp_c: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
+	cam_center = anchor_w - (focal_screen - vp_c) / cam_zoom
+	_clamp_camera()
+	hud_dirty.emit()
+	queue_redraw()
+
+func step_zoom(delta_z: float) -> void:
+	var center_scr: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
+	set_zoom_at_screen(cam_zoom + delta_z, center_scr)
+
+func cycle_zoom_preset() -> void:
+	var fit_z: float = get_fit_zoom()
+	var std_z: float = get_default_zoom()
+	var close_z: float = 1.35
+	var center_scr: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
+	var target_z: float = std_z
+	var toast_key: String = "zoom_std_toast"
+	if chapter_tier >= 1 and absf(fit_z - std_z) > 0.08:
+		if absf(cam_zoom - std_z) <= 0.07:
+			target_z = fit_z
+			toast_key = "zoom_fit_toast"
+			cam_center = Vector2(world_w * 0.5, world_h * 0.5)
+		elif absf(cam_zoom - fit_z) <= 0.07:
+			target_z = close_z
+			toast_key = "zoom_close_toast"
+		else:
+			target_z = std_z
+			toast_key = "zoom_std_toast"
+	else:
+		if cam_zoom < 1.12:
+			target_z = close_z
+			toast_key = "zoom_close_toast"
+		elif cam_zoom > 1.12:
+			target_z = get_min_zoom()
+			toast_key = "zoom_fit_toast"
+		else:
+			target_z = std_z
+			toast_key = "zoom_std_toast"
+		if absf(cam_zoom - get_min_zoom()) <= 0.05:
+			target_z = std_z
+			toast_key = "zoom_std_toast"
+	set_zoom_at_screen(target_z, center_scr)
+	toast_requested.emit(I18n.tf(toast_key, [int(round(cam_zoom * 100.0))]), Color(0.58, 0.94, 1.0))
+
+func _is_radar_visible() -> bool:
+	var vis_w: float = _vp_w() / maxf(0.1, cam_zoom)
+	var vis_h: float = _vp_h() / maxf(0.1, cam_zoom)
+	return vis_w < world_w - 32.0 or vis_h < world_h - 32.0
 
 func _get_tex(path: String) -> Texture2D:
 	if path == "":
@@ -152,7 +253,9 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 	var cmeta: Dictionary = GameData.CHAPTERS[chapter_tier]
 	world_w = float(cmeta["world_w"])
 	world_h = float(cmeta["world_h"])
-	cam_x = 0.0
+	reset_touch_gestures()
+	cam_zoom = get_default_zoom()
+	cam_center = Vector2(minf(640.0, world_w * 0.5), world_h * 0.5)
 	_clamp_camera()
 	ascension_lv = 0 if is_vault else GameData.selected_ascension
 	vault_mode = is_vault
@@ -2017,8 +2120,7 @@ func tap_unfreeze_pad(pad_idx: int) -> bool:
 func focus_active_boss() -> void:
 	var b: Dictionary = get_active_boss()
 	if not b.is_empty():
-		var bx: float = (b["pos"] as Vector2).x
-		cam_x = bx - _vp_w() * 0.5
+		cam_center = b["pos"] as Vector2
 		_clamp_camera()
 		queue_redraw()
 
@@ -2067,50 +2169,150 @@ func _spawn_float_text(pos: Vector2, txt: String, col: Color) -> void:
 	floating_texts.append({"pos": pos, "txt": txt, "col": col, "t": 1.1})
 
 func _get_radar_rect() -> Rect2:
-	return Rect2(28.0, 70.0, 236.0, 22.0)
+	return Rect2(28.0, 70.0, 236.0, 24.0)
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				if world_w > _vp_w() and _get_radar_rect().grow(6.0).has_point(mb.position):
-					var rr: Rect2 = _get_radar_rect()
-					var ratio: float = clampf((mb.position.x - rr.position.x) / rr.size.x, 0.0, 1.0)
-					cam_x = ratio * world_w - _vp_w() * 0.5
-					_clamp_camera()
-					queue_redraw()
-					return
-				_dragging_pan = true
-				_press_pos = mb.position
-				_press_cam_x = cam_x
-			else:
-				var moved: float = mb.position.distance_to(_press_pos)
-				_dragging_pan = false
-				if moved < 18.0:
-					_handle_arena_tap(screen_to_world(mb.position))
-	elif event is InputEventMouseMotion and _dragging_pan:
-		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		if world_w > _vp_w():
-			var dx: float = mm.position.x - _press_pos.x
-			cam_x = _press_cam_x - dx
+func _scrub_radar_at(spos: Vector2) -> void:
+	var rr: Rect2 = _get_radar_rect()
+	var rx: float = clampf((spos.x - rr.position.x) / maxf(1.0, rr.size.x), 0.0, 1.0)
+	var ry: float = clampf((spos.y - rr.position.y) / maxf(1.0, rr.size.y), 0.0, 1.0)
+	cam_center = Vector2(rx * world_w, ry * world_h)
+	_clamp_camera()
+	queue_redraw()
+
+func _refresh_pinch_anchors() -> void:
+	var keys: Array = _touches.keys()
+	if keys.size() >= 2:
+		var p0: Vector2 = _touches[keys[0]]
+		var p1: Vector2 = _touches[keys[1]]
+		_pinch_start_dist = maxf(24.0, p0.distance_to(p1))
+		_pinch_start_zoom = cam_zoom
+		_pinch_anchor_world = screen_to_world((p0 + p1) * 0.5)
+
+func _on_pointer_down(idx: int, pos: Vector2) -> void:
+	if _boss_alert_rect.size.x > 0.0 and _boss_alert_rect.grow(8.0).has_point(pos):
+		AudioManager.play_sfx("click", -5.0)
+		focus_active_boss()
+		return
+	if _is_radar_visible() and _get_radar_rect().grow(8.0).has_point(pos):
+		_radar_scrub_touch = idx
+		_scrub_radar_at(pos)
+		return
+	_touches[idx] = pos
+	if _touches.size() == 1 and not _gesture_had_multitouch:
+		_tap_start_pos = pos
+		_tap_max_drift = 0.0
+		_panning_active = false
+		_pan_anchor_world = screen_to_world(pos)
+	elif _touches.size() >= 2:
+		_gesture_had_multitouch = true
+		_panning_active = false
+		_refresh_pinch_anchors()
+
+func _on_pointer_move(idx: int, pos: Vector2) -> void:
+	if idx == _radar_scrub_touch:
+		_scrub_radar_at(pos)
+		return
+	if not _touches.has(idx):
+		return
+	_touches[idx] = pos
+	if _touches.size() >= 2:
+		_gesture_had_multitouch = true
+		var keys: Array = _touches.keys()
+		var p0: Vector2 = _touches[keys[0]]
+		var p1: Vector2 = _touches[keys[1]]
+		var cur_mid: Vector2 = (p0 + p1) * 0.5
+		var cur_dist: float = maxf(24.0, p0.distance_to(p1))
+		var ratio: float = cur_dist / maxf(24.0, _pinch_start_dist)
+		cam_zoom = clampf(_pinch_start_zoom * ratio, get_min_zoom(), get_max_zoom())
+		var vp_c: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
+		cam_center = _pinch_anchor_world - (cur_mid - vp_c) / cam_zoom
+		_clamp_camera()
+		hud_dirty.emit()
+		queue_redraw()
+	elif _touches.size() == 1:
+		_tap_max_drift = maxf(_tap_max_drift, pos.distance_to(_tap_start_pos))
+		if _tap_max_drift > 8.0 or _panning_active:
+			if not _panning_active:
+				_panning_active = true
+				_pan_anchor_world = screen_to_world(pos)
+			var vp_c2: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
+			cam_center = _pan_anchor_world - (pos - vp_c2) / cam_zoom
 			_clamp_camera()
 			queue_redraw()
 
+func _on_pointer_up(idx: int, pos: Vector2) -> void:
+	if idx == _radar_scrub_touch:
+		_radar_scrub_touch = -99
+		return
+	var was_tracked: bool = _touches.has(idx)
+	_touches.erase(idx)
+	if _touches.size() >= 2:
+		_refresh_pinch_anchors()
+	elif _touches.size() == 1:
+		var rem_pos: Vector2 = _touches.values()[0]
+		_pan_anchor_world = screen_to_world(rem_pos)
+		_panning_active = true
+	else:
+		if was_tracked and not _gesture_had_multitouch and not _panning_active and _tap_max_drift < 18.0:
+			_handle_arena_tap(screen_to_world(pos))
+		_gesture_had_multitouch = false
+		_panning_active = false
+		_tap_max_drift = 0.0
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_saw_screen_touch = true
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if st.pressed:
+			_on_pointer_down(st.index, st.position)
+		else:
+			_on_pointer_up(st.index, st.position)
+	elif event is InputEventScreenDrag:
+		_saw_screen_touch = true
+		var sd: InputEventScreenDrag = event as InputEventScreenDrag
+		_on_pointer_move(sd.index, sd.position)
+	elif event is InputEventMagnifyGesture:
+		var mg: InputEventMagnifyGesture = event as InputEventMagnifyGesture
+		set_zoom_at_screen(cam_zoom * mg.factor, mg.position)
+	elif event is InputEventPanGesture:
+		var pg: InputEventPanGesture = event as InputEventPanGesture
+		cam_center += pg.delta * (24.0 / maxf(0.25, cam_zoom))
+		_clamp_camera()
+		queue_redraw()
+	elif event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			set_zoom_at_screen(cam_zoom * 1.12, mb.position)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			set_zoom_at_screen(cam_zoom / 1.12, mb.position)
+		elif mb.button_index == MOUSE_BUTTON_LEFT and not _saw_screen_touch:
+			if mb.pressed:
+				_mouse_dragging = true
+				_mouse_press_pos = mb.position
+				_on_pointer_down(0, mb.position)
+			else:
+				_mouse_dragging = false
+				_on_pointer_up(0, mb.position)
+	elif event is InputEventMouseMotion and _mouse_dragging and not _saw_screen_touch:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		_on_pointer_move(0, mm.position)
+
 func _handle_arena_tap(wpos: Vector2) -> void:
+	var shield_hit_r: float = clampf(maxf(58.0, 34.0 / maxf(0.25, cam_zoom)), 58.0, 82.0)
 	for en in enemies:
-		if int(en.get("shield_taps", 0)) > 0 and (en["pos"] as Vector2).distance_to(wpos) <= 58.0:
+		if int(en.get("shield_taps", 0)) > 0 and (en["pos"] as Vector2).distance_to(wpos) <= shield_hit_r:
 			en["shield_taps"] = int(en["shield_taps"]) - 1
 			AudioManager.play_sfx("shield_break", -3.0)
 			_spawn_float_text(en["pos"], "🛡!" if int(en["shield_taps"]) <= 0 else "🛡-1", Color(0.45, 0.95, 1.0))
 			return
+	var loot_hit_r: float = clampf(maxf(52.0, 32.0 / maxf(0.25, cam_zoom)), 52.0, 76.0)
 	for li in range(loot_drops.size() - 1, -1, -1):
-		if (loot_drops[li]["pos"] as Vector2).distance_to(wpos) <= 52.0:
+		if (loot_drops[li]["pos"] as Vector2).distance_to(wpos) <= loot_hit_r:
 			_collect_loot(loot_drops[li], 1.0)
 			loot_drops.remove_at(li)
 			return
 	var best_pi: int = -1
-	var best_pd: float = 48.0
+	var best_pd: float = clampf(maxf(48.0, 30.0 / maxf(0.25, cam_zoom)), 48.0, 64.0)
 	for pi in range(pads.size()):
 		var d_pad: float = (pads[pi]["pos"] as Vector2).distance_to(wpos)
 		if d_pad <= best_pd:
@@ -2134,9 +2336,10 @@ func _draw_tex_keep_aspect(tex: Texture2D, center: Vector2, target_h: float, fli
 	var tw: float = maxf(1.0, float(tex.get_width()))
 	var th: float = maxf(1.0, float(tex.get_height()))
 	var w: float = target_h * (tw / th)
-	draw_set_transform(center, 0.0, Vector2(-1.0 if flip_x else 1.0, 1.0))
+	var s_center: Vector2 = world_to_screen(center)
+	draw_set_transform(s_center, 0.0, Vector2((-1.0 if flip_x else 1.0) * cam_zoom, cam_zoom))
 	draw_texture_rect(tex, Rect2(-w * 0.5, -target_h * anchor_y, w, target_h), false, mod)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_apply_world_draw_xform()
 
 func _draw_strip_frame(tex: Texture2D, center: Vector2, frames: int, frame_idx: int, target_h: float, flip_x: bool = false, mod: Color = Color.WHITE) -> void:
 	if tex == null:
@@ -2146,9 +2349,10 @@ func _draw_strip_frame(tex: Texture2D, center: Vector2, frames: int, frame_idx: 
 	var fh: float = maxf(1.0, float(tex.get_height()))
 	var src_r: Rect2 = Rect2(float(frame_idx % f_cnt) * fw, 0.0, fw, fh)
 	var w: float = target_h * (fw / fh)
-	draw_set_transform(center, 0.0, Vector2(-1.0 if flip_x else 1.0, 1.0))
+	var s_center: Vector2 = world_to_screen(center)
+	draw_set_transform(s_center, 0.0, Vector2((-1.0 if flip_x else 1.0) * cam_zoom, cam_zoom))
 	draw_texture_rect_region(tex, Rect2(-w * 0.5, -target_h * 0.58, w, target_h), src_r, mod)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_apply_world_draw_xform()
 
 func _draw_tiled_road_strip(rect_s: Rect2, road_tex: Texture2D, tint: Color, horizontal: bool) -> void:
 	if road_tex == null:
@@ -2183,8 +2387,8 @@ func _draw_tiled_road_strip(rect_s: Rect2, road_tex: Texture2D, tint: Color, hor
 			idx_y += 1
 
 func _draw_textured_road_rect(r_world: Rect2, road_tex: Texture2D, curb_col: Color, inner_tint: Color) -> void:
-	var tl: Vector2 = world_to_screen(r_world.position)
-	var br: Vector2 = world_to_screen(r_world.end)
+	var tl: Vector2 = r_world.position
+	var br: Vector2 = r_world.end
 	var rw: float = 46.0
 	var hw: float = rw * 0.5
 	var outer_r: Rect2 = Rect2(tl.x - hw - 4.0, tl.y - hw - 4.0, (br.x - tl.x) + rw + 8.0, (br.y - tl.y) + rw + 8.0)
@@ -2212,8 +2416,7 @@ func _draw_textured_road_rect(r_world: Rect2, road_tex: Texture2D, curb_col: Col
 	draw_rect(inner_hole, Color(0.95, 0.78, 0.3, 0.25), false, 2.0)
 
 func _draw_bridge_causeway(b_world: Rect2, road_tex: Texture2D, curb_col: Color, inner_tint: Color) -> void:
-	var tl: Vector2 = world_to_screen(b_world.position)
-	var rs: Rect2 = Rect2(tl, b_world.size)
+	var rs: Rect2 = b_world
 	draw_rect(Rect2(rs.position.x - 4.0, rs.position.y - 4.0, rs.size.x + 8.0, rs.size.y + 8.0), curb_col)
 	_draw_tiled_road_strip(rs, road_tex, inner_tint.lightened(0.04), true)
 	draw_line(Vector2(rs.position.x, rs.position.y - 2.0), Vector2(rs.end.x, rs.position.y - 2.0), Color(1.0, 0.84, 0.34, 0.45), 2.0)
@@ -2223,6 +2426,10 @@ func _draw() -> void:
 	var font: Font = I18n.main_font if I18n.main_font != null else ThemeDB.fallback_font
 	var vw: float = _vp_w()
 	var vh: float = _vp_h()
+	var vis_tl: Vector2 = screen_to_world(Vector2.ZERO)
+	var vis_br: Vector2 = screen_to_world(Vector2(vw, vh))
+	var cull_rect: Rect2 = Rect2(vis_tl - Vector2(120.0, 120.0), (vis_br - vis_tl) + Vector2(240.0, 240.0))
+
 	var terrain_path: String = "res://assets/maps/tile_grass.png"
 	var road_path: String = "res://assets/maps/tile_road.png"
 	var curb_col: Color = Color(0.07, 0.09, 0.08, 0.92)
@@ -2238,25 +2445,30 @@ func _draw() -> void:
 		curb_col = Color(0.14, 0.07, 0.06, 0.94)
 		road_tint = Color(0.86, 0.68, 0.62)
 
+	_apply_world_draw_xform()
+
 	var bg_tex: Texture2D = _get_tex(terrain_path)
 	if bg_tex != null:
-		var tw: float = 256.0
-		var ox: float = _view_offset_x() - cam_x
-		var oy: float = _view_offset_y()
-		var start_tx: int = int(floor(-ox / tw)) - 1
-		var end_tx: int = int(ceil((vw - ox) / tw)) + 1
-		var start_ty: int = int(floor(-oy / tw)) - 1
-		var end_ty: int = int(ceil((vh - oy) / tw)) + 1
+		var tw: float = 512.0 if cam_zoom < 0.58 else 256.0
+		var bg_tint: Color = Color(0.76, 0.76, 0.8) if (chapter_tier == 2 and cam_zoom < 0.58) else Color.WHITE
+		var start_tx: int = int(floor(vis_tl.x / tw)) - 1
+		var end_tx: int = int(ceil(vis_br.x / tw)) + 1
+		var start_ty: int = int(floor(vis_tl.y / tw)) - 1
+		var end_ty: int = int(ceil(vis_br.y / tw)) + 1
 		for tx in range(start_tx, end_tx + 1):
 			for ty in range(start_ty, end_ty + 1):
-				draw_texture_rect(bg_tex, Rect2(float(tx) * tw + ox, float(ty) * tw + oy, tw, tw), false)
+				draw_texture_rect(bg_tex, Rect2(float(tx) * tw, float(ty) * tw, tw, tw), false, bg_tint)
 	else:
-		draw_rect(Rect2(0.0, 0.0, vw, vh), Color(0.11, 0.18, 0.12))
+		draw_rect(Rect2(vis_tl, vis_br - vis_tl), Color(0.11, 0.18, 0.12))
+	if cam_zoom < 0.78:
+		var pf_r: Rect2 = Rect2(24.0, 36.0, world_w - 48.0, world_h - 72.0)
+		draw_rect(pf_r, Color(0.03, 0.05, 0.08, 0.22))
+		draw_rect(pf_r, Color(0.95, 0.8, 0.32, 0.24), false, 3.0)
 
 	if chapter_tier == 2:
-		var ez_tl: Vector2 = world_to_screen(Vector2(1610.0, 112.0))
-		draw_rect(Rect2(ez_tl.x, ez_tl.y, 1260.0, 484.0), Color(1.0, 0.78, 0.18, 0.09))
-		draw_rect(Rect2(ez_tl.x, ez_tl.y, 1260.0, 484.0), Color(1.0, 0.82, 0.24, 0.42), false, 2.0)
+		var ez_r: Rect2 = Rect2(1610.0, 112.0, 1260.0, 484.0)
+		draw_rect(ez_r, Color(1.0, 0.78, 0.18, 0.09))
+		draw_rect(ez_r, Color(1.0, 0.82, 0.24, 0.42), false, 2.0)
 
 	var road_tex: Texture2D = _get_tex(road_path)
 	for lr in loop_rects:
@@ -2265,8 +2477,8 @@ func _draw() -> void:
 		_draw_bridge_causeway(br_r, road_tex, curb_col, road_tint)
 
 	for pr in props:
-		var ppos: Vector2 = world_to_screen(pr["pos"])
-		if ppos.x < -90.0 or ppos.x > vw + 90.0:
+		var ppos: Vector2 = pr["pos"]
+		if not cull_rect.has_point(ppos):
 			continue
 		var ptex: Texture2D = _get_tex("res://assets/maps/props/prop_" + str(pr["kind"]) + ".png")
 		var psz: float = 66.0 if str(pr["kind"]) == "portal" else 50.0
@@ -2274,7 +2486,7 @@ func _draw() -> void:
 
 	if selected_pad >= 0 and selected_pad < pads.size():
 		var sp: Dictionary = pads[selected_pad]
-		var spos: Vector2 = world_to_screen(sp["pos"])
+		var spos: Vector2 = sp["pos"]
 		var sel_tid: String = str(sp["tower_id"])
 		if sel_tid != "":
 			var st_info: Dictionary = get_pad_tower_stats(selected_pad)
@@ -2285,8 +2497,8 @@ func _draw() -> void:
 			if oi == selected_pad:
 				continue
 			var op: Dictionary = pads[oi]
-			if (sp["pos"] as Vector2).distance_to(op["pos"]) <= 275.0 and str(op["tower_id"]) != "":
-				var opos: Vector2 = world_to_screen(op["pos"])
+			if spos.distance_to(op["pos"]) <= 275.0 and str(op["tower_id"]) != "":
+				var opos: Vector2 = op["pos"]
 				draw_dashed_line(spos, opos, Color(1.0, 0.86, 0.28, 0.9), 2.5, 8.0)
 				if font != null:
 					draw_string(font, (spos + opos) * 0.5, I18n.t("link_preview"), HORIZONTAL_ALIGNMENT_CENTER, -1, 13, Color(1.0, 0.92, 0.38))
@@ -2296,8 +2508,8 @@ func _draw() -> void:
 	var build_pulse: float = 0.5 + 0.5 * sin(_pulse_t * 3.6)
 	for pi in range(pads.size()):
 		var p: Dictionary = pads[pi]
-		var spt: Vector2 = world_to_screen(p["pos"])
-		if spt.x < -80.0 or spt.x > vw + 80.0:
+		var spt: Vector2 = p["pos"]
+		if not cull_rect.has_point(spt):
 			continue
 		var ptex_pad: Texture2D = pad_gold if bool(p["vip"]) else pad_stone
 		if ptex_pad != null:
@@ -2332,13 +2544,13 @@ func _draw() -> void:
 					draw_string(font, spt + Vector2(-36.0, -34.0), I18n.t("ice_sealed_tap"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.65, 0.96, 1.0))
 
 	for tg in telegraphs:
-		var tpos: Vector2 = world_to_screen(tg["pos"])
+		var tpos: Vector2 = tg["pos"]
 		var tcol: Color = Color(0.35, 0.88, 1.0, 0.32) if bool(tg["ice"]) else Color(1.0, 0.25, 0.22, 0.32)
 		draw_circle(tpos, float(tg["radius"]), tcol)
 
 	for en in enemies:
-		var epos: Vector2 = world_to_screen(en["pos"])
-		if epos.x < -90.0 or epos.x > vw + 90.0:
+		var epos: Vector2 = en["pos"]
+		if not cull_rect.has_point(epos):
 			continue
 		var emeta: Dictionary = GameData.ENEMIES[str(en["id"])]
 		var etex: Texture2D = _get_tex(str(emeta["sprite"]))
@@ -2366,9 +2578,9 @@ func _draw() -> void:
 		var hp_col: Color = Color(1.0, 0.26, 0.28) if bool(en["boss"]) else (Color(1.0, 0.74, 0.22) if bool(en["elite"]) else Color(0.32, 0.94, 0.44))
 		draw_rect(Rect2(epos.x - bw * 0.5, bar_y, bw * hp_ratio, 5.0), hp_col)
 
-	var hpos_s: Vector2 = world_to_screen(hero["pos"])
-	var htgt_s: Vector2 = world_to_screen(hero["target_pos"])
-	var hero_moving: bool = (hero["pos"] as Vector2).distance_to(hero["target_pos"]) > 6.0
+	var hpos_s: Vector2 = hero["pos"]
+	var htgt_s: Vector2 = hero["target_pos"]
+	var hero_moving: bool = hpos_s.distance_to(htgt_s) > 6.0
 	if hero_moving:
 		draw_dashed_line(hpos_s + Vector2(0.0, 14.0), htgt_s, Color(0.45, 0.95, 1.0, 0.55), 2.0, 7.0)
 		draw_arc(htgt_s, 14.0, 0.0, TAU, 24, Color(0.45, 0.95, 1.0, 0.75), 2.0)
@@ -2390,17 +2602,17 @@ func _draw() -> void:
 		_draw_tex_keep_aspect(_get_tex(str(hmeta["portrait"])), hpos_s, 64.0, float(hero["facing"]) < 0.0, Color.WHITE, 0.58)
 
 	for ld in loot_drops:
-		var lpos: Vector2 = world_to_screen(ld["pos"])
+		var lpos: Vector2 = ld["pos"]
 		var ltex: Texture2D = _get_tex("res://assets/sprites/loot/loot_" + str(ld["kind"]) + ".png")
 		_draw_tex_keep_aspect(ltex, lpos, 38.0, false, Color.WHITE, 0.5)
 
 	for prj in projectiles:
-		var ppos_s: Vector2 = world_to_screen(prj["pos"])
-		var prev_s: Vector2 = world_to_screen(prj.get("prev", prj["pos"]))
+		var ppos_s: Vector2 = prj["pos"]
+		var prev_s: Vector2 = prj.get("prev", prj["pos"])
 		var psrc: String = str(prj["src"])
 		var pcol: Color = prj["col"]
 		if psrc == "archer":
-			var dir_a: Vector2 = (world_to_screen(prj["tpos"]) - ppos_s).normalized()
+			var dir_a: Vector2 = ((prj["tpos"] as Vector2) - ppos_s).normalized()
 			draw_line(ppos_s - dir_a * 16.0, ppos_s + dir_a * 4.0, Color(1.0, 0.94, 0.58), 2.6)
 			draw_circle(ppos_s + dir_a * 4.0, 3.2, pcol.lightened(0.35))
 		elif psrc == "cannon":
@@ -2418,38 +2630,41 @@ func _draw() -> void:
 		var base_c: Color = pt["col"]
 		var c_fade: Color = Color(base_c.r, base_c.g, base_c.b, base_c.a * alpha)
 		if pk == "beam":
-			var ba: Vector2 = world_to_screen(pt["a"])
-			var bb: Vector2 = world_to_screen(pt["b"])
+			var ba: Vector2 = pt["a"]
+			var bb: Vector2 = pt["b"]
 			var bw_l: float = float(pt.get("w", 3.0))
 			draw_line(ba, bb, c_fade, bw_l + 2.0)
 			draw_line(ba, bb, Color(1.0, 1.0, 1.0, 0.75 * alpha), bw_l * 0.5)
 		elif pk == "bolt":
 			var w_pts: PackedVector2Array = pt["pts"]
-			var s_pts: PackedVector2Array = PackedVector2Array()
-			for wp in w_pts:
-				s_pts.append(world_to_screen(wp))
-			if s_pts.size() >= 2:
-				draw_polyline(s_pts, c_fade, 3.6)
-				draw_polyline(s_pts, Color(1.0, 1.0, 1.0, 0.85 * alpha), 1.4)
+			if w_pts.size() >= 2:
+				draw_polyline(w_pts, c_fade, 3.6)
+				draw_polyline(w_pts, Color(1.0, 1.0, 1.0, 0.85 * alpha), 1.4)
 		else:
-			var r_center: Vector2 = world_to_screen(pt["pos"])
+			var r_center: Vector2 = pt["pos"]
 			var max_r: float = float(pt["r"])
 			var cur_r: float = lerpf(max_r * 0.35, max_r, 1.0 - alpha)
 			draw_circle(r_center, cur_r, Color(base_c.r, base_c.g, base_c.b, 0.16 * alpha))
 			draw_arc(r_center, cur_r, 0.0, TAU, 40, c_fade, 2.8)
 
 	if bullet_time_active and aim_skill_id != "":
-		var apos: Vector2 = world_to_screen(aim_world_pos)
+		var apos: Vector2 = aim_world_pos
 		var arad: float = 185.0 if aim_skill_id == "blizzard" else 165.0
 		var acol: Color = Color(0.38, 0.86, 1.0, 0.28) if aim_skill_id == "blizzard" else Color(1.0, 0.78, 0.24, 0.28)
 		draw_circle(apos, arad, acol)
 		draw_arc(apos, arad, 0.0, TAU, 48, acol.lightened(0.4), 3.0)
 
+	if font != null:
+		for ft in floating_texts:
+			draw_string(font, ft["pos"], str(ft["txt"]), HORIZONTAL_ALIGNMENT_CENTER, -1, 16, ft["col"])
 
-	if world_w > vw + 10.0:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_boss_alert_rect = Rect2()
+
+	if _is_radar_visible():
 		var rr: Rect2 = _get_radar_rect()
 		draw_rect(rr, Color(0.05, 0.08, 0.12, 0.86))
-		draw_rect(rr, Color(0.78, 0.66, 0.28, 0.8), false, 1.5)
+		draw_rect(rr, Color(0.78, 0.66, 0.28, 0.82), false, 1.5)
 		for p in pads:
 			if str(p["tower_id"]) != "":
 				var px_r: float = rr.position.x + ((p["pos"] as Vector2).x / world_w) * rr.size.x
@@ -2459,24 +2674,30 @@ func _draw() -> void:
 			var ex_r: float = rr.position.x + ((en["pos"] as Vector2).x / world_w) * rr.size.x
 			var ey_r: float = rr.position.y + ((en["pos"] as Vector2).y / world_h) * rr.size.y
 			draw_circle(Vector2(ex_r, ey_r), 3.5 if bool(en["boss"]) else 1.8, Color(1.0, 0.84, 0.22) if bool(en["boss"]) else Color(1.0, 0.3, 0.3))
-		var vp_box_x: float = rr.position.x + (cam_x / world_w) * rr.size.x
-		var vp_box_w: float = (vw / world_w) * rr.size.x
-		draw_rect(Rect2(vp_box_x, rr.position.y, vp_box_w, rr.size.y), Color(1.0, 0.94, 0.55, 0.9), false, 1.8)
+		var bx0: float = clampf(vis_tl.x / world_w, 0.0, 1.0)
+		var bx1: float = clampf(vis_br.x / world_w, 0.0, 1.0)
+		var by0: float = clampf(vis_tl.y / world_h, 0.0, 1.0)
+		var by1: float = clampf(vis_br.y / world_h, 0.0, 1.0)
+		var vp_box: Rect2 = Rect2(
+			rr.position.x + bx0 * rr.size.x,
+			rr.position.y + by0 * rr.size.y,
+			maxf(8.0, (bx1 - bx0) * rr.size.x),
+			maxf(5.0, (by1 - by0) * rr.size.y)
+		)
+		draw_rect(vp_box, Color(1.0, 0.94, 0.55, 0.92), false, 1.8)
 
-		var boss_en: Dictionary = get_active_boss()
-		if not boss_en.is_empty() and font != null:
-			var b_sx: float = world_to_screen(boss_en["pos"]).x
-			if b_sx < 0.0 or b_sx > vw:
-				var edge_r: Rect2 = Rect2(28.0 if b_sx < 0.0 else vw - 138.0, 330.0, 110.0, 34.0)
-				draw_rect(edge_r, Color(0.52, 0.12, 0.14, 0.9))
-				draw_rect(edge_r, Color(1.0, 0.82, 0.3), false, 2.0)
-				var arrow_txt: String = "◀ ♛ BOSS" if b_sx < 0.0 else "♛ BOSS ▶"
-				draw_string(font, Vector2(edge_r.position.x + 8.0, edge_r.position.y + 23.0), arrow_txt, HORIZONTAL_ALIGNMENT_CENTER, edge_r.size.x - 16.0, 14, Color(1.0, 0.92, 0.45))
-
-	if font != null:
-		for ft in floating_texts:
-			var fpos: Vector2 = world_to_screen(ft["pos"])
-			draw_string(font, fpos, str(ft["txt"]), HORIZONTAL_ALIGNMENT_CENTER, -1, 16, ft["col"])
+	var boss_en: Dictionary = get_active_boss()
+	if not boss_en.is_empty() and font != null:
+		var b_scr: Vector2 = world_to_screen(boss_en["pos"])
+		if b_scr.x < 12.0 or b_scr.x > vw - 12.0 or b_scr.y < 64.0 or b_scr.y > vh - 68.0:
+			var on_left: bool = b_scr.x < vw * 0.5
+			var edge_y: float = clampf(b_scr.y - 19.0, 108.0, vh - 118.0)
+			var edge_r: Rect2 = Rect2(28.0 if on_left else vw - 142.0, edge_y, 114.0, 38.0)
+			_boss_alert_rect = edge_r
+			draw_rect(edge_r, Color(0.52, 0.12, 0.14, 0.92))
+			draw_rect(edge_r, Color(1.0, 0.82, 0.3), false, 2.0)
+			var arrow_txt: String = "◀ ♛ BOSS" if on_left else "♛ BOSS ▶"
+			draw_string(font, Vector2(edge_r.position.x + 8.0, edge_r.position.y + 25.0), arrow_txt, HORIZONTAL_ALIGNMENT_CENTER, edge_r.size.x - 16.0, 14, Color(1.0, 0.92, 0.45))
 
 func serialize_battle() -> Dictionary:
 	return {
