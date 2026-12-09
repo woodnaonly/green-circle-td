@@ -24,6 +24,9 @@ var vault_timer: float = 90.0
 var vault_gold_earned: int = 0
 var auto_wave: bool = false
 var auto_wave_delay: float = 0.0
+var auto_combat: bool = true
+var _auto_skill_gcd: float = 0.0
+var serpent_wards: Array[Dictionary] = []
 var wave_overtime: float = 28.0
 var game_speed: float = 1.0
 var bullet_time_active: bool = false
@@ -84,6 +87,13 @@ var hero: Dictionary = {
 	"ult_cd": 0.0,
 	"ult_max_cd": 14.0,
 	"ult_fx_timer": 0.0,
+	"ult_tick_cd": 0.0,
+	"atk_anim_timer": 0.0,
+	"atk_lunge_dir": Vector2.RIGHT,
+	"lock_uid": -1,
+	"ai_timer": 0.0,
+	"dash_cd": 0.0,
+	"manual_hold_timer": 0.0,
 	"anim_t": 0.0,
 	"facing": 1.0
 }
@@ -296,11 +306,14 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 	gold = int(cmeta["start_gold"]) + econ_lv * 25 + ascension_lv * 32
 	run_souls = 4
 	hammers = 0
+	_auto_skill_gcd = 0.0
+	serpent_wards.clear()
 	var hid: String = GameData.selected_hero
+	var start_pt: Vector2 = Vector2(360.0, 210.0) if not loops.is_empty() else Vector2(640.0, 356.0)
 	hero = {
 		"id": hid,
-		"pos": Vector2(640.0, 356.0),
-		"target_pos": Vector2(640.0, 356.0),
+		"pos": start_pt,
+		"target_pos": start_pt,
 		"dashing": false,
 		"lv": 1,
 		"xp": 0.0,
@@ -308,6 +321,13 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 		"ult_cd": 0.0,
 		"ult_max_cd": 14.0,
 		"ult_fx_timer": 0.0,
+		"ult_tick_cd": 0.0,
+		"atk_anim_timer": 0.0,
+		"atk_lunge_dir": Vector2.RIGHT,
+		"lock_uid": -1,
+		"ai_timer": 0.0,
+		"dash_cd": 0.0,
+		"manual_hold_timer": 0.0,
 		"anim_t": 0.0,
 		"facing": 1.0
 	}
@@ -846,16 +866,212 @@ func _boss_cast_mechanic(en: Dictionary) -> void:
 
 func _get_hero_wave_resonance() -> float:
 	var w_over: int = maxi(0, wave - 13)
-	return 0.76 * pow(1.108, float(w_over))
+	return 0.56 * pow(1.098, float(w_over))
+
+func _pick_hero_auto_target(origin: Vector2, atk_rng: float) -> Dictionary:
+	var locked_uid: int = int(hero.get("lock_uid", -1))
+	if locked_uid > 0:
+		var cur_en: Dictionary = _find_enemy_by_uid(locked_uid)
+		if not cur_en.is_empty():
+			var d_cur: float = origin.distance_to(cur_en["pos"])
+			if bool(cur_en["boss"]) and d_cur <= 1100.0:
+				return cur_en
+			if d_cur <= atk_rng * 1.12:
+				return cur_en
+	var best: Dictionary = {}
+	var best_sc: float = -1e+18
+	for en in enemies:
+		var epos: Vector2 = en["pos"]
+		var d: float = origin.distance_to(epos)
+		var sc: float = -d * 0.58 + minf(340.0, float(en["dist"]) * 0.09)
+		if bool(en["boss"]):
+			sc += 820.0
+		elif bool(en["elite"]) or int(en.get("shield_taps", 0)) > 0:
+			sc += 260.0
+		if d <= atk_rng:
+			sc += 225.0
+		if sc > best_sc:
+			best_sc = sc
+			best = en
+	return best
+
+func _find_best_cluster_pos(origin: Vector2, max_cast_range: float, aoe_rad: float, for_thunder: bool = false) -> Dictionary:
+	var best_pos: Vector2 = Vector2.ZERO
+	var best_score: float = 0.0
+	var has_pos: bool = false
+	for cand in enemies:
+		var cpos: Vector2 = cand["pos"]
+		if max_cast_range > 0.0 and origin.distance_to(cpos) > max_cast_range:
+			continue
+		var sc: float = 0.0
+		for en in enemies:
+			if (en["pos"] as Vector2).distance_to(cpos) <= aoe_rad:
+				if bool(en["boss"]):
+					sc += 3.6
+				elif bool(en["elite"]):
+					sc += 1.8
+				else:
+					sc += 1.0
+				if not for_thunder and float(en["freeze_timer"]) <= 0.0 and float(en["slow_pct"]) < 0.25:
+					sc += 0.35
+		if for_thunder:
+			for p in pads:
+				if int(p["ice_seal_hp"]) > 0 and (p["pos"] as Vector2).distance_to(cpos) <= aoe_rad + 38.0:
+					sc += 4.5
+		if sc > best_score:
+			best_score = sc
+			best_pos = cpos
+			has_pos = true
+	if for_thunder and best_score < 3.0:
+		for p in pads:
+			if int(p["ice_seal_hp"]) > 0:
+				var ppos: Vector2 = p["pos"]
+				var ice_sc: float = 0.0
+				for p2 in pads:
+					if int(p2["ice_seal_hp"]) > 0 and (p2["pos"] as Vector2).distance_to(ppos) <= aoe_rad + 38.0:
+						ice_sc += 3.2
+				for en2 in enemies:
+					if (en2["pos"] as Vector2).distance_to(ppos) <= aoe_rad:
+						ice_sc += 1.2
+				if ice_sc > best_score:
+					best_score = ice_sc
+					best_pos = ppos
+					has_pos = true
+	return {"ok": has_pos, "pos": best_pos, "score": best_score}
+
+func _try_auto_cast_skills() -> void:
+	if not auto_combat or bullet_time_active or battle_paused_by_modal or enemies.is_empty():
+		return
+	var hid: String = str(hero["id"])
+	if float(hero["ult_cd"]) <= 0.0:
+		if hid == "blademaster":
+			var near_sc: float = 0.0
+			var hpos: Vector2 = hero["pos"]
+			for en in enemies:
+				if (en["pos"] as Vector2).distance_to(hpos) <= 275.0:
+					near_sc += 3.6 if bool(en["boss"]) else (1.8 if bool(en["elite"]) else 1.0)
+			var req_sc: float = 2.0 if (wave <= 3 or enemies.size() <= 2) else 3.0
+			if near_sc >= req_sc:
+				cast_hero_ultimate()
+		else:
+			var cast_rng: float = 460.0
+			var best_u: Dictionary = _find_best_cluster_pos(hero["pos"], cast_rng, 280.0, false)
+			var req_u: float = 2.0 if (wave <= 3 or enemies.size() <= 2) else 3.0
+			if bool(best_u["ok"]) and float(best_u["score"]) >= req_u:
+				cast_hero_ultimate_at(best_u["pos"])
+	if _auto_skill_gcd > 0.0:
+		return
+	var urgent: bool = enemies.size() >= int(float(get_monster_cap()) * 0.55)
+	var min_skill_sc: float = 2.0 if (urgent or wave <= 2) else 3.0
+	if float(skill_cds.get("thunder", 0.0)) <= 0.0:
+		var th_best: Dictionary = _find_best_cluster_pos(Vector2.ZERO, -1.0, 165.0, true)
+		if bool(th_best["ok"]) and float(th_best["score"]) >= min_skill_sc:
+			if cast_skill_at("thunder", th_best["pos"]):
+				_auto_skill_gcd = 1.05
+				return
+	if float(skill_cds.get("blizzard", 0.0)) <= 0.0:
+		var bl_best: Dictionary = _find_best_cluster_pos(Vector2.ZERO, -1.0, 185.0, false)
+		if bool(bl_best["ok"]) and float(bl_best["score"]) >= min_skill_sc:
+			if cast_skill_at("blizzard", bl_best["pos"]):
+				_auto_skill_gcd = 1.05
+				return
+
+func _update_serpent_wards(dt: float) -> void:
+	var wi: int = serpent_wards.size() - 1
+	while wi >= 0:
+		var w: Dictionary = serpent_wards[wi]
+		w["ttl"] = float(w["ttl"]) - dt
+		if float(w["ttl"]) <= 0.0:
+			serpent_wards.remove_at(wi)
+			wi -= 1
+			continue
+		w["cd"] = float(w["cd"]) - dt
+		if float(w["cd"]) <= 0.0 and not enemies.is_empty():
+			var wpos: Vector2 = w["pos"]
+			var wtgt: Dictionary = _find_target(wpos, 265.0, true, "boss")
+			if not wtgt.is_empty():
+				w["cd"] = 0.48
+				wtgt["hex_timer"] = maxf(float(wtgt["hex_timer"]), 3.5)
+				_spawn_beam(wpos + Vector2(0.0, -18.0), wtgt["pos"], Color(0.56, 1.0, 0.42, 0.9))
+				_apply_damage(wtgt, float(w["dmg"]), "hero", false, float(w["pen"]))
+		wi -= 1
 
 func _update_hero(dt: float) -> void:
 	var hid: String = str(hero["id"])
 	var hmeta: Dictionary = GameData.HEROES.get(hid, GameData.HEROES["blademaster"])
-	hero["anim_t"] = float(hero["anim_t"]) + dt * 8.0
+	hero["anim_t"] = float(hero["anim_t"]) + dt * 8.5
 	if float(hero["ult_cd"]) > 0.0:
 		hero["ult_cd"] = maxf(0.0, float(hero["ult_cd"]) - dt)
+	if float(hero.get("atk_anim_timer", 0.0)) > 0.0:
+		hero["atk_anim_timer"] = maxf(0.0, float(hero["atk_anim_timer"]) - dt)
+	if float(hero.get("dash_cd", 0.0)) > 0.0:
+		hero["dash_cd"] = maxf(0.0, float(hero["dash_cd"]) - dt)
+	if float(hero.get("manual_hold_timer", 0.0)) > 0.0:
+		hero["manual_hold_timer"] = maxf(0.0, float(hero["manual_hold_timer"]) - dt)
+	if _auto_skill_gcd > 0.0:
+		_auto_skill_gcd = maxf(0.0, _auto_skill_gcd - dt)
+
+	_update_serpent_wards(dt)
+
 	if float(hero.get("ult_fx_timer", 0.0)) > 0.0:
 		hero["ult_fx_timer"] = maxf(0.0, float(hero["ult_fx_timer"]) - dt)
+		if hid == "blademaster" and not enemies.is_empty():
+			hero["ult_tick_cd"] = float(hero.get("ult_tick_cd", 0.0)) - dt
+			if float(hero["ult_tick_cd"]) <= 0.0:
+				hero["ult_tick_cd"] = 0.34
+				var lv_u: int = int(hero["lv"])
+				var star_u: int = int(GameData.hero_stars.get(hid, 1))
+				var spin_dmg: float = (34.0 + float(lv_u) * 8.5) * (1.0 + float(star_u - 1) * 0.2) * _get_hero_wave_resonance()
+				_spawn_ring_fx(hero["pos"], 175.0, Color(1.0, 0.38, 0.18, 0.72), 0.22)
+				for en_s in enemies:
+					if (en_s["pos"] as Vector2).distance_to(hero["pos"]) <= 185.0:
+						_apply_damage(en_s, spin_dmg, "hero", false, float(lv_u) * 0.9)
+
+	var rng: float = float(hmeta["range"])
+	if relics_owned.has("eagle_lens") and hid != "blademaster":
+		rng *= 1.12
+
+	if auto_combat and float(hero.get("manual_hold_timer", 0.0)) <= 0.0:
+		hero["ai_timer"] = float(hero.get("ai_timer", 0.0)) - dt
+		var lock_en: Dictionary = _find_enemy_by_uid(int(hero.get("lock_uid", -1)))
+		if float(hero["ai_timer"]) <= 0.0 or lock_en.is_empty():
+			hero["ai_timer"] = 0.16
+			var picked: Dictionary = _pick_hero_auto_target(hero["pos"], rng)
+			if not picked.is_empty():
+				hero["lock_uid"] = int(picked["uid"])
+				lock_en = picked
+			else:
+				hero["lock_uid"] = -1
+		if not lock_en.is_empty():
+			var hpos_cur: Vector2 = hero["pos"]
+			var epos_cur: Vector2 = lock_en["pos"]
+			var d_en: float = hpos_cur.distance_to(epos_cur)
+			var is_melee: bool = (hid == "blademaster")
+			var stop_r: float = rng * (0.64 if is_melee else 0.80)
+			var chase_r: float = rng * (0.86 if is_melee else 0.94)
+			if d_en > chase_r:
+				var lead_p: Vector2 = _sample_loop_pos(int(lock_en["loop"]), float(lock_en["dist"]) + (22.0 if is_melee else 10.0))
+				var dir_from_e: Vector2 = (hpos_cur - lead_p).normalized()
+				if dir_from_e.length_squared() < 0.01:
+					dir_from_e = Vector2.LEFT
+				var desired: Vector2 = lead_p + dir_from_e * (stop_r * (0.45 if is_melee else 0.82))
+				desired = Vector2(clampf(desired.x, 46.0, world_w - 46.0), clampf(desired.y, 76.0, world_h - 76.0))
+				hero["target_pos"] = desired
+				if hpos_cur.distance_to(desired) > 420.0 and float(hero.get("dash_cd", 0.0)) <= 0.0:
+					hero["dashing"] = true
+					hero["dash_cd"] = 3.6
+			elif not is_melee and not bool(hero["dashing"]):
+				hero["target_pos"] = hpos_cur
+		elif enemies.is_empty() and not loot_drops.is_empty():
+			var nearest_loot: Vector2 = loot_drops[0]["pos"]
+			var best_ld: float = (hero["pos"] as Vector2).distance_to(nearest_loot)
+			for ld_item in loot_drops:
+				var dl: float = (hero["pos"] as Vector2).distance_to(ld_item["pos"])
+				if dl < best_ld:
+					best_ld = dl
+					nearest_loot = ld_item["pos"]
+			hero["target_pos"] = Vector2(clampf(nearest_loot.x, 46.0, world_w - 46.0), clampf(nearest_loot.y, 76.0, world_h - 76.0))
+
 	var pos: Vector2 = hero["pos"]
 	var tgt: Vector2 = hero["target_pos"]
 	var dist_to_tgt: float = pos.distance_to(tgt)
@@ -871,37 +1087,92 @@ func _update_hero(dt: float) -> void:
 				_hero_dash_landing(tgt)
 		else:
 			hero["pos"] = pos + dir * step
+
+	var aura_h: Dictionary = _get_aura_buffs_at(hero["pos"])
+	var h_spd_mul: float = 1.0 + float(aura_h["spd"]) + float(int(relics_owned.get("abyss_chrono", 0))) * 0.18
+	if relics_owned.has("haste_drums"):
+		h_spd_mul += 0.15
+	if soul_overdrive_timer > 0.0:
+		h_spd_mul += 0.35
+	if active_anomaly == "rift":
+		h_spd_mul += 0.25
 	hero["atk_cd"] = float(hero["atk_cd"]) - dt
 	if float(hero["atk_cd"]) <= 0.0 and not enemies.is_empty():
-		var rng: float = float(hmeta["range"])
-		var target: Dictionary = _find_target(hero["pos"], rng, true, "first")
+		var target: Dictionary = {}
+		var locked_cand: Dictionary = _find_enemy_by_uid(int(hero.get("lock_uid", -1)))
+		if not locked_cand.is_empty() and (hero["pos"] as Vector2).distance_to(locked_cand["pos"]) <= rng:
+			target = locked_cand
+		else:
+			target = _find_target(hero["pos"], rng, true, "boss")
 		if not target.is_empty():
-			var dx_t: float = (target["pos"] as Vector2).x - (hero["pos"] as Vector2).x
-			if absf(dx_t) > 4.0:
+			hero["lock_uid"] = int(target["uid"])
+			var h_now: Vector2 = hero["pos"]
+			var t_now: Vector2 = target["pos"]
+			var dx_t: float = t_now.x - h_now.x
+			if absf(dx_t) > 3.0:
 				hero["facing"] = -1.0 if dx_t < 0.0 else 1.0
 			var h_star: int = int(GameData.hero_stars.get(hid, 1))
 			var lv: int = int(hero["lv"])
-			var dmg: float = float(hmeta["dmg"]) * (1.0 + float(lv - 1) * 0.15) * (1.0 + float(h_star - 1) * 0.18) * _get_hero_wave_resonance()
-			var hero_pen: float = float(lv) * 0.7
-			hero["atk_cd"] = float(hmeta["rate"])
+			var dmg: float = float(hmeta["dmg"]) * (1.0 + float(lv - 1) * 0.15) * (1.0 + float(h_star - 1) * 0.18) * (1.0 + float(aura_h["dmg"])) * _get_hero_wave_resonance()
+			var hero_pen: float = float(lv) * 0.75
+			hero["atk_cd"] = float(hmeta["rate"]) / maxf(0.4, h_spd_mul)
+			hero["atk_anim_timer"] = 0.24
+			var swing_dir: Vector2 = (t_now - h_now).normalized()
+			hero["atk_lunge_dir"] = swing_dir if swing_dir.length_squared() > 0.01 else Vector2(float(hero["facing"]), 0.0)
+			if int(target.get("shield_taps", 0)) > 0:
+				target["shield_taps"] = int(target["shield_taps"]) - 1
+				_spawn_float_text(t_now, "🛡!" if int(target["shield_taps"]) <= 0 else "🛡-1", Color(0.45, 0.95, 1.0))
 			if hid == "blademaster":
-				if randf() < 0.34:
+				var is_crit: bool = randf() < (0.35 + float(aura_h["crit"]))
+				if is_crit:
 					dmg *= 2.15
-				_spawn_ring_fx(target["pos"], 38.0, Color(1.0, 0.45, 0.22, 0.75), 0.18)
+				var perp: Vector2 = Vector2(-swing_dir.y, swing_dir.x)
+				var slash_pts: PackedVector2Array = PackedVector2Array([
+					t_now - swing_dir * 14.0 + perp * 28.0,
+					t_now + swing_dir * 12.0,
+					t_now - swing_dir * 14.0 - perp * 28.0
+				])
+				particles.append({"kind": "bolt", "pts": slash_pts, "col": Color(1.0, 0.88, 0.32, 0.95) if is_crit else Color(1.0, 0.46, 0.2, 0.9), "t": 0.18, "max_t": 0.18})
+				_spawn_beam(h_now + Vector2(0.0, -8.0), t_now, Color(1.0, 0.72, 0.26, 0.88))
+				_spawn_ring_fx(t_now, 54.0 if is_crit else 38.0, Color(1.0, 0.36, 0.18, 0.82), 0.18)
 				_apply_damage(target, dmg, "hero", false, hero_pen)
+				for en_c in enemies:
+					if int(en_c["uid"]) != int(target["uid"]) and (en_c["pos"] as Vector2).distance_to(t_now) <= 64.0:
+						_apply_damage(en_c, dmg * 0.35, "hero", false, hero_pen)
+				if is_crit:
+					_spawn_float_text(t_now + Vector2(0.0, -18.0), I18n.tf("crit_float_fmt", [int(round(dmg))]), Color(1.0, 0.82, 0.24))
+				AudioManager.play_sfx("arrow", -7.0, 0.82 if is_crit else 0.95)
 			elif hid == "archmage":
-				_spawn_beam(hero["pos"], target["pos"], Color(0.42, 0.86, 1.0))
-				_deal_splash(target["pos"], 88.0, dmg, "hero", hero_pen)
+				var muzzle: Vector2 = h_now + Vector2(float(hero["facing"]) * 14.0, -14.0)
+				projectiles.append({
+					"pos": muzzle,
+					"prev": muzzle,
+					"tpos": t_now,
+					"target_uid": int(target["uid"]),
+					"spd": 760.0,
+					"dmg": dmg,
+					"pen": hero_pen,
+					"src": "hero_am",
+					"pad_idx": -1,
+					"col": Color(0.38, 0.88, 1.0)
+				})
+				_spawn_ring_fx(muzzle, 18.0, Color(0.45, 0.9, 1.0, 0.7), 0.14)
+				AudioManager.play_sfx("frost", -8.0, 1.28)
 			else:
+				var hand_p: Vector2 = h_now + Vector2(float(hero["facing"]) * 14.0, -12.0)
+				_spawn_beam(hand_p, t_now, Color(0.78, 0.42, 1.0, 0.92))
 				target["hex_timer"] = 4.0
 				_chain_strike(target, 3, dmg, "hero", hero_pen)
+				AudioManager.play_sfx("lightning", -8.0, 1.22)
+
+	_try_auto_cast_skills()
 
 func _hero_dash_landing(pos: Vector2) -> void:
-	_spawn_ring_fx(pos, 130.0, Color(1.0, 0.85, 0.32, 0.8), 0.36)
+	_spawn_ring_fx(pos, 135.0, Color(1.0, 0.85, 0.32, 0.82), 0.36)
 	var lv: int = int(hero["lv"])
 	var shock_dmg: float = (75.0 + float(lv) * 24.0) * _get_hero_wave_resonance()
 	for en in enemies:
-		if (en["pos"] as Vector2).distance_to(pos) <= 130.0:
+		if (en["pos"] as Vector2).distance_to(pos) <= 135.0:
 			en["stun_timer"] = maxf(float(en["stun_timer"]), 1.0)
 			_apply_damage(en, shock_dmg, "hero", false, float(lv) * 0.7)
 	AudioManager.play_sfx("thunder", -4.5, 1.15)
@@ -910,31 +1181,55 @@ func command_hero_move(world_pos: Vector2) -> void:
 	var clamped: Vector2 = Vector2(clampf(world_pos.x, 50.0, world_w - 50.0), clampf(world_pos.y, 82.0, world_h - 82.0))
 	var dist: float = (hero["pos"] as Vector2).distance_to(clamped)
 	hero["target_pos"] = clamped
-	hero["dashing"] = dist > 420.0
+	hero["dashing"] = dist > 380.0
+	hero["manual_hold_timer"] = 2.4
 	AudioManager.play_sfx("hero_move", -5.0)
 	_spawn_ring_fx(clamped, 28.0, Color(0.45, 0.96, 1.0, 0.85), 0.32)
 
 func cast_hero_ultimate() -> bool:
+	var hid: String = str(hero["id"])
+	if hid != "blademaster" and not enemies.is_empty():
+		var best_c: Dictionary = _find_best_cluster_pos(hero["pos"], 480.0, 280.0, false)
+		if bool(best_c["ok"]):
+			return cast_hero_ultimate_at(best_c["pos"])
+	return cast_hero_ultimate_at(hero["pos"])
+
+func cast_hero_ultimate_at(cast_pos: Vector2) -> bool:
 	if float(hero["ult_cd"]) > 0.0:
 		return false
 	hero["ult_cd"] = float(hero["ult_max_cd"])
-	hero["ult_fx_timer"] = 1.6
+	hero["ult_fx_timer"] = 1.65
+	hero["ult_tick_cd"] = 0.34
 	var hid: String = str(hero["id"])
-	var pos: Vector2 = hero["pos"]
+	var center: Vector2 = hero["pos"] if hid == "blademaster" else cast_pos
 	var lv: int = int(hero["lv"])
 	var h_star: int = int(GameData.hero_stars.get(hid, 1))
 	var base_ult: float = (220.0 + float(lv) * 52.0) * (1.0 + float(h_star - 1) * 0.2) * 1.25 * _get_hero_wave_resonance()
-	var rad: float = 220.0 * 1.32
-	_spawn_ring_fx(pos, rad, Color(1.0, 0.62, 0.2, 0.85), 0.55)
+	if hid == "blademaster":
+		base_ult *= 0.78
+	var rad: float = 290.0
+	var ring_col: Color = Color(1.0, 0.45, 0.18, 0.88) if hid == "blademaster" else (Color(0.38, 0.86, 1.0, 0.9) if hid == "archmage" else Color(0.62, 0.98, 0.38, 0.88))
+	_spawn_ring_fx(center, rad, ring_col, 0.58)
+	_spawn_ring_fx(center, rad * 0.58, ring_col.lightened(0.25), 0.42)
 	for en in enemies:
-		if (en["pos"] as Vector2).distance_to(pos) <= rad:
+		var epos: Vector2 = en["pos"]
+		if epos.distance_to(center) <= rad:
 			var pct_cap: float = base_ult * 2.4
 			var pct_bonus: float = minf(pct_cap, float(en["max_hp"]) * (0.012 if bool(en["boss"]) else 0.032))
 			_apply_damage(en, base_ult + pct_bonus, "hero", hid == "archmage", float(lv) * 0.9)
-			if hid == "shadow_hunter":
+			if hid == "archmage":
+				_spawn_beam(epos + Vector2(-28.0, -150.0), epos, Color(0.48, 0.9, 1.0, 0.92))
+			elif hid == "shadow_hunter":
 				en["hex_timer"] = 6.0
 			elif hid == "blademaster":
 				en["stun_timer"] = maxf(float(en["stun_timer"]), 1.2)
+	if hid == "shadow_hunter":
+		var ward_dmg: float = (26.0 + float(lv) * 6.5) * (1.0 + float(h_star - 1) * 0.18) * _get_hero_wave_resonance()
+		for wi in range(3):
+			var ang: float = float(wi) * (TAU / 3.0) - PI * 0.5
+			var w_pt: Vector2 = center + Vector2(cos(ang), sin(ang)) * 64.0
+			serpent_wards.append({"pos": w_pt, "ttl": 5.2, "cd": 0.12 * float(wi), "dmg": ward_dmg, "pen": float(lv) * 0.8})
+	_spawn_float_text(center + Vector2(0.0, -28.0), I18n.pick(GameData.HEROES[hid], "ult_name") + "!", ring_col.lightened(0.3))
 	AudioManager.play_hero_voice(hid, -2.0)
 	AudioManager.vibrate(35)
 	hud_dirty.emit()
@@ -1331,6 +1626,10 @@ func _on_projectile_hit(pr: Dictionary, t_en: Dictionary, dest: Vector2) -> void
 	var dmg: float = float(pr["dmg"])
 	var pen: float = float(pr.get("pen", 0.0))
 	var br: String = str(pr.get("branch", ""))
+	if src == "hero_am":
+		_spawn_ring_fx(dest, 92.0, Color(0.42, 0.9, 1.0, 0.82), 0.22)
+		_deal_splash(dest, 92.0, dmg, "hero", pen)
+		return
 	if src == "cannon":
 		var rad: float = (115.0 if br == "cluster_bomb" else 85.0) * (1.0 + float(_gem_bonuses.get("cannon_splash", 0.0)))
 		if active_bonds.has("siege_thunder"):
@@ -2065,8 +2364,8 @@ func update_skill_aim(world_pos: Vector2) -> void:
 	queue_redraw()
 
 func _get_skill_wave_scale() -> float:
-	var base_lin: float = 1.0 + float(mini(25, wave)) * 0.15
-	var exp_part: float = pow(1.115, float(maxi(0, wave - 12)))
+	var base_lin: float = 0.72 + float(mini(25, wave)) * 0.095
+	var exp_part: float = pow(1.095, float(maxi(0, wave - 13)))
 	return base_lin * exp_part
 
 func cast_skill_at(skill_id: String, world_pos: Vector2) -> bool:
@@ -2578,14 +2877,33 @@ func _draw() -> void:
 		var hp_col: Color = Color(1.0, 0.26, 0.28) if bool(en["boss"]) else (Color(1.0, 0.74, 0.22) if bool(en["elite"]) else Color(0.32, 0.94, 0.44))
 		draw_rect(Rect2(epos.x - bw * 0.5, bar_y, bw * hp_ratio, 5.0), hp_col)
 
+	for sw in serpent_wards:
+		var sw_p: Vector2 = sw["pos"]
+		draw_circle(sw_p + Vector2(0.0, 10.0), 18.0, Color(0.32, 0.96, 0.42, 0.22))
+		draw_arc(sw_p + Vector2(0.0, 10.0), 18.0 + 3.0 * build_pulse, 0.0, TAU, 24, Color(0.55, 1.0, 0.44, 0.8), 2.0)
+		draw_line(sw_p + Vector2(0.0, 10.0), sw_p + Vector2(0.0, -22.0), Color(0.52, 0.34, 0.16), 7.0)
+		draw_circle(sw_p + Vector2(0.0, -24.0), 8.5, Color(0.46, 1.0, 0.36))
+		draw_circle(sw_p + Vector2(0.0, -24.0), 4.0, Color(1.0, 0.96, 0.55))
+
+	var lock_vis: Dictionary = _find_enemy_by_uid(int(hero.get("lock_uid", -1)))
+	if not lock_vis.is_empty():
+		var lk_p: Vector2 = lock_vis["pos"]
+		draw_arc(lk_p + Vector2(0.0, 14.0), 21.0 + 3.0 * build_pulse, 0.0, TAU, 28, Color(1.0, 0.58, 0.2, 0.76), 2.0)
+
 	var hpos_s: Vector2 = hero["pos"]
 	var htgt_s: Vector2 = hero["target_pos"]
 	var hero_moving: bool = hpos_s.distance_to(htgt_s) > 6.0
-	if hero_moving:
+	if hero_moving and float(hero.get("manual_hold_timer", 0.0)) > 0.0:
 		draw_dashed_line(hpos_s + Vector2(0.0, 14.0), htgt_s, Color(0.45, 0.95, 1.0, 0.55), 2.0, 7.0)
 		draw_arc(htgt_s, 14.0, 0.0, TAU, 24, Color(0.45, 0.95, 1.0, 0.75), 2.0)
 	var hid_cur: String = str(hero["id"])
 	var hmeta: Dictionary = GameData.HEROES.get(hid_cur, GameData.HEROES["blademaster"])
+	var atk_anim_t: float = float(hero.get("atk_anim_timer", 0.0))
+	var lunge_off: Vector2 = Vector2.ZERO
+	if atk_anim_t > 0.0:
+		var atk_phase: float = clampf(atk_anim_t / 0.24, 0.0, 1.0)
+		lunge_off = (hero.get("atk_lunge_dir", Vector2.RIGHT) as Vector2) * (sin(atk_phase * PI) * 11.0)
+	var hpos_draw: Vector2 = hpos_s + lunge_off
 	draw_circle(hpos_s + Vector2(0.0, 18.0), 22.0, Color(1.0, 0.84, 0.24, 0.3))
 	draw_arc(hpos_s + Vector2(0.0, 18.0), 22.0, 0.0, TAU, 32, Color(1.0, 0.88, 0.32, 0.82), 2.2)
 	var hanim: Texture2D = _get_tex(str(hmeta["anim"]))
@@ -2593,13 +2911,16 @@ func _draw() -> void:
 		var hframes: int = maxi(1, int(round(float(hanim.get_width()) / maxf(1.0, float(hanim.get_height())))))
 		var hf_idx: int = 0
 		if hid_cur == "blademaster" and float(hero.get("ult_fx_timer", 0.0)) > 0.0 and hframes >= 6:
-			hf_idx = 3 + (int(floor(float(hero["anim_t"]) * 1.8)) % 3)
+			hf_idx = 3 + (int(floor(float(hero["anim_t"]) * 2.1)) % 3)
+		elif atk_anim_t > 0.0:
+			var swing_cnt: int = mini(3, hframes)
+			hf_idx = 1 if (atk_anim_t > 0.12 and swing_cnt >= 2) else mini(2, swing_cnt - 1)
 		else:
 			var walk_cnt: int = mini(3, hframes)
 			hf_idx = (int(floor(float(hero["anim_t"]))) % walk_cnt) if hero_moving else 0
-		_draw_strip_frame(hanim, hpos_s, hframes, hf_idx, 66.0, float(hero["facing"]) < 0.0, Color.WHITE)
+		_draw_strip_frame(hanim, hpos_draw, hframes, hf_idx, 66.0, float(hero["facing"]) < 0.0, Color.WHITE)
 	else:
-		_draw_tex_keep_aspect(_get_tex(str(hmeta["portrait"])), hpos_s, 64.0, float(hero["facing"]) < 0.0, Color.WHITE, 0.58)
+		_draw_tex_keep_aspect(_get_tex(str(hmeta["portrait"])), hpos_draw, 64.0, float(hero["facing"]) < 0.0, Color.WHITE, 0.58)
 
 	for ld in loot_drops:
 		var lpos: Vector2 = ld["pos"]

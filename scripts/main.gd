@@ -23,6 +23,7 @@ var hud_boss_btn: Button
 var hud_bounty_btn: Button
 var hud_next_wave_btn: Button
 var hud_auto_btn: Button
+var hud_auto_combat_btn: Button
 var hud_speed_btn: Button
 var hud_zoom_btn: Button
 var hud_hero_btn: Button
@@ -735,12 +736,22 @@ func _rebuild_battle_hud() -> void:
 	)
 	bot_hb.add_child(hud_blizzard_btn)
 
-	hud_thunder_btn = _make_btn(I18n.t("skill_thunder"), Vector2(112.0, 50.0), Color(0.46, 0.34, 0.14), 14)
+	hud_thunder_btn = _make_btn(I18n.t("skill_thunder"), Vector2(106.0, 50.0), Color(0.46, 0.34, 0.14), 14)
 	hud_thunder_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hud_thunder_btn.gui_input.connect(func (ev: InputEvent) -> void:
 		_on_skill_btn_input(ev, "thunder")
 	)
 	bot_hb.add_child(hud_thunder_btn)
+
+	hud_auto_combat_btn = _make_btn(I18n.t("auto_combat_on"), Vector2(98.0, 50.0), Color(0.16, 0.44, 0.34), 14)
+	hud_auto_combat_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hud_auto_combat_btn.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click")
+		arena.auto_combat = not arena.auto_combat
+		_show_toast(I18n.t("auto_combat_toast_on" if arena.auto_combat else "auto_combat_toast_off"), Color(0.55, 0.98, 0.72) if arena.auto_combat else Color(0.88, 0.84, 0.72))
+		_refresh_battle_hud()
+	)
+	bot_hb.add_child(hud_auto_combat_btn)
 
 	var q_up: Button = _make_btn(I18n.t("quick_upgrade"), Vector2(108.0, 50.0), Color(0.18, 0.42, 0.28), 14)
 	q_up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -891,6 +902,10 @@ func _refresh_battle_hud() -> void:
 	if hud_zoom_btn != null:
 		hud_zoom_btn.text = "🔍 %d%%" % int(round(arena.cam_zoom * 100.0))
 	hud_auto_btn.text = I18n.t("auto_wave_on") if arena.auto_wave else I18n.t("auto_wave_off")
+	if hud_auto_combat_btn != null:
+		hud_auto_combat_btn.text = I18n.t("auto_combat_on" if arena.auto_combat else "auto_combat_off")
+		var ac_col: Color = Color(0.16, 0.46, 0.34) if arena.auto_combat else Color(0.24, 0.28, 0.32)
+		hud_auto_combat_btn.add_theme_stylebox_override("normal", _make_style(ac_col, ac_col.lightened(0.32), 9, 2, 10, 6))
 	if arena.active_anomaly != "":
 		hud_anomaly_lbl.text = I18n.t("anom_" + arena.active_anomaly)
 	else:

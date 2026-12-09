@@ -202,7 +202,7 @@ const HEROES: Dictionary = {
 		"name": "剑圣 · 萨穆罗", "name_tw": "劍聖 · 薩穆羅", "name_en": "Blademaster Samuro",
 		"role": "近战暴击 / 剑刃风暴", "role_tw": "近戰暴擊 / 劍刃風暴", "role_en": "Melee Crit / Bladestorm",
 		"ult_name": "剑刃风暴", "ult_name_tw": "劍刃風暴", "ult_name_en": "Bladestorm",
-		"dmg": 58.0, "rate": 0.48, "range": 145.0, "speed": 265.0,
+		"dmg": 58.0, "rate": 0.46, "range": 162.0, "speed": 285.0,
 		"portrait": "res://assets/sprites/heroes/hero_blademaster.png",
 		"anim": "res://assets/sprites/heroes/blademaster_anim.png",
 		"color": Color(1.0, 0.36, 0.26)

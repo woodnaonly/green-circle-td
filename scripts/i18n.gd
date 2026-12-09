@@ -9,7 +9,12 @@ const LANG_ORDER: Array[String] = ["zh_cn", "zh_tw", "en"]
 
 const DICT: Dictionary = {
 	"game_title": {"zh_cn": "魔兽争霸 · 绿色循环圈 TD", "zh_tw": "魔獸爭霸 · 綠色循環圈 TD", "en": "Warcraft · Green Circle TD"},
-	"version_tag": {"zh_cn": "v14.5.0 自由缩放触控版", "zh_tw": "v14.5.0 自由縮放觸控版", "en": "v14.5.0 Pinch-Zoom Edition"},
+	"version_tag": {"zh_cn": "v14.6.0 智能英雄自动战斗版", "zh_tw": "v14.6.0 智能英雄自動戰鬥版", "en": "v14.6.0 Auto-Hero Combat Edition"},
+	"auto_combat_on": {"zh_cn": "⚔ 自动:开", "zh_tw": "⚔ 自動:開", "en": "⚔ Auto:ON"},
+	"auto_combat_off": {"zh_cn": "⚔ 自动:关", "zh_tw": "⚔ 自動:關", "en": "⚔ Auto:OFF"},
+	"auto_combat_toast_on": {"zh_cn": "⚔ 已开启：英雄自动索敌平A + 自动释放大招与技能", "zh_tw": "⚔ 已開啟：英雄自動索敵平A + 自動釋放大招與技能", "en": "⚔ Auto-Combat ON: Hero Auto-Chase, Basic Attack & Auto-Skills"},
+	"auto_combat_toast_off": {"zh_cn": "⚔ 已切换手动微操（驻守原位平A，手动释放技能）", "zh_tw": "⚔ 已切換手動微操（駐守原位平A，手動釋放技能）", "en": "⚔ Manual Micro Mode (Hold Position & Manual Skills)"},
+	"crit_float_fmt": {"zh_cn": "⚡暴击 %d!", "zh_tw": "⚡暴擊 %d!", "en": "⚡CRIT %d!"},
 	"zoom_fit_toast": {"zh_cn": "🔍 全景视距 (%d%%) · 支持双指捏合缩放", "zh_tw": "🔍 全景視距 (%d%%) · 支援雙指捏合縮放", "en": "🔍 Full Map (%d%%) · Pinch to Zoom"},
 	"zoom_std_toast": {"zh_cn": "🔍 标准视距 (%d%%)", "zh_tw": "🔍 標準視距 (%d%%)", "en": "🔍 Standard Zoom (%d%%)"},
 	"zoom_close_toast": {"zh_cn": "🔍 近景微操视距 (%d%%)", "zh_tw": "🔍 近景微操視距 (%d%%)", "en": "🔍 Close-Up Zoom (%d%%)"},
