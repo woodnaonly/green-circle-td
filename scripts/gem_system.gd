@@ -14,10 +14,10 @@ const RARITY_NAMES: Dictionary = {
 
 const RARITY_COLORS: Array[Color] = [
 	Color(0.74, 0.78, 0.82),
-	Color(0.30, 0.68, 1.00),
+	Color(0.3, 0.68, 1.0),
 	Color(0.74, 0.36, 0.98),
-	Color(1.00, 0.72, 0.18),
-	Color(1.00, 0.28, 0.34)
+	Color(1.0, 0.72, 0.18),
+	Color(1.0, 0.28, 0.34)
 ]
 
 const AFFIX_POOL: Array[Dictionary] = [
@@ -29,18 +29,18 @@ const AFFIX_POOL: Array[Dictionary] = [
 	{"id": "bounty_pct", "tower": "all", "base": 0.04, "step": 0.03, "name": "击杀赏金", "name_tw": "擊殺賞金", "name_en": "Kill Bounty"},
 	{"id": "range_pct", "tower": "all", "base": 0.04, "step": 0.025, "name": "攻击射程", "name_tw": "攻擊射程", "name_en": "Attack Range"},
 	{"id": "armor_pen", "tower": "all", "base": 1.5, "step": 1.4, "flat": true, "name": "护甲穿透", "name_tw": "護甲穿透", "name_en": "Armor Pierce"},
-	{"id": "archer_dmg", "tower": "archer", "base": 0.10, "step": 0.07, "name": "神箭伤害", "name_tw": "神箭傷害", "name_en": "Archer DMG"},
+	{"id": "archer_dmg", "tower": "archer", "base": 0.1, "step": 0.07, "name": "神箭伤害", "name_tw": "神箭傷害", "name_en": "Archer DMG"},
 	{"id": "archer_multishot", "tower": "archer", "base": 0.08, "step": 0.06, "name": "神箭连射率", "name_tw": "神箭連射率", "name_en": "Archer Multishot"},
 	{"id": "archer_crit", "tower": "archer", "base": 0.07, "step": 0.05, "name": "神箭致命", "name_tw": "神箭致命", "name_en": "Archer Crit"},
-	{"id": "frost_dmg", "tower": "frost", "base": 0.10, "step": 0.07, "name": "寒冰伤害", "name_tw": "寒冰傷害", "name_en": "Frost DMG"},
+	{"id": "frost_dmg", "tower": "frost", "base": 0.1, "step": 0.07, "name": "寒冰伤害", "name_tw": "寒冰傷害", "name_en": "Frost DMG"},
 	{"id": "frost_slow", "tower": "frost", "base": 0.06, "step": 0.04, "name": "寒冰减速强度", "name_tw": "寒冰減速強度", "name_en": "Frost Slow"},
 	{"id": "frost_freeze", "tower": "frost", "base": 0.05, "step": 0.04, "name": "寒冰冻结率", "name_tw": "寒冰凍結率", "name_en": "Freeze Chance"},
-	{"id": "poison_dmg", "tower": "poison", "base": 0.10, "step": 0.07, "name": "剧毒伤害", "name_tw": "劇毒傷害", "name_en": "Poison DMG"},
+	{"id": "poison_dmg", "tower": "poison", "base": 0.1, "step": 0.07, "name": "剧毒伤害", "name_tw": "劇毒傷害", "name_en": "Poison DMG"},
 	{"id": "poison_dot", "tower": "poison", "base": 0.12, "step": 0.08, "name": "毒伤持续加成", "name_tw": "毒傷持續加成", "name_en": "Poison DoT"},
-	{"id": "cannon_dmg", "tower": "cannon", "base": 0.10, "step": 0.07, "name": "重炮伤害", "name_tw": "重砲傷害", "name_en": "Cannon DMG"},
+	{"id": "cannon_dmg", "tower": "cannon", "base": 0.1, "step": 0.07, "name": "重炮伤害", "name_tw": "重砲傷害", "name_en": "Cannon DMG"},
 	{"id": "cannon_splash", "tower": "cannon", "base": 0.08, "step": 0.05, "name": "重炮溅射范围", "name_tw": "重砲濺射範圍", "name_en": "Cannon Splash"},
 	{"id": "cannon_stun", "tower": "cannon", "base": 0.05, "step": 0.035, "name": "重炮震晕率", "name_tw": "重砲震暈率", "name_en": "Cannon Stun"},
-	{"id": "lightning_dmg", "tower": "lightning", "base": 0.10, "step": 0.07, "name": "雷霆伤害", "name_tw": "雷霆傷害", "name_en": "Lightning DMG"},
+	{"id": "lightning_dmg", "tower": "lightning", "base": 0.1, "step": 0.07, "name": "雷霆伤害", "name_tw": "雷霆傷害", "name_en": "Lightning DMG"},
 	{"id": "lightning_chain", "tower": "lightning", "base": 1.0, "step": 0.5, "flat": true, "name": "闪电链弹跳", "name_tw": "閃電鏈彈跳", "name_en": "Chain Bounces"},
 	{"id": "aura_buff", "tower": "aura", "base": 0.06, "step": 0.045, "name": "战鼓增幅强度", "name_tw": "戰鼓增幅強度", "name_en": "Aura Buff"},
 	{"id": "aura_range", "tower": "aura", "base": 0.07, "step": 0.045, "name": "战鼓光环范围", "name_tw": "戰鼓光環範圍", "name_en": "Aura Radius"},
@@ -97,8 +97,8 @@ func roll_gem(rarity: int = -1, forced_tower: String = "") -> Dictionary:
 	if candidates.is_empty():
 		candidates = AFFIX_POOL.duplicate()
 	var picked: Dictionary = candidates[randi() % candidates.size()]
-	var slot_tower: String = str(picked["tower"])
-	if slot_tower == "all":
+	var slot_tower: String = forced_tower if forced_tower != "" else str(picked["tower"])
+	if slot_tower == "all" or slot_tower == "":
 		slot_tower = TOWER_ORDER[randi() % TOWER_ORDER.size()]
 	var val: float = float(picked["base"]) + float(picked["step"]) * float(r)
 	var gem: Dictionary = {
@@ -238,7 +238,7 @@ func auto_equip_best() -> int:
 		for g in inventory:
 			if str(g.get("tower", "")) == tid:
 				pool.append(g)
-		pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		pool.sort_custom(func (a: Dictionary, b: Dictionary) -> bool:
 			return int(a.get("rarity", 0)) > int(b.get("rarity", 0))
 		)
 		var slots: Array = [0, 0]

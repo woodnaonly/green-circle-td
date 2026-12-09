@@ -17,9 +17,9 @@ const CHAPTERS: Array[Dictionary] = [
 		"desc_en": "Classic single loop meadow, 24 pads (4 corner VIP pads)",
 		"world_w": 1280.0,
 		"world_h": 720.0,
-		"rec_cp": 950,
+		"rec_cp": 1200,
 		"start_gold": 260,
-		"hp_mul": 1.82,
+		"hp_mul": 2.35,
 		"monster_cap": 40
 	},
 	{
@@ -27,14 +27,14 @@ const CHAPTERS: Array[Dictionary] = [
 		"name": "第2章 · 诺森德冰环",
 		"name_tw": "第2章 · 諾森德冰環",
 		"name_en": "Ch.2 · Northrend Twin Frost",
-		"desc": "极寒冻土双环走廊，通关解锁每塔第2宝石槽（共12槽）",
-		"desc_tw": "極寒凍土雙環走廊，通關解鎖每塔第2寶石槽（共12槽）",
-		"desc_en": "Twin frost loops; clear W30 to unlock 2nd Gem Slot (12 total)",
+		"desc": "极寒冻土8字互通双环，通关解锁每塔第2宝石槽（共12槽）",
+		"desc_tw": "極寒凍土8字互通雙環，通關解鎖每塔第2寶石槽（共12槽）",
+		"desc_en": "Connected figure-8 frost loops; clear W30 to unlock 2nd Gem Slot (12 total)",
 		"world_w": 2560.0,
 		"world_h": 720.0,
-		"rec_cp": 2200,
+		"rec_cp": 3500,
 		"start_gold": 320,
-		"hp_mul": 3.25,
+		"hp_mul": 5.55,
 		"monster_cap": 46
 	},
 	{
@@ -42,14 +42,14 @@ const CHAPTERS: Array[Dictionary] = [
 		"name": "第3章 · 熔岩深渊环",
 		"name_tw": "第3章 · 熔岩深淵環",
 		"name_en": "Ch.3 · Molten Abyss Triple Loop",
-		"desc": "三环玄武熔岩，中环黄金收益区+右环首领分流道，解锁苦痛1-10阶",
-		"desc_tw": "三環玄武熔岩，中環黃金收益區+右環首領分流道，解鎖苦痛1-10階",
-		"desc_en": "Triple lava loops + Golden Econ Zone + Split Boss Lane; unlocks Ascension 1-10",
+		"desc": "三环贯通大回环，中环黄金收益区+右环首领分流汇合道，解锁苦痛1-10阶",
+		"desc_tw": "三環貫通大回環，中環黃金收益區+右環首領分流匯合道，解鎖苦痛1-10階",
+		"desc_en": "Connected triple-ring circuit + Golden Zone + Split Boss Lane; unlocks Ascension 1-10",
 		"world_w": 4480.0,
 		"world_h": 720.0,
-		"rec_cp": 4200,
+		"rec_cp": 7800,
 		"start_gold": 380,
-		"hp_mul": 4.55,
+		"hp_mul": 6.45,
 		"monster_cap": 52
 	}
 ]
@@ -93,7 +93,7 @@ const TOWERS: Dictionary = {
 		"name": "重炮塔", "name_tw": "重砲塔", "name_en": "Siege Cannon",
 		"cost": 115, "up_cost": [95, 175, 340, 650],
 		"dmg": 46.0, "rate": 1.12, "range": 225.0,
-		"color": Color(1.0, 0.56, 0.20),
+		"color": Color(1.0, 0.56, 0.2),
 		"sprite": "res://assets/sprites/towers/tower_cannon.png",
 		"turret": "res://assets/sprites/towers/turret_cannon.png",
 		"branches": [
@@ -115,7 +115,7 @@ const TOWERS: Dictionary = {
 	"aura": {
 		"name": "战鼓光环塔", "name_tw": "戰鼓光環塔", "name_en": "War Drum Aura",
 		"cost": 110, "up_cost": [90, 160, 330, 640],
-		"dmg": 14.0, "rate": 0.95, "range": 245.0,
+		"dmg": 14.0, "rate": 0.95, "range": 280.0,
 		"color": Color(1.0, 0.82, 0.28),
 		"sprite": "res://assets/sprites/towers/tower_aura.png",
 		"branches": [
@@ -239,7 +239,7 @@ const ENEMIES: Dictionary = {
 	"infernal": {"name": "地狱火领主", "name_tw": "地獄火領主", "name_en": "Infernal Overlord", "hp": 2200.0, "spd": 76.0, "armor": 8.0, "gold": 190, "boss": true, "sprite": "res://assets/sprites/enemies/infernal_walk.png"},
 	"abom_boss": {"name": "瘟疫缝合暴君", "name_tw": "瘟疫縫合暴君", "name_en": "Plague Stitched Tyrant", "hp": 2750.0, "spd": 72.0, "armor": 9.0, "gold": 230, "regen": 48.0, "boss": true, "sprite": "res://assets/sprites/enemies/abomination_walk.png"},
 	"frost_wyrm": {"name": "冰霜骨龙王", "name_tw": "冰霜骨龍王", "name_en": "Frost Wyrm Monarch", "hp": 3200.0, "spd": 88.0, "armor": 10.0, "gold": 280, "flying": true, "boss": true, "sprite": "res://assets/sprites/enemies/boss_frost_wyrm_walk.png"},
-	"lich_lord": {"name": "巫妖之王 · 冰封统帅", "name_tw": "巫妖之王 · 冰封統帥", "name_en": "Lich Lord of Icecrown", "hp": 4200.0, "spd": 74.0, "armor": 13.0, "gold": 420, "boss": true, "ice_seal": true, "sprite": "res://assets/sprites/enemies/boss_lich_lord_walk.png"}
+	"lich_lord": {"name": "巫妖之王 · 冰封统帅", "name_tw": "巫妖之王 · 冰封統帥", "name_en": "Lich Lord of Icecrown", "hp": 3750.0, "spd": 74.0, "armor": 13.0, "gold": 420, "boss": true, "ice_seal": true, "sprite": "res://assets/sprites/enemies/boss_lich_lord_walk.png"}
 }
 
 const RELICS: Array[Dictionary] = [
@@ -266,7 +266,7 @@ const MUTATORS: Array[Dictionary] = [
 ]
 
 const TALENTS: Array[Dictionary] = [
-	{"id": "atk_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "火力专精", "name_tw": "火力專精", "name_en": "Firepower Mastery", "desc": "每级全塔基础伤害 +5%", "desc_tw": "每級全塔基礎傷害 +5%", "desc_en": "+5% All Tower DMG per level"},
+	{"id": "atk_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "火力专精", "name_tw": "火力專精", "name_en": "Firepower Mastery", "desc": "每级全塔伤害 +7.5% 且护甲穿透 +0.4", "desc_tw": "每級全塔傷害 +7.5% 且護甲穿透 +0.4", "desc_en": "+7.5% Tower DMG & +0.4 Pierce/lv"},
 	{"id": "econ_mastery", "max": 10, "base_cost": 16, "step_cost": 12, "name": "黄金储备", "name_tw": "黃金儲備", "name_en": "War Chest", "desc": "每级开局金币 +25G 且利息上限 +6G", "desc_tw": "每級開局金幣 +25G 且利息上限 +6G", "desc_en": "+25 Start Gold & +6 Interest Cap/lv"},
 	{"id": "mythic_mastery", "max": 10, "base_cost": 24, "step_cost": 18, "name": "神话共鸣", "name_tw": "神話共鳴", "name_en": "Mythic Resonance", "desc": "每级神话神塔伤害 +7% 且暴击 +1.5%", "desc_tw": "每級神話神塔傷害 +7% 且暴擊 +1.5%", "desc_en": "+7% Mythic DMG & +1.5% Crit/lv"},
 	{"id": "cap_mastery", "max": 8, "base_cost": 22, "step_cost": 18, "name": "环阵扩容", "name_tw": "環陣擴容", "name_en": "Ring Capacity", "desc": "每级场上怪物溢出上限 +2", "desc_tw": "每級場上怪物溢出上限 +2", "desc_en": "+2 Monster Overflow Cap per level"}
@@ -338,17 +338,17 @@ func get_endless_rank_info(wave: int) -> Dictionary:
 	if wave >= 45:
 		return {"grade": "S", "title_key": "rank_s", "color": Color(0.76, 0.42, 1.0)}
 	if wave >= 35:
-		return {"grade": "A", "title_key": "rank_a", "color": Color(0.35, 0.80, 1.0)}
+		return {"grade": "A", "title_key": "rank_a", "color": Color(0.35, 0.8, 1.0)}
 	return {"grade": "B", "title_key": "rank_c", "color": Color(0.72, 0.82, 0.78)}
 
 func record_wave_progress(tier: int, wave: int, ascension_used: int) -> void:
 	var prev: int = int(best_waves.get(tier, 0))
 	if wave > prev:
 		best_waves[tier] = wave
-	if tier == 2 and wave >= 30:
-		if max_ascension_unlocked == 0:
+	if wave >= 30:
+		if tier == 2 and max_ascension_unlocked == 0:
 			max_ascension_unlocked = 1
-		elif ascension_used >= max_ascension_unlocked and max_ascension_unlocked < 10:
+		elif max_ascension_unlocked > 0 and ascension_used >= max_ascension_unlocked and max_ascension_unlocked < 10:
 			max_ascension_unlocked = mini(10, ascension_used + 1)
 	if wave >= 35:
 		var order: Array[String] = ["rank_c", "rank_a", "rank_s", "rank_ss", "rank_sss"]

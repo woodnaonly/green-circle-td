@@ -20,6 +20,7 @@ var hud_combo_lbl: Label
 var hud_boss_wrap: Control
 var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
+var hud_bounty_btn: Button
 var hud_next_wave_btn: Button
 var hud_auto_btn: Button
 var hud_speed_btn: Button
@@ -112,6 +113,8 @@ func _on_viewport_resized() -> void:
 
 func _on_lang_changed(_new_lang: String) -> void:
 	GameData.save_data()
+	if arena != null and not arena._relic_modal_open:
+		arena.battle_paused_by_modal = false
 	_clear_modals()
 	if lobby_layer.visible:
 		_rebuild_lobby_ui()
@@ -131,17 +134,17 @@ func _make_style(bg: Color, border: Color, radius: int = 10, bw: int = 2, pad_x:
 	sb.content_margin_bottom = pad_y
 	return sb
 
-func _make_btn(txt: String, min_sz: Vector2 = Vector2(116.0, 48.0), accent: Color = Color(0.20, 0.34, 0.26), font_sz: int = 15, icon_tex: Texture2D = null) -> Button:
+func _make_btn(txt: String, min_sz: Vector2 = Vector2(116.0, 48.0), accent: Color = Color(0.2, 0.34, 0.26), font_sz: int = 15, icon_tex: Texture2D = null) -> Button:
 	var b: Button = Button.new()
 	b.text = txt
 	b.custom_minimum_size = Vector2(maxf(48.0, min_sz.x), maxf(48.0, min_sz.y))
 	b.add_theme_font_size_override("font_size", font_sz)
-	b.add_theme_color_override("font_color", Color(0.96, 0.95, 0.90))
-	b.add_theme_color_override("font_disabled_color", Color(0.56, 0.60, 0.64))
-	b.add_theme_stylebox_override("normal", _make_style(accent, accent.lightened(0.30), 9, 2, 10, 6))
-	b.add_theme_stylebox_override("hover", _make_style(accent.lightened(0.10), Color(1.0, 0.86, 0.36), 9, 2, 10, 6))
+	b.add_theme_color_override("font_color", Color(0.96, 0.95, 0.9))
+	b.add_theme_color_override("font_disabled_color", Color(0.56, 0.6, 0.64))
+	b.add_theme_stylebox_override("normal", _make_style(accent, accent.lightened(0.3), 9, 2, 10, 6))
+	b.add_theme_stylebox_override("hover", _make_style(accent.lightened(0.1), Color(1.0, 0.86, 0.36), 9, 2, 10, 6))
 	b.add_theme_stylebox_override("pressed", _make_style(accent.darkened(0.15), Color(1.0, 0.86, 0.36), 9, 2, 10, 6))
-	b.add_theme_stylebox_override("disabled", _make_style(Color(0.16, 0.19, 0.22), Color(0.30, 0.34, 0.38), 9, 1, 10, 6))
+	b.add_theme_stylebox_override("disabled", _make_style(Color(0.16, 0.19, 0.22), Color(0.3, 0.34, 0.38), 9, 1, 10, 6))
 	if icon_tex != null:
 		b.icon = icon_tex
 		b.expand_icon = true
@@ -213,7 +216,7 @@ func _build_root_layers() -> void:
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	toast_label.add_theme_font_size_override("font_size", 17)
-	toast_label.add_theme_stylebox_override("normal", _make_style(Color(0.07, 0.10, 0.14, 0.94), Color(1.0, 0.84, 0.30), 10, 2, 18, 6))
+	toast_label.add_theme_stylebox_override("normal", _make_style(Color(0.07, 0.1, 0.14, 0.94), Color(1.0, 0.84, 0.3), 10, 2, 18, 6))
 	toast_box.add_child(toast_label)
 
 func _show_toast(msg: String, col: Color = Color(1.0, 0.92, 0.42)) -> void:
@@ -222,11 +225,13 @@ func _show_toast(msg: String, col: Color = Color(1.0, 0.92, 0.42)) -> void:
 	toast_box.visible = true
 	var tw: Tween = create_tween()
 	tw.tween_interval(2.2)
-	tw.tween_callback(func() -> void:
+	tw.tween_callback(func () -> void:
 		toast_box.visible = false
 	)
 
 func _show_lobby() -> void:
+	if arena != null:
+		arena.battle_paused_by_modal = false
 	_clear_modals()
 	battle_layer.visible = false
 	lobby_layer.visible = true
@@ -258,7 +263,7 @@ func _rebuild_lobby_ui() -> void:
 	main_vb.add_theme_constant_override("separation", 12)
 	root_mc.add_child(main_vb)
 
-	# 1. Header Bar
+
 	var top_bar: PanelContainer = PanelContainer.new()
 	top_bar.custom_minimum_size = Vector2(0.0, 62.0)
 	top_bar.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.13, 0.17, 0.96), Color(0.84, 0.68, 0.28), 12, 2, 14, 8))
@@ -290,19 +295,19 @@ func _rebuild_lobby_ui() -> void:
 	title_vb.add_child(sub_lbl)
 
 	top_hb.add_child(_make_res_chip("", "⚔", "%s %d" % [I18n.t("cp_label"), GameData.get_combat_power()], Color(0.58, 0.95, 0.72)))
-	top_hb.add_child(_make_res_chip("res://assets/sprites/loot/loot_rune.png", "◈", str(GameData.souls), Color(0.76, 0.70, 1.0)))
+	top_hb.add_child(_make_res_chip("res://assets/sprites/loot/loot_rune.png", "◈", str(GameData.souls), Color(0.76, 0.7, 1.0)))
 	top_hb.add_child(_make_res_chip("", "★", str(GameData.stardust), Color(1.0, 0.86, 0.38)))
-	top_hb.add_child(_make_res_chip("res://assets/ui/chest_silver.png", "🗝", str(GameData.silver_keys), Color(0.84, 0.90, 0.96)))
-	top_hb.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "★", str(GameData.gold_keys), Color(1.0, 0.80, 0.28)))
+	top_hb.add_child(_make_res_chip("res://assets/ui/chest_silver.png", "🗝", str(GameData.silver_keys), Color(0.84, 0.9, 0.96)))
+	top_hb.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "★", str(GameData.gold_keys), Color(1.0, 0.8, 0.28)))
 
 	var lang_b: Button = _make_btn(I18n.t("lang_btn"), Vector2(98.0, 48.0), Color(0.18, 0.28, 0.42), 14)
-	lang_b.pressed.connect(func() -> void:
+	lang_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		I18n.cycle_lang()
 	)
 	top_hb.add_child(lang_b)
 
-	# 2. Three Chapter Biome Cards
+
 	var cards_hb: HBoxContainer = HBoxContainer.new()
 	cards_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	cards_hb.add_theme_constant_override("separation", 16)
@@ -326,8 +331,8 @@ func _rebuild_lobby_ui() -> void:
 		var card: PanelContainer = PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		var border_c: Color = Color(1.0, 0.84, 0.26) if is_sel else Color(0.30, 0.42, 0.48)
-		card.add_theme_stylebox_override("panel", _make_style(Color(0.10, 0.15, 0.19, 0.96), border_c, 14, 3 if is_sel else 2, 14, 12))
+		var border_c: Color = Color(1.0, 0.84, 0.26) if is_sel else Color(0.3, 0.42, 0.48)
+		card.add_theme_stylebox_override("panel", _make_style(Color(0.1, 0.15, 0.19, 0.96), border_c, 14, 3 if is_sel else 2, 14, 12))
 		cards_hb.add_child(card)
 
 		var vb: VBoxContainer = VBoxContainer.new()
@@ -368,7 +373,7 @@ func _rebuild_lobby_ui() -> void:
 		cname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cname.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cname.add_theme_font_size_override("font_size", 18)
-		cname.add_theme_color_override("font_color", Color(1.0, 0.90, 0.40) if is_sel else Color(0.94, 0.96, 0.98))
+		cname.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4) if is_sel else Color(0.94, 0.96, 0.98))
 		b_hb.add_child(cname)
 
 		var boss_ico: Texture2D = _get_strip_icon(chapter_boss_icons[tier])
@@ -380,7 +385,7 @@ func _rebuild_lobby_ui() -> void:
 		cdesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cdesc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		cdesc.add_theme_font_size_override("font_size", 13)
-		cdesc.add_theme_color_override("font_color", Color(0.78, 0.85, 0.90))
+		cdesc.add_theme_color_override("font_color", Color(0.78, 0.85, 0.9))
 		vb.add_child(cdesc)
 
 		var stats_l: Label = Label.new()
@@ -393,11 +398,11 @@ func _rebuild_lobby_ui() -> void:
 		var sel_btn: Button = _make_btn(
 			("✓ " if is_sel else "") + I18n.t("start_campaign"),
 			Vector2(140.0, 48.0),
-			Color(0.18, 0.46, 0.28) if unlocked else Color(0.20, 0.22, 0.25)
+			Color(0.18, 0.46, 0.28) if unlocked else Color(0.2, 0.22, 0.25)
 		)
 		sel_btn.disabled = not unlocked
 		var t_capture: int = tier
-		sel_btn.pressed.connect(func() -> void:
+		sel_btn.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
 			selected_chapter = t_capture
 			_enter_battle(t_capture, false, false)
@@ -408,21 +413,21 @@ func _rebuild_lobby_ui() -> void:
 		var end_btn: Button = _make_btn(
 			I18n.t("direct_endless") if cleared else I18n.t("direct_endless_locked"),
 			Vector2(140.0, 48.0),
-			Color(0.50, 0.20, 0.16) if cleared else Color(0.18, 0.20, 0.23),
+			Color(0.5, 0.2, 0.16) if cleared else Color(0.18, 0.2, 0.23),
 			14
 		)
 		end_btn.disabled = not cleared
-		end_btn.pressed.connect(func() -> void:
+		end_btn.pressed.connect(func () -> void:
 			AudioManager.play_sfx("horn")
 			selected_chapter = t_capture
 			_enter_battle(t_capture, true, false)
 		)
 		vb.add_child(end_btn)
 
-	# 3. Commander & Challenge Bar
+
 	var mid_bar: PanelContainer = PanelContainer.new()
 	mid_bar.custom_minimum_size = Vector2(0.0, 76.0)
-	mid_bar.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.14, 0.18, 0.96), Color(0.40, 0.56, 0.66), 12, 2, 14, 8))
+	mid_bar.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.14, 0.18, 0.96), Color(0.4, 0.56, 0.66), 12, 2, 14, 8))
 	main_vb.add_child(mid_bar)
 
 	var mid_hb: HBoxContainer = HBoxContainer.new()
@@ -448,9 +453,9 @@ func _rebuild_lobby_ui() -> void:
 	mid_hb.add_child(hero_info)
 
 	if GameData.max_ascension_unlocked > 0:
-		var asc_txt: String = I18n.t("asc_normal") if GameData.selected_ascension == 0 else I18n.tf("asc_tier_fmt", [GameData.selected_ascension])
-		var asc_btn: Button = _make_btn("❂ " + asc_txt, Vector2(152.0, 50.0), Color(0.44, 0.22, 0.34))
-		asc_btn.pressed.connect(func() -> void:
+		var asc_txt: String = I18n.t("asc_normal") if GameData.selected_ascension == 0 else I18n.tf("asc_tier_fmt", [GameData.selected_ascension, GameData.selected_ascension * 18])
+		var asc_btn: Button = _make_btn("❂ " + asc_txt, Vector2(186.0, 50.0), Color(0.44, 0.22, 0.34))
+		asc_btn.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
 			GameData.selected_ascension = (GameData.selected_ascension + 1) % (GameData.max_ascension_unlocked + 1)
 			GameData.save_data()
@@ -459,7 +464,7 @@ func _rebuild_lobby_ui() -> void:
 		mid_hb.add_child(asc_btn)
 
 	var mut_btn: Button = _make_btn("%s (%d)" % [I18n.t("mutator_btn"), GameData.active_mutators.size()], Vector2(154.0, 50.0), Color(0.34, 0.22, 0.42))
-	mut_btn.pressed.connect(func() -> void:
+	mut_btn.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_open_mutator_modal()
 	)
@@ -467,7 +472,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var vault_btn: Button = _make_btn("%s (%d/2)" % [I18n.t("goblin_vault"), GameData.vault_tickets], Vector2(176.0, 50.0), Color(0.48, 0.34, 0.12), 15, _get_tex("res://assets/sprites/loot/loot_gold.png"))
 	vault_btn.disabled = GameData.vault_tickets <= 0
-	vault_btn.pressed.connect(func() -> void:
+	vault_btn.pressed.connect(func () -> void:
 		if GameData.vault_tickets > 0:
 			GameData.vault_tickets -= 1
 			GameData.save_data()
@@ -478,7 +483,7 @@ func _rebuild_lobby_ui() -> void:
 
 	if GameData.has_battle_checkpoint():
 		var res_btn: Button = _make_btn(I18n.t("resume_battle"), Vector2(162.0, 50.0), Color(0.16, 0.44, 0.48))
-		res_btn.pressed.connect(func() -> void:
+		res_btn.pressed.connect(func () -> void:
 			var st: Dictionary = GameData.load_battle_checkpoint()
 			if not st.is_empty():
 				lobby_layer.visible = false
@@ -489,7 +494,7 @@ func _rebuild_lobby_ui() -> void:
 		)
 		mid_hb.add_child(res_btn)
 
-	# 4. Bottom Navigation Dock
+
 	var nav_hb: HBoxContainer = HBoxContainer.new()
 	nav_hb.custom_minimum_size = Vector2(0.0, 64.0)
 	nav_hb.add_theme_constant_override("separation", 16)
@@ -497,7 +502,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var gem_b: Button = _make_btn(I18n.t("gem_workshop"), Vector2(180.0, 62.0), Color(0.18, 0.34, 0.52), 16, _get_tex("res://assets/ui/chest_gold.png"))
 	gem_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gem_b.pressed.connect(func() -> void:
+	gem_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_open_gem_workshop_modal()
 	)
@@ -505,7 +510,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var shrine_b: Button = _make_btn(I18n.t("shrine_btn"), Vector2(180.0, 62.0), Color(0.36, 0.24, 0.48), 16, _get_tex("res://assets/ui/crest_gold.png"))
 	shrine_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shrine_b.pressed.connect(func() -> void:
+	shrine_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_open_shrine_modal()
 	)
@@ -513,7 +518,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var patrol_b: Button = _make_btn(I18n.t("patrol_btn"), Vector2(180.0, 62.0), Color(0.18, 0.42, 0.34), 16, _get_tex("res://assets/sprites/loot/loot_rune.png"))
 	patrol_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	patrol_b.pressed.connect(func() -> void:
+	patrol_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_open_patrol_modal()
 	)
@@ -521,7 +526,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var carn_b: Button = _make_btn(I18n.t("carnival_btn"), Vector2(180.0, 62.0), Color(0.48, 0.28, 0.16), 16, _get_tex("res://assets/ui/chest_open.png"))
 	carn_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	carn_b.pressed.connect(func() -> void:
+	carn_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_open_carnival_modal()
 	)
@@ -544,7 +549,7 @@ func _rebuild_battle_hud() -> void:
 	var sl: int = int(sm["left"])
 	var sr: int = int(sm["right"])
 
-	# Top HUD Anchor Container
+
 	var top_mc: MarginContainer = MarginContainer.new()
 	top_mc.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top_mc.offset_bottom = 64.0
@@ -555,7 +560,7 @@ func _rebuild_battle_hud() -> void:
 	battle_layer.add_child(top_mc)
 
 	var top_p: PanelContainer = PanelContainer.new()
-	top_p.add_theme_stylebox_override("panel", _make_style(Color(0.07, 0.10, 0.14, 0.92), Color(0.76, 0.62, 0.26), 10, 2, 12, 4))
+	top_p.add_theme_stylebox_override("panel", _make_style(Color(0.07, 0.1, 0.14, 0.92), Color(0.76, 0.62, 0.26), 10, 2, 12, 4))
 	top_mc.add_child(top_p)
 
 	var thb: HBoxContainer = HBoxContainer.new()
@@ -573,7 +578,7 @@ func _rebuild_battle_hud() -> void:
 
 	hud_gold_lbl = Label.new()
 	hud_gold_lbl.add_theme_font_size_override("font_size", 15)
-	hud_gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	hud_gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.42))
 	thb.add_child(hud_gold_lbl)
 
 	hud_holy_lbl = Label.new()
@@ -592,8 +597,8 @@ func _rebuild_battle_hud() -> void:
 	hud_combo_lbl.add_theme_color_override("font_color", Color(1.0, 0.76, 0.26))
 	thb.add_child(hud_combo_lbl)
 
-	var dps_b: Button = _make_btn(I18n.t("dps_meter"), Vector2(90.0, 48.0), Color(0.18, 0.30, 0.44), 14)
-	dps_b.pressed.connect(func() -> void:
+	var dps_b: Button = _make_btn(I18n.t("dps_meter"), Vector2(90.0, 48.0), Color(0.18, 0.3, 0.44), 14)
+	dps_b.pressed.connect(func () -> void:
 		dps_panel_open = not dps_panel_open
 		dps_panel.visible = dps_panel_open
 		_refresh_battle_hud()
@@ -601,7 +606,7 @@ func _rebuild_battle_hud() -> void:
 	thb.add_child(dps_b)
 
 	hud_speed_btn = _make_btn("⏩ 1.0x", Vector2(88.0, 48.0), Color(0.22, 0.34, 0.28), 14)
-	hud_speed_btn.pressed.connect(func() -> void:
+	hud_speed_btn.pressed.connect(func () -> void:
 		if arena.game_speed < 1.4:
 			arena.game_speed = 1.5
 		elif arena.game_speed < 1.9:
@@ -616,7 +621,7 @@ func _rebuild_battle_hud() -> void:
 	menu_b.pressed.connect(_open_pause_modal)
 	thb.add_child(menu_b)
 
-	# Centered Boss Health Bar
+
 	hud_boss_wrap = Control.new()
 	hud_boss_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	hud_boss_wrap.offset_left = -220.0
@@ -631,8 +636,8 @@ func _rebuild_battle_hud() -> void:
 	hud_boss_prog.max_value = 100.0
 	hud_boss_prog.value = 100.0
 	hud_boss_prog.show_percentage = false
-	hud_boss_prog.add_theme_stylebox_override("background", _make_style(Color(0.10, 0.06, 0.08, 0.94), Color(0.95, 0.72, 0.26), 9, 2, 0, 0))
-	hud_boss_prog.add_theme_stylebox_override("fill", _make_style(Color(0.76, 0.16, 0.18, 0.95), Color(1.0, 0.80, 0.32), 9, 1, 0, 0))
+	hud_boss_prog.add_theme_stylebox_override("background", _make_style(Color(0.1, 0.06, 0.08, 0.94), Color(0.95, 0.72, 0.26), 9, 2, 0, 0))
+	hud_boss_prog.add_theme_stylebox_override("fill", _make_style(Color(0.76, 0.16, 0.18, 0.95), Color(1.0, 0.8, 0.32), 9, 1, 0, 0))
 	hud_boss_wrap.add_child(hud_boss_prog)
 
 	hud_boss_btn = Button.new()
@@ -640,12 +645,12 @@ func _rebuild_battle_hud() -> void:
 	hud_boss_btn.flat = true
 	hud_boss_btn.add_theme_font_size_override("font_size", 15)
 	hud_boss_btn.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88))
-	hud_boss_btn.pressed.connect(func() -> void:
+	hud_boss_btn.pressed.connect(func () -> void:
 		arena.focus_active_boss()
 	)
 	hud_boss_wrap.add_child(hud_boss_btn)
 
-	# Centered Bullet-Time Aim Banner
+
 	hud_aim_banner = Label.new()
 	hud_aim_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	hud_aim_banner.offset_left = -230.0
@@ -657,11 +662,11 @@ func _rebuild_battle_hud() -> void:
 	hud_aim_banner.text = I18n.t("bullet_time_tip")
 	hud_aim_banner.add_theme_font_size_override("font_size", 17)
 	hud_aim_banner.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0))
-	hud_aim_banner.add_theme_stylebox_override("normal", _make_style(Color(0.06, 0.12, 0.18, 0.90), Color(0.45, 0.88, 1.0), 8, 1, 10, 4))
+	hud_aim_banner.add_theme_stylebox_override("normal", _make_style(Color(0.06, 0.12, 0.18, 0.9), Color(0.45, 0.88, 1.0), 8, 1, 10, 4))
 	hud_aim_banner.visible = false
 	battle_layer.add_child(hud_aim_banner)
 
-	# Right-Docked 8-Bar Colored DPS Panel
+
 	dps_panel = PanelContainer.new()
 	dps_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	dps_panel.offset_left = -float(sr + 268)
@@ -669,10 +674,10 @@ func _rebuild_battle_hud() -> void:
 	dps_panel.offset_top = 70.0
 	dps_panel.offset_bottom = 294.0
 	dps_panel.visible = dps_panel_open
-	dps_panel.add_theme_stylebox_override("panel", _make_style(Color(0.07, 0.10, 0.14, 0.93), Color(0.46, 0.62, 0.78), 10, 2, 10, 8))
+	dps_panel.add_theme_stylebox_override("panel", _make_style(Color(0.07, 0.1, 0.14, 0.93), Color(0.46, 0.62, 0.78), 10, 2, 10, 8))
 	battle_layer.add_child(dps_panel)
 
-	# Bottom Skill & Command Bar
+
 	var bot_mc: MarginContainer = MarginContainer.new()
 	bot_mc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bot_mc.offset_top = -66.0
@@ -689,60 +694,60 @@ func _rebuild_battle_hud() -> void:
 	var h_port: Texture2D = _get_tex(str(GameData.HEROES[GameData.selected_hero]["portrait"]))
 	hud_hero_btn = _make_btn("", Vector2(156.0, 50.0), Color(0.42, 0.24, 0.16), 14, h_port)
 	hud_hero_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hud_hero_btn.pressed.connect(func() -> void:
+	hud_hero_btn.pressed.connect(func () -> void:
 		arena.cast_hero_ultimate()
 	)
 	bot_hb.add_child(hud_hero_btn)
 
 	hud_blizzard_btn = _make_btn(I18n.t("skill_blizzard"), Vector2(112.0, 50.0), Color(0.16, 0.38, 0.56), 14)
 	hud_blizzard_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hud_blizzard_btn.gui_input.connect(func(ev: InputEvent) -> void:
+	hud_blizzard_btn.gui_input.connect(func (ev: InputEvent) -> void:
 		_on_skill_btn_input(ev, "blizzard")
 	)
 	bot_hb.add_child(hud_blizzard_btn)
 
 	hud_thunder_btn = _make_btn(I18n.t("skill_thunder"), Vector2(112.0, 50.0), Color(0.46, 0.34, 0.14), 14)
 	hud_thunder_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hud_thunder_btn.gui_input.connect(func(ev: InputEvent) -> void:
+	hud_thunder_btn.gui_input.connect(func (ev: InputEvent) -> void:
 		_on_skill_btn_input(ev, "thunder")
 	)
 	bot_hb.add_child(hud_thunder_btn)
 
 	var q_up: Button = _make_btn(I18n.t("quick_upgrade"), Vector2(108.0, 50.0), Color(0.18, 0.42, 0.28), 14)
 	q_up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	q_up.pressed.connect(func() -> void:
+	q_up.pressed.connect(func () -> void:
 		arena.quick_upgrade_cheapest()
 	)
 	bot_hb.add_child(q_up)
 
-	var od_btn: Button = _make_btn(I18n.t("soul_overdrive"), Vector2(124.0, 50.0), Color(0.38, 0.20, 0.48), 14)
+	var od_btn: Button = _make_btn(I18n.t("soul_overdrive"), Vector2(124.0, 50.0), Color(0.38, 0.2, 0.48), 14)
 	od_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	od_btn.pressed.connect(func() -> void:
+	od_btn.pressed.connect(func () -> void:
 		arena.trigger_soul_overdrive()
 	)
 	bot_hb.add_child(od_btn)
 
-	var bty_btn: Button = _make_btn(I18n.t("early_settle" if arena.vault_mode else "summon_bounty"), Vector2(118.0, 50.0), Color(0.48, 0.28, 0.14), 14)
-	bty_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bty_btn.pressed.connect(func() -> void:
+	hud_bounty_btn = _make_btn(I18n.t("early_settle" if arena.vault_mode else "summon_bounty"), Vector2(118.0, 50.0), Color(0.48, 0.28, 0.14), 14)
+	hud_bounty_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hud_bounty_btn.pressed.connect(func () -> void:
 		if arena.vault_mode:
 			arena.settle_vault_now()
 		else:
 			arena.summon_bounty_boss()
 	)
-	bot_hb.add_child(bty_btn)
+	bot_hb.add_child(hud_bounty_btn)
 
 	hud_auto_btn = _make_btn(I18n.t("auto_wave_off"), Vector2(106.0, 50.0), Color(0.22, 0.32, 0.38), 14)
 	hud_auto_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hud_auto_btn.pressed.connect(func() -> void:
+	hud_auto_btn.pressed.connect(func () -> void:
 		arena.auto_wave = not arena.auto_wave
 		_refresh_battle_hud()
 	)
 	bot_hb.add_child(hud_auto_btn)
 
-	hud_next_wave_btn = _make_btn(I18n.t("next_wave"), Vector2(132.0, 50.0), Color(0.20, 0.48, 0.24), 14)
+	hud_next_wave_btn = _make_btn(I18n.t("next_wave"), Vector2(132.0, 50.0), Color(0.2, 0.48, 0.24), 14)
 	hud_next_wave_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hud_next_wave_btn.pressed.connect(func() -> void:
+	hud_next_wave_btn.pressed.connect(func () -> void:
 		arena.launch_next_wave()
 	)
 	bot_hb.add_child(hud_next_wave_btn)
@@ -783,11 +788,14 @@ func _refresh_live_counters() -> void:
 	var cap: int = arena.get_monster_cap()
 	hud_cap_lbl.text = I18n.tf("alive_cap_fmt", [alive, cap])
 	hud_cap_lbl.add_theme_color_override("font_color", Color(1.0, 0.34, 0.34) if alive >= int(float(cap) * 0.78) else Color(0.66, 0.96, 0.74))
-	hud_gold_lbl.text = "🪙 %dG   ◈ %d   ⚒ %d" % [arena.gold, arena.run_souls, arena.hammers]
+	if arena.vault_mode:
+		hud_gold_lbl.text = "🪙 %dG   ·   %s" % [arena.gold, I18n.tf("vault_score_fmt", [arena.vault_gold_earned])]
+	else:
+		hud_gold_lbl.text = "🪙 %dG   ◈ %d   ⚒ %d" % [arena.gold, arena.run_souls, arena.hammers]
 	if _pad_dialog_gold_lbl != null and is_instance_valid(_pad_dialog_gold_lbl):
 		_pad_dialog_gold_lbl.text = "🪙 %dG   ⚒ %d" % [arena.gold, arena.hammers]
 	hud_holy_lbl.text = I18n.t("holy_ready") if arena.holy_grace_ready else I18n.t("holy_used")
-	hud_holy_lbl.add_theme_color_override("font_color", Color(0.55, 0.96, 0.85) if arena.holy_grace_ready else Color(0.58, 0.60, 0.64))
+	hud_holy_lbl.add_theme_color_override("font_color", Color(0.55, 0.96, 0.85) if arena.holy_grace_ready else Color(0.58, 0.6, 0.64))
 	if arena.combo_count >= 15:
 		var bonus_p: int = 15 if arena.combo_count >= 50 else (10 if arena.combo_count >= 30 else 5)
 		hud_combo_lbl.text = I18n.tf("combo_fmt", [arena.combo_count, bonus_p])
@@ -814,6 +822,23 @@ func _refresh_live_counters() -> void:
 	var tcd: float = float(arena.skill_cds["thunder"])
 	hud_thunder_btn.text = "%s%s" % [I18n.t("skill_thunder"), (" %.0fs" % tcd) if tcd > 0.0 else ""]
 
+	if hud_bounty_btn != null:
+		if arena.vault_mode:
+			hud_bounty_btn.text = I18n.t("early_settle")
+			hud_bounty_btn.disabled = false
+		elif arena.bounty_used_this_wave:
+			hud_bounty_btn.text = I18n.t("bounty_used_wave")
+			hud_bounty_btn.disabled = true
+		elif not arena.in_wave:
+			hud_bounty_btn.text = I18n.t("bounty_wait_wave")
+			hud_bounty_btn.disabled = true
+		elif arena.bounty_cd > 0.0:
+			hud_bounty_btn.text = "%s (%.0fs)" % [I18n.t("summon_bounty"), arena.bounty_cd]
+			hud_bounty_btn.disabled = true
+		else:
+			hud_bounty_btn.text = I18n.t("summon_bounty")
+			hud_bounty_btn.disabled = false
+
 	if arena.vault_mode:
 		hud_next_wave_btn.text = I18n.t("next_wave")
 		hud_next_wave_btn.disabled = true
@@ -821,7 +846,7 @@ func _refresh_live_counters() -> void:
 		hud_next_wave_btn.text = I18n.tf("spawning_fmt", [arena.spawn_queue.size()])
 		hud_next_wave_btn.disabled = true
 	elif arena.in_wave and not arena.enemies.is_empty() and (arena.endless_mode or arena.wave < 30):
-		hud_next_wave_btn.text = I18n.tf("early_wave_fmt", [25])
+		hud_next_wave_btn.text = "%s (%ds)" % [I18n.tf("early_wave_fmt", [25]), maxi(1, int(ceil(arena.wave_overtime)))]
 		hud_next_wave_btn.disabled = false
 	else:
 		hud_next_wave_btn.text = I18n.t("next_wave")
@@ -868,7 +893,7 @@ func _rebuild_dps_bars() -> void:
 		pb.max_value = 100.0
 		pb.value = pct
 		pb.show_percentage = false
-		pb.add_theme_stylebox_override("background", _make_style(Color(0.12, 0.16, 0.20, 0.85), Color(0.24, 0.30, 0.36), 4, 1, 0, 0))
+		pb.add_theme_stylebox_override("background", _make_style(Color(0.12, 0.16, 0.2, 0.85), Color(0.24, 0.3, 0.36), 4, 1, 0, 0))
 		pb.add_theme_stylebox_override("fill", _make_style(bar_col.darkened(0.32), bar_col, 4, 1, 0, 0))
 		row.add_child(pb)
 
@@ -922,11 +947,11 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 	_pad_dialog_gold_lbl = Label.new()
 	_pad_dialog_gold_lbl.text = "🪙 %dG   ⚒ %d" % [arena.gold, arena.hammers]
 	_pad_dialog_gold_lbl.add_theme_font_size_override("font_size", 16)
-	_pad_dialog_gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	_pad_dialog_gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.42))
 	hdr.add_child(_pad_dialog_gold_lbl)
 
 	var cb: Button = _make_btn(I18n.t("close"), Vector2(96.0, 48.0), Color(0.36, 0.22, 0.22), 14)
-	cb.pressed.connect(func() -> void:
+	cb.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_close_pad_dialog()
 	)
@@ -935,7 +960,7 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 	var tip_l: Label = Label.new()
 	tip_l.text = I18n.t("tap_outside_tip")
 	tip_l.add_theme_font_size_override("font_size", 13)
-	tip_l.add_theme_color_override("font_color", Color(0.70, 0.82, 0.90))
+	tip_l.add_theme_color_override("font_color", Color(0.7, 0.82, 0.9))
 	vb.add_child(tip_l)
 
 	var grid: GridContainer = GridContainer.new()
@@ -955,8 +980,8 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		var card: PanelContainer = PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		var bdr_c: Color = (Color(1.0, 0.86, 0.30) if syn_txt != "" else elem_col.lightened(0.15)) if can_afford else Color(0.26, 0.30, 0.34)
-		var bg_c: Color = Color(0.12, 0.18, 0.22, 0.98) if can_afford else Color(0.10, 0.12, 0.15, 0.92)
+		var bdr_c: Color = (Color(1.0, 0.86, 0.3) if syn_txt != "" else elem_col.lightened(0.15)) if can_afford else Color(0.26, 0.3, 0.34)
+		var bg_c: Color = Color(0.12, 0.18, 0.22, 0.98) if can_afford else Color(0.1, 0.12, 0.15, 0.92)
 		card.add_theme_stylebox_override("panel", _make_style(bg_c, bdr_c, 12, 2, 0, 0))
 		grid.add_child(card)
 
@@ -1002,7 +1027,7 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		nm_l.text = I18n.pick(tmeta, "name")
 		nm_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nm_l.add_theme_font_size_override("font_size", 17)
-		nm_l.add_theme_color_override("font_color", elem_col.lightened(0.28) if can_afford else Color(0.62, 0.66, 0.70))
+		nm_l.add_theme_color_override("font_color", elem_col.lightened(0.28) if can_afford else Color(0.62, 0.66, 0.7))
 		top_row.add_child(nm_l)
 
 		var cost_l: Label = Label.new()
@@ -1014,7 +1039,7 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		var role_l: Label = Label.new()
 		role_l.text = I18n.t("role_" + bt)
 		role_l.add_theme_font_size_override("font_size", 12)
-		role_l.add_theme_color_override("font_color", Color(0.80, 0.88, 0.94))
+		role_l.add_theme_color_override("font_color", Color(0.8, 0.88, 0.94))
 		rvb.add_child(role_l)
 
 		var st_l: Label = Label.new()
@@ -1042,7 +1067,7 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		hit_btn.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.92, 0.45, 0.08), Color(1.0, 0.88, 0.34), 12, 2, 0, 0))
 		hit_btn.add_theme_stylebox_override("pressed", _make_style(Color(1.0, 0.92, 0.45, 0.16), Color(1.0, 0.88, 0.34), 12, 2, 0, 0))
 		var bt_cap: String = bt
-		hit_btn.pressed.connect(func() -> void:
+		hit_btn.pressed.connect(func () -> void:
 			if arena.build_tower(pad_idx, bt_cap):
 				_close_pad_dialog()
 		)
@@ -1068,11 +1093,11 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	_pad_dialog_gold_lbl = Label.new()
 	_pad_dialog_gold_lbl.text = "🪙 %dG   ⚒ %d" % [arena.gold, arena.hammers]
 	_pad_dialog_gold_lbl.add_theme_font_size_override("font_size", 16)
-	_pad_dialog_gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	_pad_dialog_gold_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.42))
 	hdr.add_child(_pad_dialog_gold_lbl)
 
 	var cb: Button = _make_btn(I18n.t("close"), Vector2(96.0, 48.0), Color(0.36, 0.22, 0.22), 14)
-	cb.pressed.connect(func() -> void:
+	cb.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_close_pad_dialog()
 	)
@@ -1083,7 +1108,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	body_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(body_hb)
 
-	# Left Column: Portrait, Live Stats & Gems/Traits
+
 	var left_card: PanelContainer = PanelContainer.new()
 	left_card.custom_minimum_size = Vector2(340.0, 0.0)
 	left_card.add_theme_stylebox_override("panel", _make_style(Color(0.11, 0.16, 0.21), elem_col.darkened(0.15), 12, 2, 14, 12))
@@ -1168,7 +1193,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 		vl.add_theme_color_override("font_color", sr[2])
 		s_grid.add_child(vl)
 
-	# Equipped Gems Preview on This Tower
+
 	var pd_gems: Dictionary = GemSystem.presets.get(GemSystem.active_preset, {})
 	var g_slots: Array = pd_gems.get(tid, [0, 0])
 	var gem_lines: Array[String] = []
@@ -1183,7 +1208,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 		gl.add_theme_color_override("font_color", Color(0.68, 0.88, 1.0))
 		lvb.add_child(gl)
 
-	# Right Column: Interactive Upgrade / Branch / Mythic Fusion / Star Break / Target Priority / Sell
+
 	var rvb: VBoxContainer = VBoxContainer.new()
 	rvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rvb.add_theme_constant_override("separation", 10)
@@ -1205,7 +1230,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 			var bd: Dictionary = br
 			var bc: PanelContainer = PanelContainer.new()
 			bc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			bc.add_theme_stylebox_override("panel", _make_style(Color(0.13, 0.20, 0.23), Color(0.46, 0.78, 0.64), 11, 2, 12, 10))
+			bc.add_theme_stylebox_override("panel", _make_style(Color(0.13, 0.2, 0.23), Color(0.46, 0.78, 0.64), 11, 2, 12, 10))
 			bhb.add_child(bc)
 
 			var bvb: VBoxContainer = VBoxContainer.new()
@@ -1215,7 +1240,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 			var bnl: Label = Label.new()
 			bnl.text = I18n.pick(bd, "name")
 			bnl.add_theme_font_size_override("font_size", 16)
-			bnl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.38))
+			bnl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.38))
 			bvb.add_child(bnl)
 
 			var bdl: Label = Label.new()
@@ -1223,12 +1248,12 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 			bdl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			bdl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			bdl.add_theme_font_size_override("font_size", 13)
-			bdl.add_theme_color_override("font_color", Color(0.84, 0.90, 0.94))
+			bdl.add_theme_color_override("font_color", Color(0.84, 0.9, 0.94))
 			bvb.add_child(bdl)
 
 			var bid: String = str(bd["id"])
-			var pick_b: Button = _make_btn(I18n.t("confirm"), Vector2(120.0, 48.0), Color(0.18, 0.46, 0.30), 14)
-			pick_b.pressed.connect(func() -> void:
+			var pick_b: Button = _make_btn(I18n.t("confirm"), Vector2(120.0, 48.0), Color(0.18, 0.46, 0.3), 14)
+			pick_b.pressed.connect(func () -> void:
 				arena.choose_branch(pad_idx, bid)
 				_open_pad_dialog(pad_idx)
 			)
@@ -1238,7 +1263,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 			var ucost: int = arena.get_upgrade_cost(pad_idx)
 			var up_b: Button = _make_btn(I18n.tf("upgrade_to_fmt", [lv + 1, ucost]), Vector2(240.0, 58.0), Color(0.18, 0.46, 0.28), 17)
 			up_b.disabled = arena.gold < ucost
-			up_b.pressed.connect(func() -> void:
+			up_b.pressed.connect(func () -> void:
 				if arena.upgrade_tower(pad_idx, false, false):
 					_open_pad_dialog(pad_idx)
 			)
@@ -1246,7 +1271,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 
 			if arena.hammers > 0:
 				var hm_b: Button = _make_btn("%s (%d)" % [I18n.t("hammer_up"), arena.hammers], Vector2(240.0, 50.0), Color(0.48, 0.32, 0.14), 15, _get_tex("res://assets/sprites/loot/loot_hammer.png"))
-				hm_b.pressed.connect(func() -> void:
+				hm_b.pressed.connect(func () -> void:
 					if arena.upgrade_tower(pad_idx, true, false):
 						_open_pad_dialog(pad_idx)
 				)
@@ -1260,7 +1285,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 				var fcost: int = int(fc["cost"])
 				var pidx: int = int(fc["partner_idx"])
 				var f_card: PanelContainer = PanelContainer.new()
-				f_card.add_theme_stylebox_override("panel", _make_style(Color(0.20, 0.13, 0.12), Color(1.0, 0.76, 0.28), 11, 2, 12, 8))
+				f_card.add_theme_stylebox_override("panel", _make_style(Color(0.2, 0.13, 0.12), Color(1.0, 0.76, 0.28), 11, 2, 12, 8))
 				rvb.add_child(f_card)
 
 				var fhb: HBoxContainer = HBoxContainer.new()
@@ -1285,19 +1310,19 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 				fdl.text = I18n.pick(fm, "desc")
 				fdl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				fdl.add_theme_font_size_override("font_size", 12)
-				fdl.add_theme_color_override("font_color", Color(0.88, 0.90, 0.94))
+				fdl.add_theme_color_override("font_color", Color(0.88, 0.9, 0.94))
 				f_info_vb.add_child(fdl)
 
 				var fb: Button = _make_btn(I18n.t("fuse_mythic"), Vector2(124.0, 50.0), Color(0.56, 0.24, 0.16), 14)
 				fb.disabled = arena.gold < fcost
-				fb.pressed.connect(func() -> void:
+				fb.pressed.connect(func () -> void:
 					if arena.fuse_mythic(pad_idx, pidx, fmid):
 						_open_pad_dialog(pad_idx)
 				)
 				fhb.add_child(fb)
 		elif not is_mythic:
 			var rec_panel: PanelContainer = PanelContainer.new()
-			rec_panel.add_theme_stylebox_override("panel", _make_style(Color(0.10, 0.15, 0.19), Color(0.32, 0.46, 0.56), 9, 1, 12, 8))
+			rec_panel.add_theme_stylebox_override("panel", _make_style(Color(0.1, 0.15, 0.19), Color(0.32, 0.46, 0.56), 9, 1, 12, 8))
 			rvb.add_child(rec_panel)
 			var rec_l: Label = Label.new()
 			rec_l.text = (I18n.t("max_lv_ready") + "\n" if lv >= 5 else "") + I18n.tf("recipe_hint_fmt", [str(st.get("partners", ""))])
@@ -1310,7 +1335,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 			var scost: int = arena.star_break_cost(pad_idx)
 			var sb_btn: Button = _make_btn("%s +1  (%dG)" % [I18n.t("star_break"), scost], Vector2(240.0, 54.0), Color(0.44, 0.26, 0.54), 16)
 			sb_btn.disabled = arena.gold < scost
-			sb_btn.pressed.connect(func() -> void:
+			sb_btn.pressed.connect(func () -> void:
 				if arena.star_break_tower(pad_idx):
 					_open_pad_dialog(pad_idx)
 			)
@@ -1325,20 +1350,20 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	rvb.add_child(bot_row)
 
 	var cur_prio: String = str(st.get("prio", "first"))
-	var prio_b: Button = _make_btn(I18n.tf("target_prio_fmt", [I18n.t("prio_" + cur_prio)]), Vector2(180.0, 48.0), Color(0.20, 0.34, 0.46), 14)
+	var prio_b: Button = _make_btn(I18n.tf("target_prio_fmt", [I18n.t("prio_" + cur_prio)]), Vector2(180.0, 48.0), Color(0.2, 0.34, 0.46), 14)
 	prio_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prio_b.pressed.connect(func() -> void:
+	prio_b.pressed.connect(func () -> void:
 		arena.cycle_tower_prio(pad_idx)
 		_open_pad_dialog(pad_idx)
 	)
 	bot_row.add_child(prio_b)
 
-	var refund: int = int(round(float(p["spent"]) * 0.78))
+	var refund: int = int(round(float(p["spent"]) * arena.get_sell_refund_ratio()))
 	var is_confirm: bool = (arena.pending_sell_pad == pad_idx)
 	var sell_txt: String = "%s (+%dG)" % [I18n.t("confirm_sell" if is_confirm else "sell"), refund]
-	var sell_b: Button = _make_btn(sell_txt, Vector2(180.0, 48.0), Color(0.58, 0.16, 0.16) if is_confirm else Color(0.38, 0.20, 0.20), 14)
+	var sell_b: Button = _make_btn(sell_txt, Vector2(180.0, 48.0), Color(0.58, 0.16, 0.16) if is_confirm else Color(0.38, 0.2, 0.2), 14)
 	sell_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sell_b.pressed.connect(func() -> void:
+	sell_b.pressed.connect(func () -> void:
 		if arena.sell_tower(pad_idx):
 			_close_pad_dialog()
 		else:
@@ -1359,7 +1384,7 @@ func _create_modal_card(title_txt: String, card_sz: Vector2 = Vector2(980.0, 560
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.02, 0.04, 0.06, 0.74)
 	if dismiss_on_outside:
-		dim.gui_input.connect(func(ev: InputEvent) -> void:
+		dim.gui_input.connect(func (ev: InputEvent) -> void:
 			if ev is InputEventMouseButton:
 				var mb: InputEventMouseButton = ev as InputEventMouseButton
 				if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
@@ -1367,6 +1392,8 @@ func _create_modal_card(title_txt: String, card_sz: Vector2 = Vector2(980.0, 560
 					if _active_pad_dialog_idx >= 0:
 						_close_pad_dialog()
 					else:
+						if battle_layer.visible and arena != null and not arena._relic_modal_open:
+							arena.battle_paused_by_modal = false
 						_clear_modals()
 						if lobby_layer.visible:
 							_rebuild_lobby_ui()
@@ -1410,8 +1437,10 @@ func _create_modal_card(title_txt: String, card_sz: Vector2 = Vector2(980.0, 560
 func _add_close_header_btn(vb: VBoxContainer) -> void:
 	var hdr: HBoxContainer = vb.get_child(0) as HBoxContainer
 	var cb: Button = _make_btn(I18n.t("close"), Vector2(100.0, 48.0), Color(0.36, 0.22, 0.22), 14)
-	cb.pressed.connect(func() -> void:
+	cb.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
+		if battle_layer.visible and arena != null and not arena._relic_modal_open:
+			arena.battle_paused_by_modal = false
 		_clear_modals()
 		if lobby_layer.visible:
 			_rebuild_lobby_ui()
@@ -1432,10 +1461,10 @@ func _open_relic_modal(options: Array) -> void:
 	for opt in options:
 		var rd: Dictionary = opt
 		var is_ab: bool = bool(rd.get("abyss", false))
-		var bdr: Color = Color(0.95, 0.46, 0.38) if is_ab else Color(0.46, 0.68, 0.90)
+		var bdr: Color = Color(0.95, 0.46, 0.38) if is_ab else Color(0.46, 0.68, 0.9)
 		var p_card: PanelContainer = PanelContainer.new()
 		p_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		p_card.add_theme_stylebox_override("panel", _make_style(Color(0.14, 0.14, 0.20) if is_ab else Color(0.12, 0.17, 0.23), bdr, 12, 2, 14, 12))
+		p_card.add_theme_stylebox_override("panel", _make_style(Color(0.14, 0.14, 0.2) if is_ab else Color(0.12, 0.17, 0.23), bdr, 12, 2, 14, 12))
 		hb.add_child(p_card)
 
 		var cvb: VBoxContainer = VBoxContainer.new()
@@ -1458,28 +1487,30 @@ func _open_relic_modal(options: Array) -> void:
 		cvb.add_child(dl)
 
 		var rid: String = str(rd["id"])
-		var rb: Button = _make_btn(I18n.t("confirm"), Vector2(130.0, 48.0), Color(0.48, 0.20, 0.22) if is_ab else Color(0.20, 0.36, 0.50))
-		rb.pressed.connect(func() -> void:
-			arena.apply_relic_choice(rid)
+		var rb: Button = _make_btn(I18n.t("confirm"), Vector2(130.0, 48.0), Color(0.48, 0.2, 0.22) if is_ab else Color(0.2, 0.36, 0.5))
+		rb.pressed.connect(func () -> void:
 			_clear_modals()
+			arena.apply_relic_choice(rid)
 		)
 		cvb.add_child(rb)
 
 func _open_pause_modal() -> void:
 	_active_pad_dialog_idx = -1
+	if arena != null:
+		arena.battle_paused_by_modal = true
 	var vb: VBoxContainer = _create_modal_card(I18n.t("pause_btn"), Vector2(520.0, 410.0), true)
 	_add_close_header_btn(vb)
 
-	var bgm_b: Button = _make_btn("%s: %s" % [I18n.t("bgm_toggle"), "ON" if AudioManager.bgm_enabled else "OFF"], Vector2(240.0, 50.0), Color(0.20, 0.34, 0.44))
-	bgm_b.pressed.connect(func() -> void:
+	var bgm_b: Button = _make_btn("%s: %s" % [I18n.t("bgm_toggle"), "ON" if AudioManager.bgm_enabled else "OFF"], Vector2(240.0, 50.0), Color(0.2, 0.34, 0.44))
+	bgm_b.pressed.connect(func () -> void:
 		AudioManager.set_bgm_enabled(not AudioManager.bgm_enabled)
 		GameData.save_data()
 		_open_pause_modal()
 	)
 	vb.add_child(bgm_b)
 
-	var sfx_b: Button = _make_btn("%s: %s" % [I18n.t("sfx_toggle"), "ON" if AudioManager.sfx_enabled else "OFF"], Vector2(240.0, 50.0), Color(0.20, 0.34, 0.44))
-	sfx_b.pressed.connect(func() -> void:
+	var sfx_b: Button = _make_btn("%s: %s" % [I18n.t("sfx_toggle"), "ON" if AudioManager.sfx_enabled else "OFF"], Vector2(240.0, 50.0), Color(0.2, 0.34, 0.44))
+	sfx_b.pressed.connect(func () -> void:
 		AudioManager.set_sfx_enabled(not AudioManager.sfx_enabled)
 		GameData.save_data()
 		_open_pause_modal()
@@ -1487,17 +1518,22 @@ func _open_pause_modal() -> void:
 	vb.add_child(sfx_b)
 
 	var lang_b: Button = _make_btn(I18n.t("lang_btn"), Vector2(240.0, 50.0), Color(0.26, 0.32, 0.46))
-	lang_b.pressed.connect(func() -> void:
+	lang_b.pressed.connect(func () -> void:
 		I18n.cycle_lang()
+		_open_pause_modal()
 	)
 	vb.add_child(lang_b)
 
-	var res_b: Button = _make_btn(I18n.t("resume_game"), Vector2(240.0, 52.0), Color(0.20, 0.44, 0.28))
-	res_b.pressed.connect(_clear_modals)
+	var res_b: Button = _make_btn(I18n.t("resume_game"), Vector2(240.0, 52.0), Color(0.2, 0.44, 0.28))
+	res_b.pressed.connect(func () -> void:
+		if arena != null and not arena._relic_modal_open:
+			arena.battle_paused_by_modal = false
+		_clear_modals()
+	)
 	vb.add_child(res_b)
 
-	var exit_b: Button = _make_btn(I18n.t("save_and_exit"), Vector2(240.0, 52.0), Color(0.46, 0.24, 0.20))
-	exit_b.pressed.connect(func() -> void:
+	var exit_b: Button = _make_btn(I18n.t("save_and_exit"), Vector2(240.0, 52.0), Color(0.46, 0.24, 0.2))
+	exit_b.pressed.connect(func () -> void:
 		if not arena.vault_mode:
 			GameData.save_battle_checkpoint(arena.serialize_battle())
 		_show_lobby()
@@ -1513,22 +1549,27 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		title_key = "endless_settle_title"
 	elif kind == "vault_done":
 		title_key = "vault_settle_title"
-	var vb: VBoxContainer = _create_modal_card(I18n.t(title_key), Vector2(700.0, 380.0), false)
+	var vb: VBoxContainer = _create_modal_card(I18n.t(title_key), Vector2(720.0, 410.0), false)
 
 	var body: Label = Label.new()
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	body.add_theme_font_size_override("font_size", 19)
+	body.add_theme_font_size_override("font_size", 18)
 	var rank_line: String = ""
 	if kind == "endless_over":
 		rank_line = "[ %s · %s ]\n\n" % [str(summary.get("grade", "A")), I18n.t(str(summary.get("title_key", "rank_a")))]
-	body.text = "%sW%d   |   ◈ +%d   ★ +%d   🗝 +%d   🪙 +%d" % [
+	elif kind == "vault_done":
+		rank_line = "%s\n\n" % I18n.tf("vault_score_fmt", [int(summary.get("vault_gold", 0))])
+	var wave_tag: String = "90s" if kind == "vault_done" else ("W%d" % int(summary.get("wave", 0)))
+	var bonus_line: String = ("\n\n❖ " + str(summary.get("bonus_gem", ""))) if str(summary.get("bonus_gem", "")) != "" else ""
+	body.text = "%s%s   |   ◈ +%d   ★ +%d   🗝 +%d   🪙 +%d%s" % [
 		rank_line,
-		int(summary.get("wave", 0)),
+		wave_tag,
 		int(summary.get("souls", 0)),
 		int(summary.get("dust", 0)),
 		int(summary.get("silver_keys", 0)),
-		int(summary.get("gold_keys", 0))
+		int(summary.get("gold_keys", 0)),
+		bonus_line
 	]
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(body)
@@ -1540,7 +1581,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	if kind == "victory":
 		var end_b: Button = _make_btn(I18n.t("enter_endless"), Vector2(220.0, 52.0), Color(0.52, 0.22, 0.16))
 		end_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		end_b.pressed.connect(func() -> void:
+		end_b.pressed.connect(func () -> void:
 			_clear_modals()
 			arena.continue_endless()
 		)
@@ -1548,7 +1589,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	elif kind == "defeat":
 		var ret_b: Button = _make_btn(I18n.t("retry_battle"), Vector2(200.0, 52.0), Color(0.22, 0.44, 0.28))
 		ret_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ret_b.pressed.connect(func() -> void:
+		ret_b.pressed.connect(func () -> void:
 			_enter_battle(arena.chapter_tier, false, false)
 		)
 		hb.add_child(ret_b)
@@ -1573,18 +1614,18 @@ func _open_gem_workshop_modal() -> void:
 	vb.add_child(top_ops)
 
 	for pi in [0, 1]:
-		var pb: Button = _make_btn(I18n.t("preset_a" if pi == 0 else "preset_b"), Vector2(96.0, 48.0), Color(0.22, 0.46, 0.34) if GemSystem.active_preset == pi else Color(0.20, 0.26, 0.32), 14)
+		var pb: Button = _make_btn(I18n.t("preset_a" if pi == 0 else "preset_b"), Vector2(96.0, 48.0), Color(0.22, 0.46, 0.34) if GemSystem.active_preset == pi else Color(0.2, 0.26, 0.32), 14)
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var p_cap: int = pi
-		pb.pressed.connect(func() -> void:
+		pb.pressed.connect(func () -> void:
 			GemSystem.switch_preset(p_cap)
 			_open_gem_workshop_modal()
 		)
 		top_ops.add_child(pb)
 
-	var auto_b: Button = _make_btn(I18n.t("auto_equip"), Vector2(120.0, 48.0), Color(0.20, 0.38, 0.52), 14)
+	var auto_b: Button = _make_btn(I18n.t("auto_equip"), Vector2(120.0, 48.0), Color(0.2, 0.38, 0.52), 14)
 	auto_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	auto_b.pressed.connect(func() -> void:
+	auto_b.pressed.connect(func () -> void:
 		GemSystem.auto_equip_best()
 		AudioManager.play_sfx("upgrade")
 		_open_gem_workshop_modal()
@@ -1593,7 +1634,7 @@ func _open_gem_workshop_modal() -> void:
 
 	var mrg_b: Button = _make_btn(I18n.t("merge_3"), Vector2(124.0, 48.0), Color(0.36, 0.24, 0.48), 14)
 	mrg_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mrg_b.pressed.connect(func() -> void:
+	mrg_b.pressed.connect(func () -> void:
 		GemSystem.merge_three_in_one()
 		AudioManager.play_sfx("bond")
 		_open_gem_workshop_modal()
@@ -1603,7 +1644,7 @@ func _open_gem_workshop_modal() -> void:
 	var sv_b: Button = _make_btn(I18n.t("open_silver"), Vector2(118.0, 48.0), Color(0.28, 0.36, 0.44), 14, _get_tex("res://assets/ui/chest_silver.png"))
 	sv_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sv_b.disabled = GameData.silver_keys <= 0
-	sv_b.pressed.connect(func() -> void:
+	sv_b.pressed.connect(func () -> void:
 		if GameData.silver_keys > 0:
 			GameData.silver_keys -= 1
 			var res: Array[Dictionary] = GemSystem.open_chest(false, 1)
@@ -1615,7 +1656,7 @@ func _open_gem_workshop_modal() -> void:
 	var gd_b: Button = _make_btn(I18n.t("open_gold"), Vector2(118.0, 48.0), Color(0.48, 0.34, 0.14), 14, _get_tex("res://assets/ui/chest_gold.png"))
 	gd_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gd_b.disabled = GameData.gold_keys <= 0
-	gd_b.pressed.connect(func() -> void:
+	gd_b.pressed.connect(func () -> void:
 		if GameData.gold_keys > 0:
 			GameData.gold_keys -= 1
 			var res: Array[Dictionary] = GemSystem.open_chest(true, 1)
@@ -1627,7 +1668,7 @@ func _open_gem_workshop_modal() -> void:
 	var gd10_b: Button = _make_btn(I18n.t("open_gold_10"), Vector2(124.0, 48.0), Color(0.56, 0.26, 0.14), 14, _get_tex("res://assets/ui/chest_gold.png"))
 	gd10_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gd10_b.disabled = GameData.gold_keys < 10
-	gd10_b.pressed.connect(func() -> void:
+	gd10_b.pressed.connect(func () -> void:
 		if GameData.gold_keys >= 10:
 			GameData.gold_keys -= 10
 			var res: Array[Dictionary] = GemSystem.open_chest(true, 10)
@@ -1661,7 +1702,7 @@ func _open_gem_workshop_modal() -> void:
 		var tnl: Label = Label.new()
 		tnl.text = I18n.pick(tmeta, "name")
 		tnl.add_theme_font_size_override("font_size", 13)
-		tnl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.65))
+		tnl.add_theme_color_override("font_color", Color(0.95, 0.9, 0.65))
 		th.add_child(tnl)
 
 		var arr: Array = pd.get(tid, [0, 0])
@@ -1671,7 +1712,7 @@ func _open_gem_workshop_modal() -> void:
 			sl_lbl.clip_text = true
 			if si == 1 and not slot2_ok:
 				sl_lbl.text = I18n.t("locked_slot2")
-				sl_lbl.add_theme_color_override("font_color", Color(0.50, 0.55, 0.60))
+				sl_lbl.add_theme_color_override("font_color", Color(0.5, 0.55, 0.6))
 			else:
 				var eq_g: Dictionary = GemSystem.get_gem_by_uid(int(arr[si])) if si < arr.size() else {}
 				if eq_g.is_empty():
@@ -1680,7 +1721,7 @@ func _open_gem_workshop_modal() -> void:
 				else:
 					var rr: int = clampi(int(eq_g["rarity"]), 0, 4)
 					sl_lbl.text = "◆ " + GemSystem.format_gem_desc(eq_g)
-					sl_lbl.add_theme_color_override("font_color", GemSystem.RARITY_COLORS[rr].lightened(0.20))
+					sl_lbl.add_theme_color_override("font_color", GemSystem.RARITY_COLORS[rr].lightened(0.2))
 			svb.add_child(sl_lbl)
 
 	var filter_hb: HBoxContainer = HBoxContainer.new()
@@ -1693,7 +1734,7 @@ func _open_gem_workshop_modal() -> void:
 		var fb: Button = _make_btn(fnm, Vector2(100.0, 48.0), Color(0.24, 0.44, 0.36) if _gem_filter_tower == ft else Color(0.16, 0.21, 0.27), 13)
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var ft_cap: String = ft
-		fb.pressed.connect(func() -> void:
+		fb.pressed.connect(func () -> void:
 			_gem_filter_tower = ft_cap
 			_open_gem_workshop_modal()
 		)
@@ -1728,7 +1769,7 @@ func _open_gem_workshop_modal() -> void:
 		]
 		var gb: Button = _make_btn(txt, Vector2(180.0, 62.0), GemSystem.RARITY_COLORS[r].darkened(0.56), 13)
 		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		gb.pressed.connect(func() -> void:
+		gb.pressed.connect(func () -> void:
 			_selected_gem_uid = uid
 			GemSystem.equip_gem(uid, str(g["tower"]))
 			_open_gem_workshop_modal()
@@ -1748,8 +1789,8 @@ func _open_gem_workshop_modal() -> void:
 			bot_op.add_theme_constant_override("separation", 12)
 			vb.add_child(bot_op)
 			var is_lck: bool = bool(sel_g.get("locked", false))
-			var lb: Button = _make_btn(I18n.t("unlock_btn" if is_lck else "lock_btn"), Vector2(150.0, 48.0), Color(0.32, 0.30, 0.22), 14)
-			lb.pressed.connect(func() -> void:
+			var lb: Button = _make_btn(I18n.t("unlock_btn" if is_lck else "lock_btn"), Vector2(150.0, 48.0), Color(0.32, 0.3, 0.22), 14)
+			lb.pressed.connect(func () -> void:
 				GemSystem.toggle_lock(_selected_gem_uid)
 				_open_gem_workshop_modal()
 			)
@@ -1757,7 +1798,7 @@ func _open_gem_workshop_modal() -> void:
 
 			var rf_b: Button = _make_btn(I18n.t("reforge_gem"), Vector2(200.0, 48.0), Color(0.24, 0.38, 0.48), 14)
 			rf_b.disabled = is_lck or GameData.stardust < 40
-			rf_b.pressed.connect(func() -> void:
+			rf_b.pressed.connect(func () -> void:
 				if GemSystem.reforge_gem(_selected_gem_uid):
 					AudioManager.play_sfx("upgrade")
 					_open_gem_workshop_modal()
@@ -1795,10 +1836,10 @@ func _open_shrine_modal() -> void:
 	vb.add_child(tabs_hb)
 	var tab_keys: Array[String] = ["tab_heroes", "tab_talents", "tab_codex", "tab_ach"]
 	for ti in range(4):
-		var tb: Button = _make_btn(I18n.t(tab_keys[ti]), Vector2(180.0, 48.0), Color(0.36, 0.26, 0.50) if _shrine_tab == ti else Color(0.18, 0.22, 0.28), 15)
+		var tb: Button = _make_btn(I18n.t(tab_keys[ti]), Vector2(180.0, 48.0), Color(0.36, 0.26, 0.5) if _shrine_tab == ti else Color(0.18, 0.22, 0.28), 15)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var t_cap: int = ti
-		tb.pressed.connect(func() -> void:
+		tb.pressed.connect(func () -> void:
 			_shrine_tab = t_cap
 			_open_shrine_modal()
 		)
@@ -1815,7 +1856,7 @@ func _open_shrine_modal() -> void:
 			var dep: bool = (GameData.selected_hero == hid)
 			var p_card: PanelContainer = PanelContainer.new()
 			p_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			p_card.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.17, 0.22), Color(1.0, 0.84, 0.28) if dep else Color(0.42, 0.50, 0.58), 12, 2, 14, 12))
+			p_card.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.17, 0.22), Color(1.0, 0.84, 0.28) if dep else Color(0.42, 0.5, 0.58), 12, 2, 14, 12))
 			h_hb.add_child(p_card)
 
 			var hvb: VBoxContainer = VBoxContainer.new()
@@ -1833,7 +1874,7 @@ func _open_shrine_modal() -> void:
 			nl.text = "%s\n%s" % [I18n.pick(hm, "name"), "★".repeat(star) + "☆".repeat(maxi(0, 5 - star))]
 			nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			nl.add_theme_font_size_override("font_size", 17)
-			nl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.38))
+			nl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.38))
 			hvb.add_child(nl)
 
 			var rl: Label = Label.new()
@@ -1841,12 +1882,12 @@ func _open_shrine_modal() -> void:
 			rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			rl.add_theme_font_size_override("font_size", 13)
-			rl.add_theme_color_override("font_color", Color(0.80, 0.88, 0.94))
+			rl.add_theme_color_override("font_color", Color(0.8, 0.88, 0.94))
 			hvb.add_child(rl)
 
-			var db: Button = _make_btn(I18n.t("deploy_hero" if dep else "select_hero"), Vector2(160.0, 48.0), Color(0.20, 0.46, 0.28) if dep else Color(0.22, 0.32, 0.44))
+			var db: Button = _make_btn(I18n.t("deploy_hero" if dep else "select_hero"), Vector2(160.0, 48.0), Color(0.2, 0.46, 0.28) if dep else Color(0.22, 0.32, 0.44))
 			var hid_c: String = hid
-			db.pressed.connect(func() -> void:
+			db.pressed.connect(func () -> void:
 				GameData.selected_hero = hid_c
 				GameData.save_data()
 				AudioManager.play_hero_voice(hid_c)
@@ -1855,9 +1896,9 @@ func _open_shrine_modal() -> void:
 			hvb.add_child(db)
 
 			var up_cost: int = 45 * star
-			var sb: Button = _make_btn("%s (%d◈)" % [I18n.t("star_up_hero"), up_cost], Vector2(160.0, 48.0), Color(0.46, 0.30, 0.16))
+			var sb: Button = _make_btn("%s (%d◈)" % [I18n.t("star_up_hero"), up_cost], Vector2(160.0, 48.0), Color(0.46, 0.3, 0.16))
 			sb.disabled = star >= 5 or GameData.souls < up_cost
-			sb.pressed.connect(func() -> void:
+			sb.pressed.connect(func () -> void:
 				if GameData.upgrade_hero_star(hid_c):
 					AudioManager.play_sfx("upgrade")
 					_open_shrine_modal()
@@ -1878,7 +1919,7 @@ func _open_shrine_modal() -> void:
 			var tc: PanelContainer = PanelContainer.new()
 			tc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			tc.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.17, 0.22), Color(0.40, 0.56, 0.68), 12, 2, 14, 12))
+			tc.add_theme_stylebox_override("panel", _make_style(Color(0.12, 0.17, 0.22), Color(0.4, 0.56, 0.68), 12, 2, 14, 12))
 			t_grid.add_child(tc)
 
 			var tvb: VBoxContainer = VBoxContainer.new()
@@ -1901,7 +1942,7 @@ func _open_shrine_modal() -> void:
 
 			var tb_btn: Button = _make_btn("%s (%d◈)" % [I18n.t("upgrade"), cost], Vector2(180.0, 48.0), Color(0.22, 0.42, 0.32))
 			tb_btn.disabled = lv >= mx or GameData.souls < cost
-			tb_btn.pressed.connect(func() -> void:
+			tb_btn.pressed.connect(func () -> void:
 				if GameData.upgrade_talent(tid):
 					AudioManager.play_sfx("upgrade")
 					_open_shrine_modal()
@@ -1914,7 +1955,7 @@ func _open_shrine_modal() -> void:
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		act_hb.add_child(spacer)
 		var ca_btn: Button = _make_btn(I18n.t("claim_all"), Vector2(190.0, 48.0), Color(0.48, 0.32, 0.14))
-		ca_btn.pressed.connect(func() -> void:
+		ca_btn.pressed.connect(func () -> void:
 			if GameData.claim_all_codex() > 0:
 				AudioManager.play_sfx("coin")
 				_open_shrine_modal()
@@ -1933,7 +1974,7 @@ func _open_shrine_modal() -> void:
 			var clm: bool = bool(GameData.codex_claimed.get(eid, false))
 			var st_txt: String = "✓" if clm else ("+15◈ +25★" if seen else "???")
 			var m_ico: Texture2D = _get_strip_icon(str(em["sprite"])) if seen else null
-			var cb: Button = _make_btn("%s\n%s" % [I18n.pick(em, "name") if seen else "???", st_txt], Vector2(190.0, 76.0), Color(0.18, 0.32, 0.36) if seen else Color(0.15, 0.17, 0.20), 13, m_ico)
+			var cb: Button = _make_btn("%s\n%s" % [I18n.pick(em, "name") if seen else "???", st_txt], Vector2(190.0, 76.0), Color(0.18, 0.32, 0.36) if seen else Color(0.15, 0.17, 0.2), 13, m_ico)
 			cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			c_grid.add_child(cb)
@@ -1956,7 +1997,7 @@ func _open_shrine_modal() -> void:
 			ab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			ab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			ab.disabled = (not unl) or clm
-			ab.pressed.connect(func() -> void:
+			ab.pressed.connect(func () -> void:
 				if GameData.claim_achievement(aid):
 					AudioManager.play_sfx("coin")
 					_open_shrine_modal()
@@ -1996,12 +2037,12 @@ func _open_patrol_modal() -> void:
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", 20)
-	lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.42))
 	shb.add_child(lbl)
 
-	var cb: Button = _make_btn(I18n.t("claim"), Vector2(220.0, 52.0), Color(0.20, 0.46, 0.28))
+	var cb: Button = _make_btn(I18n.t("claim"), Vector2(220.0, 52.0), Color(0.2, 0.46, 0.28))
 	cb.disabled = mins < 1
-	cb.pressed.connect(func() -> void:
+	cb.pressed.connect(func () -> void:
 		var r: Dictionary = GameData.claim_patrol_rewards()
 		if not r.is_empty():
 			AudioManager.play_sfx("coin")
@@ -2025,7 +2066,7 @@ func _open_carnival_modal() -> void:
 		var avail: bool = (d == GameData.carnival_day and not clm)
 		var dc: PanelContainer = PanelContainer.new()
 		dc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var bdr: Color = Color(1.0, 0.84, 0.28) if avail else Color(0.30, 0.36, 0.42)
+		var bdr: Color = Color(1.0, 0.84, 0.28) if avail else Color(0.3, 0.36, 0.42)
 		dc.add_theme_stylebox_override("panel", _make_style(Color(0.18, 0.15, 0.12) if avail else Color(0.12, 0.15, 0.19), bdr, 10, 2 if avail else 1, 8, 10))
 		hb.add_child(dc)
 
@@ -2053,9 +2094,9 @@ func _open_carnival_modal() -> void:
 		rwl.add_theme_color_override("font_color", Color(0.86, 0.92, 0.96))
 		dvb.add_child(rwl)
 
-		var db: Button = _make_btn(I18n.t("claimed" if clm else "claim"), Vector2(88.0, 48.0), Color(0.48, 0.30, 0.16) if avail else Color(0.20, 0.24, 0.28), 13)
+		var db: Button = _make_btn(I18n.t("claimed" if clm else "claim"), Vector2(88.0, 48.0), Color(0.48, 0.3, 0.16) if avail else Color(0.2, 0.24, 0.28), 13)
 		db.disabled = not avail
-		db.pressed.connect(func() -> void:
+		db.pressed.connect(func () -> void:
 			if not GameData.claim_carnival_today().is_empty():
 				AudioManager.play_sfx("gacha_legend")
 				_open_carnival_modal()
@@ -2068,9 +2109,9 @@ func _open_mutator_modal() -> void:
 	for m in GameData.MUTATORS:
 		var mid: String = str(m["id"])
 		var on: bool = GameData.active_mutators.has(mid)
-		var mb: Button = _make_btn("%s  %s — %s" % ["[✓]" if on else "[  ]", I18n.pick(m, "name"), I18n.pick(m, "desc")], Vector2(640.0, 68.0), Color(0.42, 0.22, 0.34) if on else Color(0.18, 0.24, 0.30), 15)
+		var mb: Button = _make_btn("%s  %s — %s" % ["[✓]" if on else "[  ]", I18n.pick(m, "name"), I18n.pick(m, "desc")], Vector2(640.0, 68.0), Color(0.42, 0.22, 0.34) if on else Color(0.18, 0.24, 0.3), 15)
 		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mb.pressed.connect(func() -> void:
+		mb.pressed.connect(func () -> void:
 			if GameData.active_mutators.has(mid):
 				GameData.active_mutators.erase(mid)
 			else:

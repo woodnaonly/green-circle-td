@@ -9,7 +9,7 @@ const LANG_ORDER: Array[String] = ["zh_cn", "zh_tw", "en"]
 
 const DICT: Dictionary = {
 	"game_title": {"zh_cn": "魔兽争霸 · 绿色循环圈 TD", "zh_tw": "魔獸爭霸 · 綠色循環圈 TD", "en": "Warcraft · Green Circle TD"},
-	"version_tag": {"zh_cn": "v14.3.0 无尽深渊 2.0", "zh_tw": "v14.3.0 無盡深淵 2.0", "en": "v14.3.0 Endless Abyss 2.0"},
+	"version_tag": {"zh_cn": "v14.4.0 无尽深渊 2.0", "zh_tw": "v14.4.0 無盡深淵 2.0", "en": "v14.4.0 Endless Abyss 2.0"},
 	"lang_btn": {"zh_cn": "◆ 简中", "zh_tw": "◆ 繁中", "en": "◆ EN"},
 	"cp_label": {"zh_cn": "统帅战力", "zh_tw": "統帥戰力", "en": "Combat Power"},
 	"rec_cp": {"zh_cn": "推荐战力", "zh_tw": "推薦戰力", "en": "Rec. CP"},
@@ -25,7 +25,10 @@ const DICT: Dictionary = {
 	"carnival_btn": {"zh_cn": "✦ 七日签到", "zh_tw": "✦ 七日簽到", "en": "✦ 7-Day Sign"},
 	"mutator_btn": {"zh_cn": "☠ 词缀挑战", "zh_tw": "☠ 詞綴挑戰", "en": "☠ Mutators"},
 	"ascension_label": {"zh_cn": "苦痛深渊", "zh_tw": "苦痛深淵", "en": "Ascension"},
-	"asc_tier_fmt": {"zh_cn": "苦痛 %d 阶", "zh_tw": "苦痛 %d 階", "en": "Ascension %d"},
+	"asc_tier_fmt": {"zh_cn": "苦痛 %d 阶 (+%d%%收益)", "zh_tw": "苦痛 %d 階 (+%d%%收益)", "en": "Asc.%d (+%d%% Loot)"},
+	"bounty_used_wave": {"zh_cn": "♛ 本波已召", "zh_tw": "♛ 本波已召", "en": "♛ Used/Wave"},
+	"bounty_wait_wave": {"zh_cn": "♛ 战时可召", "zh_tw": "♛ 戰時可召", "en": "♛ In-Wave"},
+	"vault_score_fmt": {"zh_cn": "🪙 宝库斩获 %dG (拆塔100%%退费)", "zh_tw": "🪙 寶庫斬獲 %dG (拆塔100%%退費)", "en": "🪙 Vault Score %dG (100%% Refund)"},
 	"asc_normal": {"zh_cn": "普通难度", "zh_tw": "普通難度", "en": "Normal Mode"},
 	"close": {"zh_cn": "关闭", "zh_tw": "關閉", "en": "Close"},
 	"confirm": {"zh_cn": "确定", "zh_tw": "確定", "en": "Confirm"},
