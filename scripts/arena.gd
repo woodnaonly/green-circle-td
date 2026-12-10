@@ -2629,6 +2629,101 @@ func _handle_arena_tap(wpos: Vector2) -> void:
 		return
 	command_hero_move(wpos)
 
+var _ice_shard_pts: PackedVector2Array = PackedVector2Array([
+	Vector2(0.0, -28.0),
+	Vector2(9.0, -5.0),
+	Vector2(5.2, 10.0),
+	Vector2(-5.2, 10.0),
+	Vector2(-9.0, -5.0)
+])
+
+var _ice_facet_pts: PackedVector2Array = PackedVector2Array([
+	Vector2(0.0, -28.0),
+	Vector2(9.0, -5.0),
+	Vector2(0.0, 10.0)
+])
+
+var _ice_rim_pts: PackedVector2Array = PackedVector2Array([
+	Vector2(0.0, -28.0),
+	Vector2(9.0, -5.0),
+	Vector2(5.2, 10.0),
+	Vector2(-5.2, 10.0),
+	Vector2(-9.0, -5.0),
+	Vector2(0.0, -28.0)
+])
+
+func _det_hash(ix: int, iy: int, salt: int = 0) -> float:
+	var n: int = (ix * 374761393 + iy * 668265263 + salt * 1442695041 + chapter_tier * 224682519) & 0x7fffffff
+	n = ((n ^ (n >> 13)) * 1274126177) & 0x7fffffff
+	return float(n & 0xffff) / 65535.0
+
+func _draw_world_ellipse(center: Vector2, rx: float, ry: float, col: Color) -> void:
+	if rx <= 0.1 or ry <= 0.1:
+		return
+	var s_center: Vector2 = world_to_screen(center)
+	draw_set_transform(s_center, 0.0, Vector2(cam_zoom, cam_zoom * (ry / rx)))
+	draw_circle(Vector2.ZERO, rx, col)
+	_apply_world_draw_xform()
+
+func _draw_world_ellipse_arc(center: Vector2, rx: float, ry: float, col: Color, line_w: float = 2.0, pts: int = 32, a0: float = 0.0, a1: float = TAU) -> void:
+	if rx <= 0.1 or ry <= 0.1:
+		return
+	var s_center: Vector2 = world_to_screen(center)
+	draw_set_transform(s_center, 0.0, Vector2(cam_zoom, cam_zoom * (ry / rx)))
+	draw_arc(Vector2.ZERO, rx, a0, a1, pts, col, line_w)
+	_apply_world_draw_xform()
+
+func _draw_world_diamond(center: Vector2, rad: float, fill_col: Color, rim_col: Color = Color(0.0, 0.0, 0.0, 0.0), rim_w: float = 1.5, rot: float = 0.0) -> void:
+	if rad <= 0.1:
+		return
+	var s: float = rad * 0.70710678
+	var s_center: Vector2 = world_to_screen(center)
+	draw_set_transform(s_center, rot + PI * 0.25, Vector2(cam_zoom, cam_zoom))
+	var r_box: Rect2 = Rect2(-s, -s, s * 2.0, s * 2.0)
+	draw_rect(r_box, fill_col)
+	if rim_col.a > 0.01:
+		draw_rect(r_box, rim_col, false, rim_w)
+	_apply_world_draw_xform()
+
+func _draw_ice_crystal_shard(center: Vector2, shard_sc: float, rot: float, alpha_mul: float = 1.0) -> void:
+	var s_center: Vector2 = world_to_screen(center)
+	draw_set_transform(s_center, rot, Vector2(cam_zoom * shard_sc, cam_zoom * shard_sc))
+	draw_polyline(_ice_rim_pts, Color(0.06, 0.14, 0.24, 0.88 * alpha_mul), 3.0)
+	draw_colored_polygon(_ice_shard_pts, Color(0.26, 0.80, 0.98, 0.78 * alpha_mul))
+	draw_colored_polygon(_ice_facet_pts, Color(0.78, 0.97, 1.0, 0.64 * alpha_mul))
+	draw_polyline(_ice_rim_pts, Color(0.92, 0.99, 1.0, 0.94 * alpha_mul), 1.4)
+	_apply_world_draw_xform()
+
+func _get_branch_gem_color(tid: String, br: String) -> Color:
+	match br:
+		"sniper":
+			return Color(1.0, 0.78, 0.22)
+		"multishot":
+			return Color(0.36, 0.96, 0.52)
+		"ice_lance":
+			return Color(0.32, 0.76, 1.0)
+		"blizzard_spire":
+			return Color(0.72, 0.96, 1.0)
+		"venom_lord":
+			return Color(0.56, 1.0, 0.22)
+		"plague_cloud":
+			return Color(0.78, 0.46, 1.0)
+		"cluster_bomb":
+			return Color(1.0, 0.56, 0.18)
+		"siege_breaker":
+			return Color(1.0, 0.28, 0.26)
+		"thunder_orb":
+			return Color(1.0, 0.90, 0.30)
+		"chain_storm":
+			return Color(0.46, 0.84, 1.0)
+		"war_drum":
+			return Color(1.0, 0.36, 0.24)
+		"gold_totem":
+			return Color(1.0, 0.86, 0.24)
+	if GameData.TOWERS.has(tid):
+		return (GameData.TOWERS[tid]["color"] as Color).lightened(0.18)
+	return Color(0.55, 0.92, 1.0)
+
 func _draw_tex_keep_aspect(tex: Texture2D, center: Vector2, target_h: float, flip_x: bool = false, mod: Color = Color.WHITE, anchor_y: float = 0.55) -> void:
 	if tex == null:
 		return
@@ -2652,6 +2747,38 @@ func _draw_strip_frame(tex: Texture2D, center: Vector2, frames: int, frame_idx: 
 	draw_set_transform(s_center, 0.0, Vector2((-1.0 if flip_x else 1.0) * cam_zoom, cam_zoom))
 	draw_texture_rect_region(tex, Rect2(-w * 0.5, -target_h * 0.58, w, target_h), src_r, mod)
 	_apply_world_draw_xform()
+
+func _draw_terrain_biome_accents(vis_tl: Vector2, vis_br: Vector2) -> void:
+	if cam_zoom < 0.36:
+		return
+	var cell: float = 210.0
+	var gx0: int = maxi(-1, int(floor(vis_tl.x / cell)))
+	var gx1: int = mini(int(ceil(world_w / cell)) + 1, int(ceil(vis_br.x / cell)))
+	var gy0: int = maxi(-1, int(floor(vis_tl.y / cell)))
+	var gy1: int = mini(int(ceil(world_h / cell)) + 1, int(ceil(vis_br.y / cell)))
+	for gx in range(gx0, gx1 + 1):
+		for gy in range(gy0, gy1 + 1):
+			var h0: float = _det_hash(gx, gy, 11)
+			if h0 < 0.34:
+				continue
+			var px: float = (float(gx) + 0.18 + _det_hash(gx, gy, 17) * 0.64) * cell
+			var py: float = (float(gy) + 0.18 + _det_hash(gx, gy, 23) * 0.64) * cell
+			var pt: Vector2 = Vector2(px, py)
+			if chapter_tier == 0:
+				_draw_world_ellipse(pt, 12.0 + h0 * 6.0, 6.5 + h0 * 3.0, Color(0.14, 0.38, 0.18, 0.24))
+				draw_circle(pt + Vector2(-4.0, -1.0), 3.6, Color(0.26, 0.64, 0.28, 0.38))
+				draw_circle(pt + Vector2(3.5, 1.0), 2.8, Color(0.46, 0.82, 0.36, 0.36))
+				if h0 > 0.72:
+					draw_circle(pt + Vector2(1.0, -2.0), 1.7, Color(1.0, 0.92, 0.46, 0.62))
+			elif chapter_tier == 1:
+				_draw_world_ellipse(pt, 14.0 + h0 * 7.0, 6.5 + h0 * 2.5, Color(0.74, 0.92, 1.0, 0.18))
+				if h0 > 0.62:
+					_draw_world_diamond(pt + Vector2(3.0, -1.5), 3.2, Color(0.76, 0.96, 1.0, 0.55), Color(0.24, 0.56, 0.78, 0.45), 1.0, h0 * 1.4)
+			else:
+				var ember_p: float = 0.5 + 0.5 * sin(_pulse_t * 2.8 + h0 * 6.28)
+				_draw_world_ellipse(pt, 13.0 + h0 * 6.0, 6.5 + h0 * 2.5, Color(0.08, 0.03, 0.02, 0.30))
+				draw_line(pt + Vector2(-7.0, -1.5), pt + Vector2(1.5, 1.5), Color(1.0, 0.38, 0.10, 0.34 + 0.26 * ember_p), 2.0)
+				draw_line(pt + Vector2(1.5, 1.5), pt + Vector2(8.0, -1.0), Color(1.0, 0.76, 0.24, 0.30 + 0.25 * ember_p), 1.3)
 
 func _draw_tiled_road_strip(rect_s: Rect2, road_tex: Texture2D, tint: Color, horizontal: bool) -> void:
 	if road_tex == null:
@@ -2685,41 +2812,598 @@ func _draw_tiled_road_strip(rect_s: Rect2, road_tex: Texture2D, tint: Color, hor
 			y += seg_h
 			idx_y += 1
 
-func _draw_textured_road_rect(r_world: Rect2, road_tex: Texture2D, curb_col: Color, inner_tint: Color) -> void:
+var _curb_cols_t0: Array[Color] = [
+	Color(0.38, 0.34, 0.26, 0.94),
+	Color(0.46, 0.41, 0.31, 0.94),
+	Color(0.86, 0.78, 0.54, 0.44),
+	Color(0.14, 0.11, 0.07, 0.88)
+]
+
+var _curb_cols_t1: Array[Color] = [
+	Color(0.32, 0.46, 0.60, 0.94),
+	Color(0.42, 0.58, 0.72, 0.94),
+	Color(0.76, 0.92, 1.0, 0.48),
+	Color(0.08, 0.14, 0.22, 0.88)
+]
+
+var _curb_cols_t2: Array[Color] = [
+	Color(0.26, 0.16, 0.14, 0.95),
+	Color(0.34, 0.21, 0.18, 0.95),
+	Color(0.92, 0.48, 0.22, 0.36),
+	Color(0.09, 0.04, 0.03, 0.92)
+]
+
+func _get_curb_stone_colors() -> Array[Color]:
+	if chapter_tier == 1:
+		return _curb_cols_t1
+	elif chapter_tier == 2:
+		return _curb_cols_t2
+	return _curb_cols_t0
+
+func _draw_road_corner_slab(cp: Vector2, hw: float, rw: float, road_tex: Texture2D, inner_tint: Color, cull_r: Rect2) -> void:
+	var cr: Rect2 = Rect2(cp.x - hw, cp.y - hw, rw, rw)
+	if not cr.intersects(cull_r):
+		return
+	if road_tex != null:
+		draw_texture_rect_region(road_tex, cr, Rect2(64.0, 64.0, 128.0, 128.0), inner_tint.lightened(0.08))
+	else:
+		draw_rect(cr, inner_tint)
+	draw_rect(cr.grow(-3.0), Color(0.96, 0.82, 0.40, 0.34), false, 1.6)
+	_draw_world_diamond(cp, 5.2, Color(0.95, 0.78, 0.32, 0.42), Color(0.16, 0.10, 0.05, 0.55), 1.2)
+
+func _draw_curb_stones_h(x0: float, x1: float, y_pos: float, curb_h: float, cull_r: Rect2, salt: int) -> void:
+	if y_pos + curb_h < cull_r.position.y or y_pos > cull_r.end.y or x1 <= x0:
+		return
+	var cols: Array[Color] = _get_curb_stone_colors()
+	var step_w: float = 36.0
+	var start_idx: int = maxi(0, int(floor((cull_r.position.x - x0) / step_w)))
+	var end_idx: int = mini(int(ceil((x1 - x0) / step_w)), int(ceil((cull_r.end.x - x0) / step_w)) + 1)
+	for bi in range(start_idx, end_idx):
+		var bx: float = x0 + float(bi) * step_w
+		var bw: float = minf(step_w, x1 - bx)
+		if bw <= 1.0:
+			continue
+		var h_val: float = _det_hash(bi + int(x0), int(y_pos), salt)
+		var c_fill: Color = cols[0].lerp(cols[1], h_val)
+		draw_rect(Rect2(bx, y_pos, bw, curb_h), c_fill)
+		draw_line(Vector2(bx + 1.0, y_pos + 1.0), Vector2(bx + bw - 1.0, y_pos + 1.0), cols[2], 1.2)
+		draw_line(Vector2(bx, y_pos), Vector2(bx, y_pos + curb_h), cols[3], 1.4)
+
+func _draw_curb_stones_v(x_pos: float, y0: float, y1: float, curb_w: float, cull_r: Rect2, salt: int) -> void:
+	if x_pos + curb_w < cull_r.position.x or x_pos > cull_r.end.x or y1 <= y0:
+		return
+	var cols: Array[Color] = _get_curb_stone_colors()
+	var step_h: float = 36.0
+	var start_idx: int = maxi(0, int(floor((cull_r.position.y - y0) / step_h)))
+	var end_idx: int = mini(int(ceil((y1 - y0) / step_h)), int(ceil((cull_r.end.y - y0) / step_h)) + 1)
+	for bi in range(start_idx, end_idx):
+		var by: float = y0 + float(bi) * step_h
+		var bh: float = minf(step_h, y1 - by)
+		if bh <= 1.0:
+			continue
+		var h_val: float = _det_hash(int(x_pos), bi + int(y0), salt)
+		var c_fill: Color = cols[0].lerp(cols[1], h_val)
+		draw_rect(Rect2(x_pos, by, curb_w, bh), c_fill)
+		draw_line(Vector2(x_pos + 1.0, by + 1.0), Vector2(x_pos + 1.0, by + bh - 1.0), cols[2], 1.2)
+		draw_line(Vector2(x_pos, by), Vector2(x_pos + curb_w, by), cols[3], 1.4)
+
+func _draw_road_biome_details(strip_r: Rect2, horizontal: bool, cull_r: Rect2, salt: int) -> void:
+	if not strip_r.intersects(cull_r):
+		return
+	var step_len: float = 54.0
+	var total_len: float = strip_r.size.x if horizontal else strip_r.size.y
+	if total_len <= 12.0:
+		return
+	var start_coord: float = strip_r.position.x if horizontal else strip_r.position.y
+	var cull_min: float = cull_r.position.x if horizontal else cull_r.position.y
+	var cull_max: float = cull_r.end.x if horizontal else cull_r.end.y
+	var i0: int = maxi(0, int(floor((cull_min - start_coord) / step_len)))
+	var i1: int = mini(int(floor(total_len / step_len)), int(ceil((cull_max - start_coord) / step_len)))
+	for si in range(i0, i1):
+		var h_a: float = _det_hash(si + int(strip_r.position.x), int(strip_r.position.y), salt)
+		var h_b: float = _det_hash(si + int(strip_r.position.x), int(strip_r.position.y), salt + 31)
+		var along: float = (float(si) + 0.22 + h_a * 0.56) * step_len
+		if along >= total_len - 8.0:
+			continue
+		var across: float = 10.0 + h_b * maxf(6.0, (strip_r.size.y if horizontal else strip_r.size.x) - 20.0)
+		var cob_pt: Vector2 = Vector2(strip_r.position.x + along, strip_r.position.y + across) if horizontal else Vector2(strip_r.position.x + across, strip_r.position.y + along)
+		if h_a > 0.30:
+			var cob_col: Color = Color(0.92, 0.86, 0.70, 0.20) if chapter_tier == 0 else (Color(0.82, 0.95, 1.0, 0.24) if chapter_tier == 1 else Color(0.46, 0.30, 0.26, 0.26))
+			var cob_rim: Color = Color(0.20, 0.15, 0.09, 0.24) if chapter_tier != 1 else Color(0.18, 0.34, 0.50, 0.25)
+			_draw_world_ellipse(cob_pt, 7.5 + h_b * 3.5, 4.2 + h_a * 1.8, cob_col)
+			_draw_world_ellipse_arc(cob_pt, 7.5 + h_b * 3.5, 4.2 + h_a * 1.8, cob_rim, 1.1, 16)
+		if h_b > 0.44:
+			var on_high_edge: bool = (si % 2 == 0)
+			var edge_pt: Vector2 = Vector2.ZERO
+			if horizontal:
+				edge_pt = Vector2(strip_r.position.x + along, strip_r.position.y + (2.0 if on_high_edge else strip_r.size.y - 2.0))
+			else:
+				edge_pt = Vector2(strip_r.position.x + (2.0 if on_high_edge else strip_r.size.x - 2.0), strip_r.position.y + along)
+			if chapter_tier == 0:
+				draw_circle(edge_pt, 4.8 + h_a * 2.0, Color(0.16, 0.44, 0.20, 0.78))
+				draw_circle(edge_pt + Vector2(3.4, -1.0), 3.6, Color(0.28, 0.66, 0.28, 0.76))
+				draw_circle(edge_pt + Vector2(-2.2, 0.8), 2.8, Color(0.54, 0.86, 0.38, 0.70))
+			elif chapter_tier == 1:
+				_draw_world_diamond(edge_pt, 4.6 + h_a * 1.6, Color(0.58, 0.90, 1.0, 0.80), Color(0.92, 0.99, 1.0, 0.88), 1.1, h_a * 1.8)
+				_draw_world_diamond(edge_pt + Vector2(3.5, -1.5), 3.0, Color(0.84, 0.98, 1.0, 0.84), Color(0.24, 0.56, 0.78, 0.65), 1.0, -h_b * 1.5)
+			else:
+				var glow_t: float = 0.5 + 0.5 * sin(_pulse_t * 3.4 + h_a * 6.28)
+				var dir_in: Vector2 = (Vector2(0.0, 1.0 if on_high_edge else -1.0) if horizontal else Vector2(1.0 if on_high_edge else -1.0, 0.0))
+				var lat: Vector2 = Vector2(-dir_in.y, dir_in.x)
+				var p_mid: Vector2 = edge_pt + dir_in * 6.5 + lat * ((h_a - 0.5) * 7.0)
+				var p_tip: Vector2 = edge_pt + dir_in * 13.0 + lat * ((h_b - 0.5) * 9.0)
+				draw_line(edge_pt, p_mid, Color(0.14, 0.04, 0.02, 0.88), 3.4)
+				draw_line(p_mid, p_tip, Color(0.14, 0.04, 0.02, 0.82), 2.4)
+				draw_line(edge_pt, p_mid, Color(1.0, 0.42, 0.10, 0.62 + 0.32 * glow_t), 2.0)
+				draw_line(p_mid, p_tip, Color(1.0, 0.82, 0.26, 0.54 + 0.36 * glow_t), 1.2)
+
+func _draw_textured_road_rect(r_world: Rect2, road_tex: Texture2D, curb_col: Color, inner_tint: Color, cull_r: Rect2) -> void:
 	var tl: Vector2 = r_world.position
 	var br: Vector2 = r_world.end
 	var rw: float = 46.0
 	var hw: float = rw * 0.5
-	var outer_r: Rect2 = Rect2(tl.x - hw - 4.0, tl.y - hw - 4.0, (br.x - tl.x) + rw + 8.0, (br.y - tl.y) + rw + 8.0)
-	var inner_hole: Rect2 = Rect2(tl.x + hw + 4.0, tl.y + hw + 4.0, maxf(0.0, (br.x - tl.x) - rw - 8.0), maxf(0.0, (br.y - tl.y) - rw - 8.0))
-	draw_rect(Rect2(outer_r.position.x, outer_r.position.y, outer_r.size.x, rw + 8.0), curb_col)
-	draw_rect(Rect2(outer_r.position.x, br.y - hw - 4.0, outer_r.size.x, rw + 8.0), curb_col)
-	draw_rect(Rect2(outer_r.position.x, tl.y + hw + 4.0, rw + 8.0, inner_hole.size.y), curb_col)
-	draw_rect(Rect2(br.x - hw - 4.0, tl.y + hw + 4.0, rw + 8.0, inner_hole.size.y), curb_col)
+	var cb_w: float = 6.0
+	var outer_r: Rect2 = Rect2(tl.x - hw - cb_w, tl.y - hw - cb_w, (br.x - tl.x) + rw + cb_w * 2.0, (br.y - tl.y) + rw + cb_w * 2.0)
+	if not outer_r.grow(16.0).intersects(cull_r):
+		return
+	var inner_hole: Rect2 = Rect2(tl.x + hw + cb_w, tl.y + hw + cb_w, maxf(0.0, (br.x - tl.x) - rw - cb_w * 2.0), maxf(0.0, (br.y - tl.y) - rw - cb_w * 2.0))
 
-	_draw_tiled_road_strip(Rect2(tl.x + hw, tl.y - hw, maxf(0.0, (br.x - tl.x) - rw), rw), road_tex, inner_tint, true)
-	_draw_tiled_road_strip(Rect2(tl.x + hw, br.y - hw, maxf(0.0, (br.x - tl.x) - rw), rw), road_tex, inner_tint, true)
-	_draw_tiled_road_strip(Rect2(tl.x - hw, tl.y + hw, rw, maxf(0.0, (br.y - tl.y) - rw)), road_tex, inner_tint, false)
-	_draw_tiled_road_strip(Rect2(br.x - hw, tl.y + hw, rw, maxf(0.0, (br.y - tl.y) - rw)), road_tex, inner_tint, false)
+	draw_rect(outer_r.grow(5.0), Color(0.0, 0.0, 0.0, 0.22), false, 6.0)
+	if inner_hole.size.x > 12.0 and inner_hole.size.y > 12.0:
+		draw_rect(inner_hole.grow(-3.0), Color(0.0, 0.0, 0.0, 0.20), false, 5.0)
 
-	var corners: Array[Vector2] = [tl, Vector2(br.x, tl.y), br, Vector2(tl.x, br.y)]
-	for cp in corners:
-		var cr: Rect2 = Rect2(cp.x - hw, cp.y - hw, rw, rw)
-		if road_tex != null:
-			draw_texture_rect_region(road_tex, cr, Rect2(64.0, 64.0, 128.0, 128.0), inner_tint.lightened(0.06))
-		else:
-			draw_rect(cr, inner_tint)
-		draw_rect(cr, Color(0.95, 0.8, 0.34, 0.3), false, 1.5)
+	draw_rect(Rect2(outer_r.position.x, outer_r.position.y, outer_r.size.x, rw + cb_w * 2.0), curb_col)
+	draw_rect(Rect2(outer_r.position.x, br.y - hw - cb_w, outer_r.size.x, rw + cb_w * 2.0), curb_col)
+	draw_rect(Rect2(outer_r.position.x, tl.y + hw + cb_w, rw + cb_w * 2.0, inner_hole.size.y), curb_col)
+	draw_rect(Rect2(br.x - hw - cb_w, tl.y + hw + cb_w, rw + cb_w * 2.0, inner_hole.size.y), curb_col)
 
-	draw_rect(outer_r, Color(0.95, 0.78, 0.3, 0.32), false, 2.0)
-	draw_rect(inner_hole, Color(0.95, 0.78, 0.3, 0.25), false, 2.0)
+	var top_strip: Rect2 = Rect2(tl.x + hw, tl.y - hw, maxf(0.0, (br.x - tl.x) - rw), rw)
+	var bot_strip: Rect2 = Rect2(tl.x + hw, br.y - hw, maxf(0.0, (br.x - tl.x) - rw), rw)
+	var lft_strip: Rect2 = Rect2(tl.x - hw, tl.y + hw, rw, maxf(0.0, (br.y - tl.y) - rw))
+	var rgt_strip: Rect2 = Rect2(br.x - hw, tl.y + hw, rw, maxf(0.0, (br.y - tl.y) - rw))
 
-func _draw_bridge_causeway(b_world: Rect2, road_tex: Texture2D, curb_col: Color, inner_tint: Color) -> void:
+	_draw_tiled_road_strip(top_strip, road_tex, inner_tint, true)
+	_draw_tiled_road_strip(bot_strip, road_tex, inner_tint, true)
+	_draw_tiled_road_strip(lft_strip, road_tex, inner_tint, false)
+	_draw_tiled_road_strip(rgt_strip, road_tex, inner_tint, false)
+
+	_draw_curb_stones_h(outer_r.position.x, outer_r.end.x, outer_r.position.y, cb_w, cull_r, 3)
+	_draw_curb_stones_h(outer_r.position.x, outer_r.end.x, outer_r.end.y - cb_w, cb_w, cull_r, 5)
+	_draw_curb_stones_h(inner_hole.position.x, inner_hole.end.x, tl.y + hw, cb_w, cull_r, 7)
+	_draw_curb_stones_h(inner_hole.position.x, inner_hole.end.x, br.y - hw - cb_w, cb_w, cull_r, 9)
+
+	_draw_curb_stones_v(outer_r.position.x, outer_r.position.y + cb_w, outer_r.end.y - cb_w, cb_w, cull_r, 13)
+	_draw_curb_stones_v(outer_r.end.x - cb_w, outer_r.position.y + cb_w, outer_r.end.y - cb_w, cb_w, cull_r, 15)
+	_draw_curb_stones_v(tl.x + hw, inner_hole.position.y, inner_hole.end.y, cb_w, cull_r, 19)
+	_draw_curb_stones_v(br.x - hw - cb_w, inner_hole.position.y, inner_hole.end.y, cb_w, cull_r, 21)
+
+	_draw_road_corner_slab(tl, hw, rw, road_tex, inner_tint, cull_r)
+	_draw_road_corner_slab(Vector2(br.x, tl.y), hw, rw, road_tex, inner_tint, cull_r)
+	_draw_road_corner_slab(br, hw, rw, road_tex, inner_tint, cull_r)
+	_draw_road_corner_slab(Vector2(tl.x, br.y), hw, rw, road_tex, inner_tint, cull_r)
+
+	_draw_road_biome_details(top_strip, true, cull_r, 41)
+	_draw_road_biome_details(bot_strip, true, cull_r, 43)
+	_draw_road_biome_details(lft_strip, false, cull_r, 47)
+	_draw_road_biome_details(rgt_strip, false, cull_r, 53)
+
+	var trim_col: Color = Color(0.76, 0.94, 1.0, 0.38) if chapter_tier == 1 else (Color(1.0, 0.54, 0.20, 0.36) if chapter_tier == 2 else Color(0.96, 0.80, 0.34, 0.38))
+	draw_rect(outer_r, trim_col, false, 1.8)
+	draw_rect(inner_hole, trim_col, false, 1.6)
+
+func _draw_bridge_causeway(b_world: Rect2, road_tex: Texture2D, curb_col: Color, inner_tint: Color, cull_r: Rect2) -> void:
 	var rs: Rect2 = b_world
-	draw_rect(Rect2(rs.position.x - 4.0, rs.position.y - 4.0, rs.size.x + 8.0, rs.size.y + 8.0), curb_col)
-	_draw_tiled_road_strip(rs, road_tex, inner_tint.lightened(0.04), true)
-	draw_line(Vector2(rs.position.x, rs.position.y - 2.0), Vector2(rs.end.x, rs.position.y - 2.0), Color(1.0, 0.84, 0.34, 0.45), 2.0)
-	draw_line(Vector2(rs.position.x, rs.end.y + 2.0), Vector2(rs.end.x, rs.end.y + 2.0), Color(1.0, 0.84, 0.34, 0.45), 2.0)
+	if not rs.grow(16.0).intersects(cull_r):
+		return
+	var cb_w: float = 6.0
+	draw_rect(Rect2(rs.position.x - 4.0, rs.position.y - cb_w - 3.0, rs.size.x + 8.0, rs.size.y + cb_w * 2.0 + 6.0), Color(0.0, 0.0, 0.0, 0.25))
+	draw_rect(Rect2(rs.position.x - 2.0, rs.position.y - cb_w, rs.size.x + 4.0, rs.size.y + cb_w * 2.0), curb_col)
+	_draw_tiled_road_strip(rs, road_tex, inner_tint.lightened(0.05), true)
+	_draw_curb_stones_h(rs.position.x, rs.end.x, rs.position.y - cb_w, cb_w, cull_r, 61)
+	_draw_curb_stones_h(rs.position.x, rs.end.x, rs.end.y, cb_w, cull_r, 67)
+	_draw_road_biome_details(rs, true, cull_r, 71)
+	draw_line(Vector2(rs.position.x, rs.position.y - cb_w), Vector2(rs.end.x, rs.position.y - cb_w), Color(1.0, 0.84, 0.34, 0.52), 1.8)
+	draw_line(Vector2(rs.position.x, rs.end.y + cb_w), Vector2(rs.end.x, rs.end.y + cb_w), Color(1.0, 0.84, 0.34, 0.52), 1.8)
+
+func _draw_portal_prop(ppos: Vector2, ptex: Texture2D) -> void:
+	var p_main: Color = Color(0.28, 0.96, 0.58)
+	var p_hi: Color = Color(0.72, 1.0, 0.84)
+	if chapter_tier == 1:
+		p_main = Color(0.36, 0.86, 1.0)
+		p_hi = Color(0.82, 0.97, 1.0)
+	elif chapter_tier == 2:
+		p_main = Color(1.0, 0.38, 0.14)
+		p_hi = Color(1.0, 0.84, 0.30)
+	var pulse_a: float = 0.5 + 0.5 * sin(_pulse_t * 3.2 + ppos.x * 0.01)
+	var ground_c: Vector2 = ppos + Vector2(0.0, 17.0)
+	_draw_world_ellipse(ground_c, 48.0 + 4.0 * pulse_a, 27.0 + 2.5 * pulse_a, Color(p_main.r, p_main.g, p_main.b, 0.15 + 0.08 * pulse_a))
+	_draw_world_ellipse(ground_c, 32.0, 18.0, Color(0.0, 0.0, 0.0, 0.36))
+	_draw_world_ellipse_arc(ground_c, 45.0, 25.5, Color(p_main.r, p_main.g, p_main.b, 0.52 + 0.22 * pulse_a), 2.2, 40)
+	_draw_world_ellipse_arc(ground_c, 33.0, 18.5, Color(p_hi.r, p_hi.g, p_hi.b, 0.62), 1.6, 32)
+	for seg_i in range(4):
+		var a_start: float = _pulse_t * 1.15 + float(seg_i) * (PI * 0.5)
+		_draw_world_ellipse_arc(ground_c, 39.0, 22.0, Color(p_hi.r, p_hi.g, p_hi.b, 0.78), 2.0, 12, a_start, a_start + 0.62)
+		var orb_a: float = -_pulse_t * 0.85 + float(seg_i) * (PI * 0.5)
+		var r_pt: Vector2 = ground_c + Vector2(cos(orb_a) * 45.0, sin(orb_a) * 25.5)
+		_draw_world_diamond(r_pt, 4.0, p_hi, Color(0.10, 0.06, 0.04, 0.85), 1.2, orb_a)
+	_draw_tex_keep_aspect(ptex, ppos, 68.0, false, Color.WHITE, 0.55)
+	for mi in range(6):
+		var m_phase: float = fposmod(_pulse_t * 0.55 + float(mi) * 0.167 + ppos.y * 0.003, 1.0)
+		var m_ang: float = _pulse_t * 1.3 + float(mi) * (TAU / 6.0)
+		var m_rad: float = lerpf(26.0, 11.0, m_phase)
+		var m_pos: Vector2 = ppos + Vector2(cos(m_ang) * m_rad, 12.0 - m_phase * 48.0 + sin(m_ang) * 6.0)
+		var m_alpha: float = sin(m_phase * PI)
+		draw_circle(m_pos, 4.2, Color(p_main.r, p_main.g, p_main.b, 0.34 * m_alpha))
+		draw_circle(m_pos, 2.0, Color(p_hi.r, p_hi.g, p_hi.b, 0.92 * m_alpha))
+
+func _draw_torch_prop(ppos: Vector2, ptex: Texture2D) -> void:
+	var flk: float = 0.5 + 0.32 * sin(_pulse_t * 7.4 + ppos.x * 0.07) + 0.18 * cos(_pulse_t * 13.1 + ppos.y * 0.05)
+	_draw_world_ellipse(ppos + Vector2(2.5, 14.0), 15.5, 8.2, Color(0.0, 0.0, 0.0, 0.38))
+	_draw_world_ellipse(ppos + Vector2(0.0, 11.0), 36.0 + 4.5 * flk, 20.5 + 2.5 * flk, Color(1.0, 0.64, 0.16, 0.13 + 0.06 * flk))
+	_draw_tex_keep_aspect(ptex, ppos, 50.0, false, Color.WHITE, 0.55)
+	var flame_c: Vector2 = ppos + Vector2(0.0, -14.5)
+	draw_circle(flame_c, 26.0 + 4.5 * flk, Color(1.0, 0.52, 0.10, 0.15 + 0.07 * flk))
+	draw_circle(flame_c, 14.5 + 2.5 * flk, Color(1.0, 0.78, 0.24, 0.24 + 0.08 * flk))
+	draw_circle(flame_c, 6.0 + 1.2 * flk, Color(1.0, 0.95, 0.62, 0.42))
+	for ei in range(2):
+		var ep: float = fposmod(_pulse_t * 0.9 + float(ei) * 0.5 + ppos.x * 0.01, 1.0)
+		var e_pt: Vector2 = flame_c + Vector2(sin(_pulse_t * 4.0 + float(ei) * 2.1) * 5.0, -ep * 18.0)
+		draw_circle(e_pt, 1.6, Color(1.0, 0.86, 0.34, (1.0 - ep) * 0.80))
+
+func _draw_tactical_range_compass(spos: Vector2, rng_show: float, is_mythic_or_vip: bool) -> void:
+	var fill_c: Color = Color(0.56, 0.92, 0.98, 0.09) if is_mythic_or_vip else Color(0.42, 0.88, 1.0, 0.088)
+	var rim_c: Color = Color(1.0, 0.88, 0.36, 0.78) if is_mythic_or_vip else Color(0.56, 0.94, 1.0, 0.74)
+	var inner_c: Color = Color(0.56, 0.94, 1.0, 0.32) if is_mythic_or_vip else Color(1.0, 0.86, 0.36, 0.30)
+	draw_circle(spos, rng_show, fill_c)
+	draw_arc(spos, rng_show, 0.0, TAU, 72, Color(0.05, 0.10, 0.14, 0.42), 4.4)
+	draw_arc(spos, rng_show, 0.0, TAU, 72, rim_c, 2.2)
+	if rng_show > 40.0:
+		draw_arc(spos, rng_show - 8.5, 0.0, TAU, 64, inner_c, 1.4)
+	for ti in range(12):
+		var t_ang: float = float(ti) * (TAU / 12.0)
+		var dir_v: Vector2 = Vector2(cos(t_ang), sin(t_ang))
+		var is_major: bool = (ti % 3 == 0)
+		var tick_len: float = 12.0 if is_major else 7.0
+		var p_out: Vector2 = spos + dir_v * rng_show
+		var p_in: Vector2 = spos + dir_v * (rng_show - tick_len)
+		draw_line(p_out, p_in, Color(0.06, 0.09, 0.12, 0.65), 3.4 if is_major else 2.4)
+		draw_line(p_out, p_in, Color(1.0, 0.90, 0.38, 0.90) if is_major else rim_c, 2.0 if is_major else 1.4)
+	for ci in range(4):
+		var c_ang: float = _pulse_t * 0.42 + float(ci) * (PI * 0.5)
+		var c_pt: Vector2 = spos + Vector2(cos(c_ang), sin(c_ang)) * rng_show
+		_draw_world_diamond(c_pt, 5.8, Color(1.0, 0.88, 0.32), Color(0.14, 0.07, 0.02, 0.95), 1.6, c_ang)
+		draw_circle(c_pt, 1.6, Color(1.0, 0.98, 0.82))
+
+func _draw_pad_special_halos(spt: Vector2, is_vip: bool, is_econ: bool, build_pulse: float) -> void:
+	if is_econ:
+		var ec_c: Vector2 = spt + Vector2(0.0, 3.0)
+		_draw_world_ellipse(ec_c, 35.0, 21.0, Color(1.0, 0.72, 0.14, 0.13 + 0.05 * build_pulse))
+		_draw_world_ellipse_arc(ec_c, 33.5, 20.0, Color(0.96, 0.72, 0.18, 0.56), 1.8, 32)
+		for ri in range(4):
+			var r_a: float = -_pulse_t * 0.55 + float(ri) * (PI * 0.5) + 0.35
+			var coin_pt: Vector2 = ec_c + Vector2(cos(r_a) * 33.5, sin(r_a) * 20.0)
+			draw_circle(coin_pt, 3.8, Color(0.16, 0.08, 0.02, 0.90))
+			draw_circle(coin_pt, 2.6, Color(1.0, 0.82, 0.22, 0.95))
+			draw_circle(coin_pt + Vector2(-0.6, -0.6), 0.9, Color(1.0, 0.97, 0.75))
+	if is_vip:
+		var vip_c: Vector2 = spt + Vector2(0.0, 2.0)
+		_draw_world_ellipse(vip_c, 33.0, 20.0, Color(1.0, 0.86, 0.26, 0.18 + 0.08 * build_pulse))
+		_draw_world_ellipse_arc(vip_c, 30.5, 18.5, Color(1.0, 0.88, 0.34, 0.68), 2.0, 32)
+		for si in range(8):
+			var s_a: float = _pulse_t * 0.62 + float(si) * (TAU / 8.0)
+			var ray_pt: Vector2 = vip_c + Vector2(cos(s_a) * 31.5, sin(s_a) * 19.0)
+			var ray_r: float = 3.8 if (si % 2 == 0) else 2.6
+			_draw_world_diamond(ray_pt, ray_r, Color(1.0, 0.90, 0.36, 0.92), Color(0.24, 0.12, 0.02, 0.82), 1.1, s_a)
+
+func _draw_tower_pedestal_signboard(font: Font, spt: Vector2, p: Dictionary) -> void:
+	if font == null:
+		return
+	var tid: String = str(p["tower_id"])
+	var mid: String = str(p["mythic_id"])
+	var is_mythic: bool = mid != ""
+	var star_lv: int = int(p["star_lv"])
+	var br: String = str(p["branch"])
+	var badge: String = ""
+	if is_mythic:
+		badge = ("❂ +%d" % star_lv) if star_lv > 0 else "❂ M"
+	else:
+		badge = "Lv.%d" % int(p["level"])
+		if star_lv > 0:
+			badge += "★%d" % star_lv
+	var has_gem: bool = is_mythic or (br != "")
+	var gem_pad: float = 10.0 if has_gem else 0.0
+	var bw_pill: float = maxf(46.0 if is_mythic else 42.0, float(badge.length()) * 8.2 + 13.0 + gem_pad)
+	var bh_pill: float = 19.0 if is_mythic else 18.0
+	var pill_r: Rect2 = Rect2(spt.x - bw_pill * 0.5, spt.y + 15.0, bw_pill, bh_pill)
+
+	if is_mythic:
+		var wy: float = pill_r.position.y + 3.0
+		draw_rect(Rect2(pill_r.position.x - 6.0, wy + 1.5, bw_pill + 12.0, bh_pill - 6.0), Color(0.10, 0.04, 0.02, 0.72))
+		draw_rect(Rect2(pill_r.position.x - 6.0, wy, 6.0, bh_pill - 6.0), Color(0.62, 0.12, 0.16, 0.96))
+		draw_rect(Rect2(pill_r.end.x, wy, 6.0, bh_pill - 6.0), Color(0.62, 0.12, 0.16, 0.96))
+		draw_rect(Rect2(pill_r.position.x - 6.0, wy, 6.0, bh_pill - 6.0), Color(1.0, 0.84, 0.30, 0.95), false, 1.4)
+		draw_rect(Rect2(pill_r.end.x, wy, 6.0, bh_pill - 6.0), Color(1.0, 0.84, 0.30, 0.95), false, 1.4)
+		_draw_world_diamond(Vector2(pill_r.position.x - 6.5, pill_r.position.y + bh_pill * 0.5), 3.2, Color(1.0, 0.88, 0.34), Color(0.16, 0.06, 0.02, 0.95), 1.1)
+		_draw_world_diamond(Vector2(pill_r.end.x + 6.5, pill_r.position.y + bh_pill * 0.5), 3.2, Color(1.0, 0.88, 0.34), Color(0.16, 0.06, 0.02, 0.95), 1.1)
+
+	draw_rect(Rect2(pill_r.position + Vector2(0.0, 2.2), pill_r.size), Color(0.08, 0.04, 0.01, 0.76))
+	var body_c: Color = Color(0.46, 0.09, 0.14, 0.97) if is_mythic else Color(0.28, 0.16, 0.08, 0.96)
+	var sheen_c: Color = Color(0.84, 0.24, 0.28, 0.36) if is_mythic else Color(0.52, 0.33, 0.17, 0.36)
+	var frame_c: Color = Color(1.0, 0.84, 0.32, 0.98) if is_mythic else Color(0.92, 0.72, 0.26, 0.95)
+	draw_rect(pill_r, body_c)
+	draw_rect(Rect2(pill_r.position.x + 1.5, pill_r.position.y + 1.5, pill_r.size.x - 3.0, pill_r.size.y * 0.42), sheen_c)
+	draw_rect(pill_r.grow(1.0), Color(0.12, 0.05, 0.02, 0.94), false, 1.4)
+	draw_rect(pill_r, frame_c, false, 1.6)
+
+	var r_in: float = 2.6
+	var rivet_c: Color = Color(1.0, 0.88, 0.42, 0.95)
+	draw_circle(pill_r.position + Vector2(r_in, r_in), 1.2, rivet_c)
+	draw_circle(Vector2(pill_r.end.x - r_in, pill_r.position.y + r_in), 1.2, rivet_c)
+	draw_circle(Vector2(pill_r.position.x + r_in, pill_r.end.y - r_in), 1.2, rivet_c)
+	draw_circle(pill_r.end - Vector2(r_in, r_in), 1.2, rivet_c)
+
+	if has_gem:
+		var gem_pt: Vector2 = Vector2(pill_r.position.x + 8.0, pill_r.position.y + bh_pill * 0.5)
+		if is_mythic:
+			_draw_world_diamond(gem_pt, 3.8, Color(1.0, 0.88, 0.36), Color(0.14, 0.05, 0.02, 0.95), 1.2)
+			draw_circle(gem_pt + Vector2(-0.6, -0.6), 1.0, Color(1.0, 0.99, 0.90))
+		else:
+			var gem_c: Color = _get_branch_gem_color(tid, br)
+			draw_circle(gem_pt, 3.8, Color(0.12, 0.05, 0.02, 0.95))
+			draw_circle(gem_pt, 2.7, gem_c)
+			draw_circle(gem_pt + Vector2(-0.8, -0.8), 1.0, Color(1.0, 1.0, 0.94, 0.90))
+
+	var txt_x: float = pill_r.position.x + (12.5 if has_gem else 3.0)
+	var txt_w: float = maxf(18.0, bw_pill - (15.5 if has_gem else 6.0))
+	var txt_y: float = pill_r.position.y + bh_pill - 4.5
+	var txt_col: Color = Color(1.0, 0.95, 0.62) if is_mythic else Color(1.0, 0.92, 0.50)
+	draw_string_outline(font, Vector2(txt_x, txt_y), badge, HORIZONTAL_ALIGNMENT_CENTER, txt_w, 12, 3, Color(0.14, 0.06, 0.02, 0.98))
+	draw_string(font, Vector2(txt_x, txt_y), badge, HORIZONTAL_ALIGNMENT_CENTER, txt_w, 12, txt_col)
+
+func _draw_tower_ready_indicator(font: Font, pi: int, spt: Vector2, p: Dictionary, build_pulse: float) -> void:
+	if font == null or int(p["ice_seal_hp"]) > 0 or str(p["mythic_id"]) != "":
+		return
+	var lv: int = int(p["level"])
+	var bob_y: float = sin(_pulse_t * 5.2 + float(pi) * 0.95) * 2.6
+	if lv == 5 and not get_fusion_candidates(pi).is_empty():
+		var f_pos: Vector2 = spt + Vector2(22.0, -35.0 + bob_y)
+		draw_circle(f_pos, 13.5 + 2.5 * build_pulse, Color(1.0, 0.36, 0.18, 0.28 + 0.14 * build_pulse))
+		draw_circle(f_pos + Vector2(0.0, 1.8), 10.5, Color(0.08, 0.03, 0.01, 0.65))
+		draw_circle(f_pos, 10.5, Color(0.14, 0.06, 0.02, 0.96))
+		draw_circle(f_pos, 8.8, Color(0.68, 0.12, 0.18, 0.98))
+		draw_arc(f_pos, 8.8, 0.0, TAU, 24, Color(1.0, 0.84, 0.28, 0.98), 1.8)
+		draw_string_outline(font, Vector2(f_pos.x - 16.0, f_pos.y + 4.8), "❂", HORIZONTAL_ALIGNMENT_CENTER, 32.0, 13, 3, Color(0.14, 0.05, 0.02, 0.98))
+		draw_string(font, Vector2(f_pos.x - 16.0, f_pos.y + 4.8), "❂", HORIZONTAL_ALIGNMENT_CENTER, 32.0, 13, Color(1.0, 0.93, 0.46))
+	elif (lv < 5 and gold >= get_upgrade_cost(pi)) or (lv == 4 and str(p["branch"]) == ""):
+		var u_pos: Vector2 = spt + Vector2(21.0, -33.0 + bob_y)
+		var is_branch_wait: bool = (lv == 4 and str(p["branch"]) == "")
+		draw_circle(u_pos, 11.5 + 1.8 * build_pulse, Color(0.45, 0.88, 1.0, 0.26) if is_branch_wait else Color(1.0, 0.86, 0.26, 0.26))
+		draw_circle(u_pos + Vector2(0.0, 1.6), 9.4, Color(0.08, 0.03, 0.01, 0.62))
+		draw_circle(u_pos, 9.4, Color(0.14, 0.06, 0.02, 0.96))
+		draw_circle(u_pos, 7.8, Color(0.18, 0.48, 0.72, 0.98) if is_branch_wait else Color(0.22, 0.56, 0.26, 0.98))
+		draw_arc(u_pos, 7.8, 0.0, TAU, 22, Color(1.0, 0.86, 0.30, 0.98), 1.6)
+		draw_string_outline(font, Vector2(u_pos.x - 14.0, u_pos.y + 4.2), "▲", HORIZONTAL_ALIGNMENT_CENTER, 28.0, 11, 3, Color(0.12, 0.05, 0.02, 0.98))
+		draw_string(font, Vector2(u_pos.x - 14.0, u_pos.y + 4.2), "▲", HORIZONTAL_ALIGNMENT_CENTER, 28.0, 11, Color(1.0, 0.94, 0.48))
+
+func _draw_ice_sealed_overlay(font: Font, spt: Vector2, p: Dictionary, build_pulse: float) -> void:
+	var mist_c: Vector2 = spt + Vector2(0.0, 7.0)
+	_draw_world_ellipse(mist_c, 36.0 + 3.0 * build_pulse, 20.0 + 1.5 * build_pulse, Color(0.56, 0.92, 1.0, 0.26))
+	_draw_world_ellipse_arc(mist_c, 34.0, 19.0, Color(0.76, 0.96, 1.0, 0.72), 2.0, 28)
+	_draw_ice_crystal_shard(spt + Vector2(-18.0, 3.0), 0.86, -0.46)
+	_draw_ice_crystal_shard(spt + Vector2(18.0, 3.0), 0.86, 0.46)
+	_draw_ice_crystal_shard(spt + Vector2(-9.5, -2.0), 1.02, -0.20)
+	_draw_ice_crystal_shard(spt + Vector2(9.5, -2.0), 1.02, 0.20)
+	_draw_ice_crystal_shard(spt + Vector2(0.0, -5.0), 1.18, 0.0)
+	draw_circle(spt + Vector2(0.0, -8.0), 24.0, Color(0.45, 0.90, 1.0, 0.22))
+
+	var ice_rem: float = clampf(float(p.get("ice_seal_timer", 7.5)), 0.0, 7.5)
+	var ice_ratio: float = clampf(ice_rem / 7.5, 0.0, 1.0)
+	var ib_w: float = 48.0
+	var ib_h: float = 6.5
+	var ib_x: float = spt.x - ib_w * 0.5
+	var ib_y: float = spt.y - 45.0
+	draw_rect(Rect2(ib_x - 2.0, ib_y - 1.0, ib_w + 4.0, ib_h + 4.0), Color(0.04, 0.08, 0.14, 0.55))
+	draw_rect(Rect2(ib_x - 2.0, ib_y - 2.0, ib_w + 4.0, ib_h + 4.0), Color(0.08, 0.14, 0.24, 0.96))
+	draw_rect(Rect2(ib_x, ib_y, ib_w, ib_h), Color(0.14, 0.26, 0.40, 0.92))
+	draw_rect(Rect2(ib_x, ib_y, ib_w * ice_ratio, ib_h), Color(0.38, 0.90, 1.0, 0.98))
+	draw_rect(Rect2(ib_x, ib_y, ib_w * ice_ratio, ib_h * 0.45), Color(0.92, 0.99, 1.0, 0.65))
+	draw_rect(Rect2(ib_x - 2.0, ib_y - 2.0, ib_w + 4.0, ib_h + 4.0), Color(0.76, 0.96, 1.0, 0.85), false, 1.2)
+	if font != null:
+		var seal_lbl: String = "❄ " + I18n.t("ice_sealed_tap")
+		draw_string_outline(font, Vector2(spt.x - 110.0, ib_y - 5.0), seal_lbl, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 13, 3, Color(0.06, 0.12, 0.22, 0.98))
+		draw_string(font, Vector2(spt.x - 110.0, ib_y - 5.0), seal_lbl, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 13, Color(0.74, 0.97, 1.0))
+
+func _draw_enemy_bars_and_status(font: Font, en: Dictionary, draw_epos: Vector2, esz: float) -> void:
+	var is_boss: bool = bool(en.get("boss", false))
+	var is_elite: bool = bool(en.get("elite", false))
+	var hp_ratio: float = clampf(float(en["hp"]) / maxf(1.0, float(en["max_hp"])), 0.0, 1.0)
+	var raw_sh: float = float(en.get("shield", 0.0))
+	var sh_taps: int = int(en.get("shield_taps", 0))
+	var shield_ratio: float = 0.0
+	if raw_sh > 0.0:
+		shield_ratio = clampf(raw_sh / maxf(1.0, float(en.get("max_shield", en["max_hp"]))), 0.0, 1.0)
+	elif sh_taps > 0:
+		shield_ratio = clampf(float(sh_taps) / 3.0, 0.0, 1.0)
+
+	var top_pip_y: float = 0.0
+	if is_boss:
+		var bw: float = 84.0
+		var bh: float = 8.0
+		var bx: float = draw_epos.x - bw * 0.5 + 4.0
+		var bar_y: float = draw_epos.y - esz * 0.65
+		draw_rect(Rect2(bx - 3.0, bar_y - 1.0, bw + 6.0, bh + 6.0), Color(0.0, 0.0, 0.0, 0.42))
+		draw_rect(Rect2(bx - 3.0, bar_y - 3.0, bw + 6.0, bh + 6.0), Color(0.96, 0.78, 0.28, 0.94))
+		draw_rect(Rect2(bx - 2.0, bar_y - 2.0, bw + 4.0, bh + 4.0), Color(0.12, 0.06, 0.02, 0.96))
+		draw_rect(Rect2(bx, bar_y, bw, bh), Color(0.24, 0.08, 0.08, 0.94))
+		var b_hp_col: Color = Color(1.0, 0.74, 0.18) if bool(en.get("bounty_boss", false)) else Color(0.94, 0.20, 0.22)
+		var b_fill_w: float = bw * hp_ratio
+		if b_fill_w > 0.5:
+			draw_rect(Rect2(bx, bar_y, b_fill_w, bh), b_hp_col)
+			draw_rect(Rect2(bx, bar_y, b_fill_w, bh * 0.46), Color(1.0, 0.94, 0.84, 0.36))
+		for seg_k in range(1, 4):
+			var tx_seg: float = bx + bw * (float(seg_k) * 0.25)
+			draw_line(Vector2(tx_seg, bar_y), Vector2(tx_seg, bar_y + bh), Color(0.12, 0.06, 0.02, 0.84), 1.4)
+		if shield_ratio > 0.0:
+			var sh_w: float = bw * shield_ratio
+			draw_rect(Rect2(bx - 1.5, bar_y - 6.5, bw + 3.0, 4.5), Color(0.10, 0.14, 0.20, 0.94))
+			draw_rect(Rect2(bx, bar_y - 5.5, sh_w, 3.0), Color(0.42, 0.92, 1.0, 0.98))
+			draw_rect(Rect2(bx, bar_y - 5.5, sh_w, 1.3), Color(0.94, 0.99, 1.0, 0.86))
+			draw_rect(Rect2(bx - 1.5, bar_y - 6.5, bw + 3.0, 4.5), Color(0.80, 0.96, 1.0, 0.90), false, 1.1)
+		var crown_c: Vector2 = Vector2(bx - 6.0, bar_y + bh * 0.5)
+		draw_circle(crown_c + Vector2(0.0, 1.5), 9.6, Color(0.0, 0.0, 0.0, 0.45))
+		draw_circle(crown_c, 9.6, Color(0.12, 0.06, 0.02, 0.98))
+		draw_circle(crown_c, 8.0, Color(0.56, 0.11, 0.14, 0.98))
+		draw_arc(crown_c, 8.0, 0.0, TAU, 22, Color(1.0, 0.84, 0.28, 0.98), 1.8)
+		if font != null:
+			draw_string_outline(font, Vector2(crown_c.x - 14.0, crown_c.y + 4.4), "♛", HORIZONTAL_ALIGNMENT_CENTER, 28.0, 12, 3, Color(0.12, 0.05, 0.02, 0.98))
+			draw_string(font, Vector2(crown_c.x - 14.0, crown_c.y + 4.4), "♛", HORIZONTAL_ALIGNMENT_CENTER, 28.0, 12, Color(1.0, 0.92, 0.42))
+		top_pip_y = bar_y - (12.0 if shield_ratio > 0.0 else 8.5)
+	else:
+		var bw_m: float = 48.0 if is_elite else 38.0
+		var bh_m: float = 6.0 if is_elite else 5.0
+		var bx_m: float = draw_epos.x - bw_m * 0.5
+		var bar_ym: float = draw_epos.y - esz * 0.62
+		draw_rect(Rect2(bx_m - 2.0, bar_ym - 0.8, bw_m + 4.0, bh_m + 4.0), Color(0.0, 0.0, 0.0, 0.36))
+		draw_rect(Rect2(bx_m - 2.0, bar_ym - 2.0, bw_m + 4.0, bh_m + 4.0), Color(0.12, 0.06, 0.02, 0.95))
+		if is_elite:
+			draw_rect(Rect2(bx_m - 2.5, bar_ym - 2.5, bw_m + 5.0, bh_m + 5.0), Color(0.94, 0.72, 0.26, 0.76), false, 1.1)
+		draw_rect(Rect2(bx_m, bar_ym, bw_m, bh_m), Color(0.20, 0.11, 0.07, 0.92))
+		var m_hp_col: Color = Color(1.0, 0.74, 0.20)
+		if not is_elite:
+			m_hp_col = Color(0.30, 0.92, 0.42) if hp_ratio > 0.5 else (Color(0.98, 0.74, 0.22) if hp_ratio > 0.25 else Color(0.96, 0.28, 0.24))
+		var m_fill_w: float = bw_m * hp_ratio
+		if m_fill_w > 0.5:
+			draw_rect(Rect2(bx_m, bar_ym, m_fill_w, bh_m), m_hp_col)
+			draw_rect(Rect2(bx_m, bar_ym, m_fill_w, bh_m * 0.46), Color(1.0, 1.0, 0.88, 0.35))
+		if shield_ratio > 0.0:
+			var m_sh_w: float = bw_m * shield_ratio
+			draw_rect(Rect2(bx_m, bar_ym, m_sh_w, bh_m), Color(0.45, 0.94, 1.0, 0.65))
+			draw_rect(Rect2(bx_m, bar_ym, m_sh_w, bh_m * 0.5), Color(0.92, 0.99, 1.0, 0.82))
+			draw_rect(Rect2(bx_m - 1.0, bar_ym - 1.0, bw_m + 2.0, bh_m + 2.0), Color(0.76, 0.96, 1.0, 0.92), false, 1.2)
+		top_pip_y = bar_ym - 7.5
+
+	var has_ice: bool = float(en.get("slow_timer", 0.0)) > 0.0 or float(en.get("freeze_timer", 0.0)) > 0.0
+	var has_psn: bool = float(en.get("poison_timer", 0.0)) > 0.0
+	var has_hex: bool = float(en.get("hex_timer", 0.0)) > 0.0
+	var has_shk: bool = float(en.get("shock_timer", 0.0)) > 0.0 or float(en.get("stun_timer", 0.0)) > 0.0
+	var pip_cnt: int = (1 if has_ice else 0) + (1 if has_psn else 0) + (1 if has_hex else 0) + (1 if has_shk else 0)
+	if pip_cnt > 0:
+		var spacing: float = 10.5
+		var cur_px: float = draw_epos.x - float(pip_cnt - 1) * spacing * 0.5
+		if has_ice:
+			var p_ice: Vector2 = Vector2(cur_px, top_pip_y)
+			if float(en.get("freeze_timer", 0.0)) > 0.0:
+				_draw_world_diamond(p_ice, 4.8, Color(0.42, 0.94, 1.0), Color(0.10, 0.06, 0.03, 0.96), 1.3)
+			else:
+				draw_circle(p_ice, 4.2, Color(0.12, 0.06, 0.02, 0.96))
+				draw_circle(p_ice, 3.0, Color(0.36, 0.92, 1.0))
+			draw_circle(p_ice + Vector2(-0.8, -0.8), 1.1, Color(0.96, 1.0, 1.0))
+			cur_px += spacing
+		if has_psn:
+			var p_psn: Vector2 = Vector2(cur_px, top_pip_y)
+			draw_circle(p_psn, 4.2, Color(0.12, 0.06, 0.02, 0.96))
+			draw_circle(p_psn, 3.0, Color(0.42, 0.96, 0.24))
+			draw_circle(p_psn + Vector2(-0.9, -0.9), 1.1, Color(0.88, 1.0, 0.72))
+			cur_px += spacing
+		if has_hex:
+			var p_hex: Vector2 = Vector2(cur_px, top_pip_y)
+			_draw_world_diamond(p_hex, 4.8, Color(0.80, 0.32, 1.0), Color(0.12, 0.05, 0.03, 0.96), 1.4)
+			draw_circle(p_hex, 1.3, Color(1.0, 0.88, 1.0))
+			cur_px += spacing
+		if has_shk:
+			var p_shk: Vector2 = Vector2(cur_px, top_pip_y)
+			draw_circle(p_shk, 4.0, Color(0.12, 0.06, 0.02, 0.96))
+			draw_circle(p_shk, 2.8, Color(1.0, 0.90, 0.28))
+			draw_circle(p_shk + Vector2(-0.7, -0.7), 1.0, Color(1.0, 1.0, 0.92))
+
+func _draw_hero_crest_and_trails(font: Font, hid_cur: String, hpos_s: Vector2, hpos_draw: Vector2, htgt_s: Vector2, hero_moving: bool, atk_anim_t: float, build_pulse: float) -> void:
+	var h_foot: Vector2 = hpos_s + Vector2(0.0, 19.0)
+	_draw_world_ellipse(h_foot, 22.0, 12.5, Color(0.0, 0.0, 0.0, 0.38))
+
+	var crest_main: Color = Color(1.0, 0.34, 0.18)
+	var crest_hi: Color = Color(1.0, 0.88, 0.34)
+	if hid_cur == "archmage":
+		crest_main = Color(0.36, 0.86, 1.0)
+		crest_hi = Color(0.84, 0.97, 1.0)
+	elif hid_cur == "shadow_hunter":
+		crest_main = Color(0.76, 0.38, 1.0)
+		crest_hi = Color(0.42, 0.98, 0.52)
+
+	_draw_world_ellipse(h_foot, 28.0 + 2.0 * build_pulse, 16.5 + 1.0 * build_pulse, Color(crest_main.r, crest_main.g, crest_main.b, 0.22))
+	_draw_world_ellipse_arc(h_foot, 26.5, 15.5, Color(crest_main.r, crest_main.g, crest_main.b, 0.86), 2.2, 36)
+	_draw_world_ellipse_arc(h_foot, 20.5, 12.0, Color(crest_hi.r, crest_hi.g, crest_hi.b, 0.72), 1.5, 28)
+
+	if hid_cur == "blademaster":
+		for bi in range(4):
+			var b_ang: float = _pulse_t * 0.75 + float(bi) * (PI * 0.5)
+			var b_pt: Vector2 = h_foot + Vector2(cos(b_ang) * 27.5, sin(b_ang) * 16.0)
+			_draw_world_diamond(b_pt, 4.2, crest_hi, Color(0.22, 0.06, 0.02, 0.92), 1.2, b_ang)
+	elif hid_cur == "archmage":
+		for ai in range(3):
+			var a_st: float = -_pulse_t * 1.1 + float(ai) * (TAU / 3.0)
+			_draw_world_ellipse_arc(h_foot, 23.5, 13.8, Color(1.0, 0.92, 0.48, 0.82), 1.8, 10, a_st, a_st + 0.75)
+		for ri in range(6):
+			var r_ang: float = _pulse_t * 0.9 + float(ri) * (TAU / 6.0)
+			var r_pt: Vector2 = h_foot + Vector2(cos(r_ang) * 26.5, sin(r_ang) * 15.5)
+			draw_circle(r_pt, 2.2, crest_hi)
+	else:
+		for vi in range(3):
+			var v_ang: float = _pulse_t * 0.85 + float(vi) * (TAU / 3.0)
+			var v_pt: Vector2 = h_foot + Vector2(cos(v_ang) * 27.0, sin(v_ang) * 15.8)
+			_draw_world_diamond(v_pt, 4.4, crest_hi, Color(0.18, 0.05, 0.24, 0.92), 1.2, v_ang)
+
+	if hero_moving:
+		var move_dir: Vector2 = (htgt_s - hpos_s).normalized()
+		var is_dashing: bool = bool(hero.get("dashing", false))
+		var trail_cnt: int = 4 if is_dashing else 2
+		for ti in range(trail_cnt):
+			var t_frac: float = float(ti + 1) / float(trail_cnt + 1)
+			var t_dist: float = (14.0 + float(ti) * 12.0) if is_dashing else (10.0 + float(ti) * 8.0)
+			var t_pt: Vector2 = hpos_s - move_dir * t_dist + Vector2(0.0, 6.0)
+			if is_dashing:
+				var perp_m: Vector2 = Vector2(-move_dir.y, move_dir.x)
+				var off_l: Vector2 = perp_m * (7.0 if (ti % 2 == 0) else -7.0)
+				draw_line(t_pt + off_l, t_pt + off_l - move_dir * 18.0, Color(crest_hi.r, crest_hi.g, crest_hi.b, 0.65 * (1.0 - t_frac)), 2.8)
+				draw_circle(t_pt, 10.0 * (1.0 - t_frac * 0.5), Color(crest_main.r, crest_main.g, crest_main.b, 0.24 * (1.0 - t_frac)))
+			else:
+				draw_circle(t_pt + Vector2(0.0, 8.0), 3.4 * (1.0 - t_frac * 0.35), Color(crest_hi.r, crest_hi.g, crest_hi.b, 0.32 * (1.0 - t_frac)))
+
+	if atk_anim_t > 0.0:
+		var sw_prog: float = clampf(atk_anim_t / 0.24, 0.0, 1.0)
+		var l_dir: Vector2 = hero.get("atk_lunge_dir", Vector2.RIGHT) as Vector2
+		var l_ang: float = l_dir.angle()
+		if hid_cur == "blademaster":
+			draw_arc(hpos_draw + Vector2(0.0, -4.0), 32.0, l_ang - 1.05, l_ang + 1.05, 18, Color(1.0, 0.42, 0.16, 0.78 * sw_prog), 5.5)
+			draw_arc(hpos_draw + Vector2(0.0, -4.0), 34.0, l_ang - 0.85, l_ang + 0.85, 16, Color(1.0, 0.94, 0.52, 0.90 * sw_prog), 2.4)
+		elif hid_cur == "archmage":
+			var cast_pt: Vector2 = hpos_draw + Vector2(float(hero["facing"]) * 14.0, -14.0)
+			draw_circle(cast_pt, 11.0 * sw_prog, Color(0.42, 0.90, 1.0, 0.38 * sw_prog))
+			_draw_world_diamond(cast_pt, 7.5 * sw_prog, Color(0.88, 0.98, 1.0, 0.85 * sw_prog), crest_main, 1.3, _pulse_t * 4.0)
+		else:
+			var hex_pt: Vector2 = hpos_draw + Vector2(float(hero["facing"]) * 14.0, -12.0)
+			draw_arc(hex_pt, 13.0 * sw_prog, 0.0, TAU, 16, Color(0.46, 0.98, 0.50, 0.78 * sw_prog), 2.2)
+			_draw_world_diamond(hex_pt, 6.5 * sw_prog, Color(0.84, 0.44, 1.0, 0.88 * sw_prog), Color(0.14, 0.05, 0.18, 0.9), 1.2, -_pulse_t * 3.5)
+
+func _draw_hero_level_pill(font: Font, hid_cur: String, hpos_s: Vector2, build_pulse: float) -> void:
+	if font == null:
+		return
+	var h_lbl: String = "Lv.%d" % int(hero["lv"])
+	var pw: float = maxf(44.0, float(h_lbl.length()) * 7.8 + 18.0)
+	var ph: float = 16.0
+	var pr: Rect2 = Rect2(hpos_s.x - pw * 0.5, hpos_s.y + 25.0, pw, ph)
+	var ult_ready: bool = float(hero.get("ult_cd", 1.0)) <= 0.0
+	var gem_c: Color = Color(1.0, 0.36, 0.20) if hid_cur == "blademaster" else (Color(0.38, 0.88, 1.0) if hid_cur == "archmage" else Color(0.50, 0.98, 0.54))
+	draw_rect(Rect2(pr.position + Vector2(0.0, 1.8), pr.size), Color(0.06, 0.03, 0.01, 0.74))
+	draw_rect(pr, Color(0.24, 0.13, 0.06, 0.96))
+	draw_rect(Rect2(pr.position.x + 1.5, pr.position.y + 1.5, pr.size.x - 3.0, pr.size.y * 0.42), Color(0.50, 0.30, 0.14, 0.38))
+	var rim_c: Color = Color(1.0, 0.90, 0.36, 0.86 + 0.14 * build_pulse) if ult_ready else Color(0.90, 0.70, 0.26, 0.92)
+	draw_rect(pr.grow(0.8), Color(0.12, 0.05, 0.02, 0.94), false, 1.2)
+	draw_rect(pr, rim_c, false, 1.5)
+	var gp: Vector2 = Vector2(pr.position.x + 7.5, pr.position.y + ph * 0.5)
+	draw_circle(gp, 3.4, Color(0.10, 0.04, 0.02, 0.95))
+	draw_circle(gp, 2.4, gem_c)
+	draw_string_outline(font, Vector2(pr.position.x + 11.5, pr.position.y + ph - 3.6), h_lbl, HORIZONTAL_ALIGNMENT_CENTER, pw - 14.0, 11, 3, Color(0.12, 0.05, 0.02, 0.98))
+	draw_string(font, Vector2(pr.position.x + 11.5, pr.position.y + ph - 3.6), h_lbl, HORIZONTAL_ALIGNMENT_CENTER, pw - 14.0, 11, Color(1.0, 0.94, 0.56))
 
 func _draw() -> void:
 	var font: Font = I18n.main_font if I18n.main_font != null else ThemeDB.fallback_font
@@ -2731,17 +3415,17 @@ func _draw() -> void:
 
 	var terrain_path: String = "res://assets/maps/tile_grass.png"
 	var road_path: String = "res://assets/maps/tile_road.png"
-	var curb_col: Color = Color(0.07, 0.09, 0.08, 0.92)
+	var curb_col: Color = Color(0.14, 0.13, 0.10, 0.94)
 	var road_tint: Color = Color(0.96, 0.94, 0.9)
 	if chapter_tier == 1:
 		terrain_path = "res://assets/maps/tile_snow.png"
 		road_path = "res://assets/maps/tile_ice_road.png"
-		curb_col = Color(0.09, 0.17, 0.26, 0.92)
+		curb_col = Color(0.11, 0.20, 0.30, 0.94)
 		road_tint = Color(0.92, 0.97, 1.0)
 	elif chapter_tier == 2:
 		terrain_path = "res://assets/maps/tile_lava.png"
 		road_path = "res://assets/maps/tile_road.png"
-		curb_col = Color(0.14, 0.07, 0.06, 0.94)
+		curb_col = Color(0.16, 0.08, 0.07, 0.95)
 		road_tint = Color(0.86, 0.68, 0.62)
 
 	_apply_world_draw_xform()
@@ -2759,29 +3443,43 @@ func _draw() -> void:
 				draw_texture_rect(bg_tex, Rect2(float(tx) * tw, float(ty) * tw, tw, tw), false, bg_tint)
 	else:
 		draw_rect(Rect2(vis_tl, vis_br - vis_tl), Color(0.11, 0.18, 0.12))
+
+	_draw_terrain_biome_accents(vis_tl, vis_br)
+
 	if cam_zoom < 0.78:
 		var pf_r: Rect2 = Rect2(24.0, 36.0, world_w - 48.0, world_h - 72.0)
 		draw_rect(pf_r, Color(0.03, 0.05, 0.08, 0.22))
-		draw_rect(pf_r, Color(0.95, 0.8, 0.32, 0.24), false, 3.0)
+		draw_rect(pf_r, Color(0.95, 0.8, 0.32, 0.28), false, 3.0)
 
 	if chapter_tier == 2:
 		var ez_r: Rect2 = Rect2(1610.0, 112.0, 1260.0, 484.0)
-		draw_rect(ez_r, Color(1.0, 0.78, 0.18, 0.09))
-		draw_rect(ez_r, Color(1.0, 0.82, 0.24, 0.42), false, 2.0)
+		draw_rect(ez_r, Color(1.0, 0.78, 0.18, 0.08))
+		draw_rect(ez_r, Color(1.0, 0.82, 0.24, 0.44), false, 2.2)
 
 	var road_tex: Texture2D = _get_tex(road_path)
 	for lr in loop_rects:
-		_draw_textured_road_rect(lr, road_tex, curb_col, road_tint)
+		_draw_textured_road_rect(lr, road_tex, curb_col, road_tint, cull_rect)
 	for br_r in bridge_rects:
-		_draw_bridge_causeway(br_r, road_tex, curb_col, road_tint)
+		_draw_bridge_causeway(br_r, road_tex, curb_col, road_tint, cull_rect)
 
+	var prop_cull: Rect2 = cull_rect.grow(48.0)
 	for pr in props:
 		var ppos: Vector2 = pr["pos"]
-		if not cull_rect.has_point(ppos):
+		if not prop_cull.has_point(ppos):
 			continue
-		var ptex: Texture2D = _get_tex("res://assets/maps/props/prop_" + str(pr["kind"]) + ".png")
-		var psz: float = 66.0 if str(pr["kind"]) == "portal" else 50.0
-		_draw_tex_keep_aspect(ptex, ppos, psz, false, Color.WHITE, 0.55)
+		var pkind: String = str(pr["kind"])
+		var ptex: Texture2D = _get_tex("res://assets/maps/props/prop_" + pkind + ".png")
+		if pkind == "portal":
+			_draw_portal_prop(ppos, ptex)
+		elif pkind == "torch":
+			_draw_torch_prop(ppos, ptex)
+		else:
+			var sh_off: Vector2 = Vector2(3.5, 16.0) if pkind == "pine" else Vector2(2.5, 13.5)
+			var sh_rx: float = 21.0 if pkind == "pine" else 19.0
+			var sh_ry: float = 10.5 if pkind == "pine" else 9.5
+			_draw_world_ellipse(ppos + sh_off, sh_rx, sh_ry, Color(0.0, 0.0, 0.0, 0.24))
+			_draw_world_ellipse(ppos + sh_off * 0.85, sh_rx * 0.68, sh_ry * 0.68, Color(0.0, 0.0, 0.0, 0.32))
+			_draw_tex_keep_aspect(ptex, ppos, 50.0, false, Color.WHITE, 0.55)
 
 	if selected_pad >= 0 and selected_pad < pads.size():
 		var sp: Dictionary = pads[selected_pad]
@@ -2790,17 +3488,19 @@ func _draw() -> void:
 		if sel_tid != "":
 			var st_info: Dictionary = get_pad_tower_stats(selected_pad)
 			var rng_show: float = float(st_info.get("range", 230.0))
-			draw_circle(spos, rng_show, Color(0.45, 0.88, 1.0, 0.09))
-			draw_arc(spos, rng_show, 0.0, TAU, 64, Color(0.55, 0.92, 1.0, 0.42), 2.0)
+			_draw_tactical_range_compass(spos, rng_show, str(sp["mythic_id"]) != "" or bool(sp["vip"]))
 		for oi in range(pads.size()):
 			if oi == selected_pad:
 				continue
 			var op: Dictionary = pads[oi]
 			if spos.distance_to(op["pos"]) <= 275.0 and str(op["tower_id"]) != "":
 				var opos: Vector2 = op["pos"]
-				draw_dashed_line(spos, opos, Color(1.0, 0.86, 0.28, 0.9), 2.5, 8.0)
+				draw_dashed_line(spos, opos, Color(0.16, 0.08, 0.02, 0.65), 4.2, 8.0)
+				draw_dashed_line(spos, opos, Color(1.0, 0.88, 0.30, 0.94), 2.4, 8.0)
 				if font != null:
-					draw_string(font, (spos + opos) * 0.5, I18n.t("link_preview"), HORIZONTAL_ALIGNMENT_CENTER, -1, 13, Color(1.0, 0.92, 0.38))
+					var mid_l: Vector2 = (spos + opos) * 0.5
+					draw_string_outline(font, Vector2(mid_l.x - 80.0, mid_l.y + 4.0), I18n.t("link_preview"), HORIZONTAL_ALIGNMENT_CENTER, 160.0, 13, 3, Color(0.14, 0.06, 0.02, 0.96))
+					draw_string(font, Vector2(mid_l.x - 80.0, mid_l.y + 4.0), I18n.t("link_preview"), HORIZONTAL_ALIGNMENT_CENTER, 160.0, 13, Color(1.0, 0.93, 0.42))
 
 	var pad_stone: Texture2D = _get_tex("res://assets/maps/props/prop_pad_stone.png")
 	var pad_gold: Texture2D = _get_tex("res://assets/maps/props/prop_pad_gold.png")
@@ -2810,44 +3510,57 @@ func _draw() -> void:
 		var spt: Vector2 = p["pos"]
 		if not cull_rect.has_point(spt):
 			continue
+		_draw_world_ellipse(spt + Vector2(0.0, 10.0), 28.5, 16.0, Color(0.0, 0.0, 0.0, 0.34))
+		_draw_pad_special_halos(spt, bool(p["vip"]), bool(p["econ_zone"]), build_pulse)
 		var ptex_pad: Texture2D = pad_gold if bool(p["vip"]) else pad_stone
 		if ptex_pad != null:
 			_draw_tex_keep_aspect(ptex_pad, spt, 54.0, false, Color.WHITE, 0.5)
 		else:
 			draw_circle(spt, 25.0, Color(0.85, 0.72, 0.24) if bool(p["vip"]) else Color(0.32, 0.35, 0.38))
 		var tid: String = str(p["tower_id"])
-		if tid == "" and wave <= 1 and gold >= 85:
-			draw_arc(spt, 26.0, 0.0, TAU, 28, Color(0.55, 0.98, 0.66, 0.16 + 0.2 * build_pulse), 1.6)
+		if tid == "" and gold >= 85:
+			var r_rdy: float = 25.0 + 1.4 * build_pulse
+			draw_circle(spt, 16.5, Color(0.32, 0.96, 0.58, 0.07 + 0.06 * build_pulse))
+			draw_arc(spt, r_rdy, 0.0, TAU, 32, Color(0.08, 0.20, 0.12, 0.45), 3.4)
+			draw_arc(spt, r_rdy, 0.0, TAU, 32, Color(0.42, 0.98, 0.64, 0.28 + 0.34 * build_pulse), 2.0)
+			var plus_a: float = 0.55 + 0.35 * build_pulse
+			draw_line(spt + Vector2(-5.5, 0.0), spt + Vector2(5.5, 0.0), Color(0.10, 0.18, 0.10, 0.78 * plus_a), 4.2)
+			draw_line(spt + Vector2(0.0, -5.5), spt + Vector2(0.0, 5.5), Color(0.10, 0.18, 0.10, 0.78 * plus_a), 4.2)
+			draw_line(spt + Vector2(-5.0, 0.0), spt + Vector2(5.0, 0.0), Color(0.58, 1.0, 0.72, plus_a), 2.2)
+			draw_line(spt + Vector2(0.0, -5.0), spt + Vector2(0.0, 5.0), Color(0.58, 1.0, 0.72, plus_a), 2.2)
 		if pi == selected_pad:
-			draw_arc(spt, 33.0, 0.0, TAU, 36, Color(1.0, 0.9, 0.28), 3.0)
+			var sel_r: float = 33.0 + 1.2 * build_pulse
+			draw_arc(spt, sel_r, 0.0, TAU, 40, Color(0.14, 0.07, 0.02, 0.85), 5.2)
+			draw_arc(spt, sel_r, 0.0, TAU, 40, Color(1.0, 0.90, 0.30, 0.98), 2.8)
+			for di in range(4):
+				var d_ang: float = PI * 0.25 + float(di) * (PI * 0.5)
+				_draw_world_diamond(spt + Vector2(cos(d_ang), sin(d_ang)) * sel_r, 4.0, Color(1.0, 0.94, 0.48), Color(0.14, 0.06, 0.02, 0.95), 1.3, d_ang)
 		if tid != "":
 			var mid: String = str(p["mythic_id"])
 			if tid == "aura" or mid == "lunar_temple" or mid == "wither_altar":
-				draw_arc(spt, 42.0 + 4.0 * build_pulse, 0.0, TAU, 36, Color(1.0, 0.84, 0.28, 0.24), 1.8)
+				var aura_c: Color = Color(0.84, 0.62, 1.0, 0.26) if mid == "wither_altar" else Color(1.0, 0.84, 0.28, 0.28)
+				draw_arc(spt, 42.0 + 4.0 * build_pulse, 0.0, TAU, 36, aura_c, 2.0)
+			_draw_world_ellipse(spt + Vector2(0.0, 4.0), 19.5, 10.0, Color(0.0, 0.0, 0.0, 0.30))
 			var sp_path: String = str(GameData.MYTHIC_TOWERS[mid]["sprite"]) if mid != "" else str(GameData.TOWERS[tid]["sprite"])
 			var ttex: Texture2D = _get_tex(sp_path)
 			var th_target: float = 74.0 if mid != "" else 60.0
-			_draw_tex_keep_aspect(ttex, spt, th_target, false, Color.WHITE, 0.65)
-			var badge: String = "❂M" if mid != "" else "Lv.%d" % int(p["level"])
-			if int(p["star_lv"]) > 0:
-				badge += "★%d" % int(p["star_lv"])
-			if font != null:
-				var bw_pill: float = maxf(42.0, float(badge.length()) * 8.4 + 12.0)
-				var pill_r: Rect2 = Rect2(spt.x - bw_pill * 0.5, spt.y + 15.0, bw_pill, 18.0)
-				draw_rect(Rect2(pill_r.position + Vector2(0.0, 2.0), pill_r.size), Color(0.12, 0.06, 0.02, 0.72))
-				draw_rect(pill_r, Color(0.32, 0.19, 0.09, 0.94))
-				draw_rect(pill_r, Color(0.94, 0.74, 0.28, 0.92), false, 1.4)
-				draw_string_outline(font, Vector2(pill_r.position.x + 4.0, pill_r.position.y + 13.5), badge, HORIZONTAL_ALIGNMENT_CENTER, bw_pill - 8.0, 12, 3, Color(0.15, 0.07, 0.02, 0.96))
-				draw_string(font, Vector2(pill_r.position.x + 4.0, pill_r.position.y + 13.5), badge, HORIZONTAL_ALIGNMENT_CENTER, bw_pill - 8.0, 12, Color(1.0, 0.93, 0.52))
+			var t_mod: Color = Color(0.68, 0.92, 1.0) if int(p["ice_seal_hp"]) > 0 else Color.WHITE
+			_draw_tex_keep_aspect(ttex, spt, th_target, false, t_mod, 0.65)
+			_draw_tower_pedestal_signboard(font, spt, p)
+			_draw_tower_ready_indicator(font, pi, spt, p, build_pulse)
 			if int(p["ice_seal_hp"]) > 0:
-				draw_circle(spt, 31.0, Color(0.35, 0.85, 1.0, 0.55))
-				if font != null:
-					draw_string(font, spt + Vector2(-36.0, -34.0), I18n.t("ice_sealed_tap"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.65, 0.96, 1.0))
+				_draw_ice_sealed_overlay(font, spt, p, build_pulse)
 
 	for tg in telegraphs:
 		var tpos: Vector2 = tg["pos"]
-		var tcol: Color = Color(0.35, 0.88, 1.0, 0.32) if bool(tg["ice"]) else Color(1.0, 0.25, 0.22, 0.32)
-		draw_circle(tpos, float(tg["radius"]), tcol)
+		var trad: float = float(tg["radius"])
+		var is_ice_tg: bool = bool(tg["ice"])
+		var t_prog: float = 1.0 - clampf(float(tg["t"]) / maxf(0.05, float(tg.get("max_t", 1.2))), 0.0, 1.0)
+		var tcol: Color = Color(0.35, 0.88, 1.0, 0.24) if is_ice_tg else Color(1.0, 0.25, 0.22, 0.24)
+		var trim_tg: Color = Color(0.62, 0.96, 1.0, 0.82) if is_ice_tg else Color(1.0, 0.44, 0.28, 0.82)
+		draw_circle(tpos, trad, tcol)
+		draw_circle(tpos, trad * t_prog, Color(tcol.r, tcol.g, tcol.b, 0.20))
+		draw_arc(tpos, trad, 0.0, TAU, 48, trim_tg, 2.4)
 
 	for en in enemies:
 		var epos: Vector2 = en["pos"]
@@ -2855,49 +3568,83 @@ func _draw() -> void:
 			continue
 		var emeta: Dictionary = GameData.ENEMIES[str(en["id"])]
 		var etex: Texture2D = _get_tex(str(emeta["sprite"]))
-		var esz: float = 86.0 if bool(en["boss"]) else (62.0 if bool(en["elite"]) else 52.0)
-		draw_circle(epos + Vector2(0.0, esz * 0.26), esz * 0.25, Color(0.0, 0.0, 0.0, 0.4))
-		if bool(en["boss"]):
-			draw_arc(epos + Vector2(0.0, esz * 0.24), esz * 0.3, 0.0, TAU, 32, Color(1.0, 0.26, 0.24, 0.72), 2.2)
-		elif bool(en["elite"]):
-			draw_arc(epos + Vector2(0.0, esz * 0.24), esz * 0.28, 0.0, TAU, 28, Color(0.88, 0.52, 1.0, 0.65), 1.8)
+		var is_boss_e: bool = bool(en["boss"])
+		var is_elite_e: bool = bool(en["elite"])
+		var is_flying_e: bool = bool(en.get("flying", false))
+		var esz: float = 86.0 if is_boss_e else (62.0 if is_elite_e else 52.0)
+
+		var draw_epos: Vector2 = epos
+		if is_flying_e:
+			var sh_fly: Vector2 = epos + Vector2(6.0, esz * 0.44)
+			_draw_world_ellipse(sh_fly, esz * 0.26, esz * 0.13, Color(0.0, 0.0, 0.0, 0.18))
+			_draw_world_ellipse(sh_fly, esz * 0.17, esz * 0.085, Color(0.0, 0.0, 0.0, 0.26))
+			draw_epos = epos + Vector2(0.0, -5.0 + sin(float(en["anim_t"]) * 0.65) * 3.5)
+		else:
+			var sh_gnd: Vector2 = epos + Vector2(0.0, esz * 0.27)
+			_draw_world_ellipse(sh_gnd, esz * 0.30, esz * 0.155, Color(0.0, 0.0, 0.0, 0.22))
+			_draw_world_ellipse(sh_gnd, esz * 0.21, esz * 0.11, Color(0.0, 0.0, 0.0, 0.38))
+
+		if is_boss_e:
+			var b_aura_c: Vector2 = epos + Vector2(0.0, esz * 0.26)
+			var b_rx: float = esz * 0.39
+			var b_ry: float = esz * 0.21
+			_draw_world_ellipse(b_aura_c, b_rx + 3.0 * build_pulse, b_ry + 1.5 * build_pulse, Color(0.92, 0.14, 0.14, 0.18 + 0.10 * build_pulse))
+			_draw_world_ellipse_arc(b_aura_c, b_rx, b_ry, Color(1.0, 0.24, 0.20, 0.85), 2.4, 36)
+			_draw_world_ellipse_arc(b_aura_c, b_rx * 0.80, b_ry * 0.80, Color(1.0, 0.82, 0.26, 0.72), 1.6, 28)
+			for bi in range(4):
+				var ba_ang: float = _pulse_t * 0.9 + float(bi) * (PI * 0.5)
+				var ba_pt: Vector2 = b_aura_c + Vector2(cos(ba_ang) * b_rx, sin(ba_ang) * b_ry)
+				_draw_world_diamond(ba_pt, 4.2, Color(1.0, 0.84, 0.28), Color(0.32, 0.04, 0.04, 0.95), 1.2, ba_ang)
+		elif is_elite_e:
+			var e_aura_c: Vector2 = epos + Vector2(0.0, esz * 0.25)
+			_draw_world_ellipse_arc(e_aura_c, esz * 0.30, esz * 0.16, Color(0.90, 0.54, 1.0, 0.72), 2.0, 28)
+
 		if etex != null:
 			var frames: int = maxi(1, int(round(float(etex.get_width()) / maxf(1.0, float(etex.get_height())))))
 			var f_idx: int = int(floor(float(en["anim_t"]))) % frames
 			var mod: Color = Color.WHITE
 			if float(en["freeze_timer"]) > 0.0:
-				mod = Color(0.5, 0.9, 1.0)
+				mod = Color(0.52, 0.92, 1.0)
+			elif float(en.get("hex_timer", 0.0)) > 0.0:
+				mod = Color(0.90, 0.70, 1.0)
 			elif float(en["poison_timer"]) > 0.0:
 				mod = Color(0.76, 1.0, 0.68)
-			_draw_strip_frame(etex, epos, frames, f_idx, esz, float(en.get("facing", 1.0)) < 0.0, mod)
+			_draw_strip_frame(etex, draw_epos, frames, f_idx, esz, float(en.get("facing", 1.0)) < 0.0, mod)
 		else:
-			draw_circle(epos, esz * 0.35, Color(0.92, 0.28, 0.26))
-		var hp_ratio: float = clampf(float(en["hp"]) / maxf(1.0, float(en["max_hp"])), 0.0, 1.0)
-		var bw: float = 62.0 if bool(en["boss"]) else (46.0 if bool(en["elite"]) else 38.0)
-		var bar_y: float = epos.y - esz * 0.62
-		draw_rect(Rect2(epos.x - bw * 0.5 - 1.0, bar_y - 1.0, bw + 2.0, 7.0), Color(0.04, 0.05, 0.07, 0.92))
-		var hp_col: Color = Color(1.0, 0.26, 0.28) if bool(en["boss"]) else (Color(1.0, 0.74, 0.22) if bool(en["elite"]) else Color(0.32, 0.94, 0.44))
-		draw_rect(Rect2(epos.x - bw * 0.5, bar_y, bw * hp_ratio, 5.0), hp_col)
+			draw_circle(draw_epos, esz * 0.35, Color(0.92, 0.28, 0.26))
+
+		if int(en.get("shield_taps", 0)) > 0 or float(en.get("shield", 0.0)) > 0.0:
+			draw_circle(draw_epos + Vector2(0.0, -4.0), esz * 0.36, Color(0.42, 0.92, 1.0, 0.13))
+			draw_arc(draw_epos + Vector2(0.0, -4.0), esz * 0.36, 0.0, TAU, 32, Color(0.72, 0.96, 1.0, 0.62), 1.8)
+
+		_draw_enemy_bars_and_status(font, en, draw_epos, esz)
 
 	for sw in serpent_wards:
 		var sw_p: Vector2 = sw["pos"]
-		draw_circle(sw_p + Vector2(0.0, 10.0), 18.0, Color(0.32, 0.96, 0.42, 0.22))
-		draw_arc(sw_p + Vector2(0.0, 10.0), 18.0 + 3.0 * build_pulse, 0.0, TAU, 24, Color(0.55, 1.0, 0.44, 0.8), 2.0)
-		draw_line(sw_p + Vector2(0.0, 10.0), sw_p + Vector2(0.0, -22.0), Color(0.52, 0.34, 0.16), 7.0)
-		draw_circle(sw_p + Vector2(0.0, -24.0), 8.5, Color(0.46, 1.0, 0.36))
-		draw_circle(sw_p + Vector2(0.0, -24.0), 4.0, Color(1.0, 0.96, 0.55))
+		var sw_base: Vector2 = sw_p + Vector2(0.0, 10.0)
+		_draw_world_ellipse(sw_base, 20.0, 11.5, Color(0.0, 0.0, 0.0, 0.34))
+		_draw_world_ellipse(sw_base, 19.0, 11.0, Color(0.32, 0.96, 0.42, 0.22))
+		_draw_world_ellipse_arc(sw_base, 18.0 + 2.5 * build_pulse, 10.5 + 1.5 * build_pulse, Color(0.55, 1.0, 0.44, 0.82), 2.0, 24)
+		draw_line(sw_base, sw_p + Vector2(0.0, -22.0), Color(0.18, 0.09, 0.03, 0.96), 9.5)
+		draw_line(sw_base, sw_p + Vector2(0.0, -22.0), Color(0.54, 0.34, 0.16), 6.5)
+		draw_line(sw_p + Vector2(-4.0, -8.0), sw_p + Vector2(4.0, -8.0), Color(0.96, 0.78, 0.26), 2.2)
+		draw_circle(sw_p + Vector2(0.0, -24.0), 10.0, Color(0.16, 0.08, 0.04, 0.94))
+		draw_circle(sw_p + Vector2(0.0, -24.0), 8.2, Color(0.42, 0.98, 0.36))
+		draw_circle(sw_p + Vector2(0.0, -24.0), 4.0, Color(1.0, 0.96, 0.48))
 
 	var lock_vis: Dictionary = _find_enemy_by_uid(int(hero.get("lock_uid", -1)))
 	if not lock_vis.is_empty():
-		var lk_p: Vector2 = lock_vis["pos"]
-		draw_arc(lk_p + Vector2(0.0, 14.0), 21.0 + 3.0 * build_pulse, 0.0, TAU, 28, Color(1.0, 0.58, 0.2, 0.76), 2.0)
+		var lk_p: Vector2 = (lock_vis["pos"] as Vector2) + Vector2(0.0, 14.0)
+		var lk_r: float = 21.0 + 3.0 * build_pulse
+		_draw_world_ellipse_arc(lk_p, lk_r, lk_r * 0.58, Color(1.0, 0.58, 0.20, 0.82), 2.2, 28)
 
 	var hpos_s: Vector2 = hero["pos"]
 	var htgt_s: Vector2 = hero["target_pos"]
 	var hero_moving: bool = hpos_s.distance_to(htgt_s) > 6.0
 	if hero_moving and float(hero.get("manual_hold_timer", 0.0)) > 0.0:
-		draw_dashed_line(hpos_s + Vector2(0.0, 14.0), htgt_s, Color(0.45, 0.95, 1.0, 0.55), 2.0, 7.0)
-		draw_arc(htgt_s, 14.0, 0.0, TAU, 24, Color(0.45, 0.95, 1.0, 0.75), 2.0)
+		draw_dashed_line(hpos_s + Vector2(0.0, 14.0), htgt_s, Color(0.45, 0.95, 1.0, 0.58), 2.2, 7.0)
+		_draw_world_ellipse_arc(htgt_s, 15.0, 9.0, Color(0.45, 0.95, 1.0, 0.82), 2.0, 24)
+		_draw_world_diamond(htgt_s, 4.2, Color(0.82, 0.98, 1.0), Color(0.08, 0.18, 0.26, 0.9), 1.2)
 	var hid_cur: String = str(hero["id"])
 	var hmeta: Dictionary = GameData.HEROES.get(hid_cur, GameData.HEROES["blademaster"])
 	var atk_anim_t: float = float(hero.get("atk_anim_timer", 0.0))
@@ -2906,8 +3653,9 @@ func _draw() -> void:
 		var atk_phase: float = clampf(atk_anim_t / 0.24, 0.0, 1.0)
 		lunge_off = (hero.get("atk_lunge_dir", Vector2.RIGHT) as Vector2) * (sin(atk_phase * PI) * 11.0)
 	var hpos_draw: Vector2 = hpos_s + lunge_off
-	draw_circle(hpos_s + Vector2(0.0, 18.0), 22.0, Color(1.0, 0.84, 0.24, 0.3))
-	draw_arc(hpos_s + Vector2(0.0, 18.0), 22.0, 0.0, TAU, 32, Color(1.0, 0.88, 0.32, 0.82), 2.2)
+
+	_draw_hero_crest_and_trails(font, hid_cur, hpos_s, hpos_draw, htgt_s, hero_moving, atk_anim_t, build_pulse)
+
 	var hanim: Texture2D = _get_tex(str(hmeta["anim"]))
 	if hanim != null:
 		var hframes: int = maxi(1, int(round(float(hanim.get_width()) / maxf(1.0, float(hanim.get_height())))))
@@ -2924,10 +3672,17 @@ func _draw() -> void:
 	else:
 		_draw_tex_keep_aspect(_get_tex(str(hmeta["portrait"])), hpos_draw, 64.0, float(hero["facing"]) < 0.0, Color.WHITE, 0.58)
 
+	_draw_hero_level_pill(font, hid_cur, hpos_s, build_pulse)
+
 	for ld in loot_drops:
 		var lpos: Vector2 = ld["pos"]
-		var ltex: Texture2D = _get_tex("res://assets/sprites/loot/loot_" + str(ld["kind"]) + ".png")
-		_draw_tex_keep_aspect(ltex, lpos, 38.0, false, Color.WHITE, 0.5)
+		var lkind: String = str(ld["kind"])
+		var lbob: float = sin(_pulse_t * 4.6 + lpos.x * 0.05) * 2.8
+		var l_glow_c: Color = Color(0.45, 0.92, 1.0, 0.24) if lkind == "rune" else Color(1.0, 0.82, 0.24, 0.24)
+		_draw_world_ellipse(lpos + Vector2(0.0, 12.0), 16.0, 8.5, Color(0.0, 0.0, 0.0, 0.34))
+		_draw_world_ellipse(lpos + Vector2(0.0, 10.0), 20.0 + 2.0 * build_pulse, 11.0, l_glow_c)
+		var ltex: Texture2D = _get_tex("res://assets/sprites/loot/loot_" + lkind + ".png")
+		_draw_tex_keep_aspect(ltex, lpos + Vector2(0.0, lbob), 38.0, false, Color.WHITE, 0.5)
 
 	for prj in projectiles:
 		var ppos_s: Vector2 = prj["pos"]
@@ -2936,16 +3691,34 @@ func _draw() -> void:
 		var pcol: Color = prj["col"]
 		if psrc == "archer":
 			var dir_a: Vector2 = ((prj["tpos"] as Vector2) - ppos_s).normalized()
-			draw_line(ppos_s - dir_a * 16.0, ppos_s + dir_a * 4.0, Color(1.0, 0.94, 0.58), 2.6)
-			draw_circle(ppos_s + dir_a * 4.0, 3.2, pcol.lightened(0.35))
+			var perp_a: Vector2 = Vector2(-dir_a.y, dir_a.x)
+			draw_line(ppos_s - dir_a * 22.0, ppos_s - dir_a * 4.0, Color(1.0, 0.96, 0.72, 0.38), 1.8)
+			draw_line(ppos_s - dir_a * 16.0, ppos_s + dir_a * 5.0, Color(0.20, 0.11, 0.04, 0.95), 4.2)
+			draw_line(ppos_s - dir_a * 15.0, ppos_s + dir_a * 4.0, Color(0.96, 0.84, 0.48), 2.4)
+			draw_line(ppos_s - dir_a * 15.0, ppos_s - dir_a * 19.0 + perp_a * 3.5, pcol.lightened(0.35), 1.8)
+			draw_line(ppos_s - dir_a * 15.0, ppos_s - dir_a * 19.0 - perp_a * 3.5, pcol.lightened(0.35), 1.8)
+			_draw_world_diamond(ppos_s + dir_a * 5.0, 3.6, Color(0.95, 0.98, 1.0), Color(0.18, 0.12, 0.06, 0.9), 1.0, dir_a.angle())
 		elif psrc == "cannon":
-			draw_line(prev_s, ppos_s, Color(1.0, 0.52, 0.16, 0.55), 5.0)
-			draw_circle(ppos_s, 7.5, Color(0.18, 0.16, 0.16))
-			draw_circle(ppos_s + Vector2(-1.5, -1.5), 4.2, Color(1.0, 0.62, 0.18))
+			draw_line(prev_s, ppos_s, Color(0.28, 0.24, 0.22, 0.42), 8.0)
+			draw_line(prev_s, ppos_s, Color(1.0, 0.54, 0.16, 0.62), 4.6)
+			draw_circle(ppos_s, 8.2, Color(0.08, 0.06, 0.06, 0.98))
+			draw_circle(ppos_s, 6.8, Color(0.24, 0.22, 0.24))
+			draw_circle(ppos_s + Vector2(-2.0, -2.0), 2.6, Color(0.62, 0.60, 0.64))
+			draw_circle(prev_s.lerp(ppos_s, 0.35), 3.2, Color(1.0, 0.78, 0.24, 0.92))
+		elif psrc == "frost":
+			draw_line(prev_s, ppos_s, Color(0.56, 0.92, 1.0, 0.55), 4.5)
+			_draw_world_diamond(ppos_s, 6.4, Color(0.45, 0.92, 1.0), Color(0.92, 0.99, 1.0, 0.95), 1.3, _pulse_t * 5.0)
+			draw_circle(ppos_s, 2.4, Color.WHITE)
+		elif psrc == "poison":
+			draw_line(prev_s, ppos_s, Color(0.44, 0.94, 0.22, 0.50), 4.8)
+			draw_circle(ppos_s, 6.6, Color(0.12, 0.24, 0.06, 0.95))
+			draw_circle(ppos_s, 5.2, Color(0.48, 0.98, 0.24))
+			draw_circle(ppos_s + Vector2(-1.6, -1.6), 2.0, Color(0.90, 1.0, 0.72))
 		else:
-			draw_line(prev_s, ppos_s, Color(pcol.r, pcol.g, pcol.b, 0.5), 4.0)
-			draw_circle(ppos_s, 6.0, pcol)
-			draw_circle(ppos_s, 3.0, Color.WHITE)
+			draw_line(prev_s, ppos_s, Color(pcol.r, pcol.g, pcol.b, 0.58), 5.2)
+			draw_circle(ppos_s, 8.0, Color(pcol.r, pcol.g, pcol.b, 0.32))
+			_draw_world_diamond(ppos_s, 6.2, pcol.lightened(0.22), Color.WHITE, 1.2, _pulse_t * 6.0)
+			draw_circle(ppos_s, 2.8, Color.WHITE)
 
 	for pt in particles:
 		var pk: String = str(pt.get("kind", "ring"))
@@ -2956,13 +3729,13 @@ func _draw() -> void:
 			var ba: Vector2 = pt["a"]
 			var bb: Vector2 = pt["b"]
 			var bw_l: float = float(pt.get("w", 3.0))
-			draw_line(ba, bb, c_fade, bw_l + 2.0)
-			draw_line(ba, bb, Color(1.0, 1.0, 1.0, 0.75 * alpha), bw_l * 0.5)
+			draw_line(ba, bb, c_fade, bw_l + 2.4)
+			draw_line(ba, bb, Color(1.0, 1.0, 1.0, 0.80 * alpha), bw_l * 0.5)
 		elif pk == "bolt":
 			var w_pts: PackedVector2Array = pt["pts"]
 			if w_pts.size() >= 2:
-				draw_polyline(w_pts, c_fade, 3.6)
-				draw_polyline(w_pts, Color(1.0, 1.0, 1.0, 0.85 * alpha), 1.4)
+				draw_polyline(w_pts, c_fade, 3.8)
+				draw_polyline(w_pts, Color(1.0, 1.0, 1.0, 0.88 * alpha), 1.5)
 		else:
 			var r_center: Vector2 = pt["pos"]
 			var max_r: float = float(pt["r"])
@@ -2973,34 +3746,56 @@ func _draw() -> void:
 	if bullet_time_active and aim_skill_id != "":
 		var apos: Vector2 = aim_world_pos
 		var arad: float = 185.0 if aim_skill_id == "blizzard" else 165.0
-		var acol: Color = Color(0.38, 0.86, 1.0, 0.28) if aim_skill_id == "blizzard" else Color(1.0, 0.78, 0.24, 0.28)
+		var acol: Color = Color(0.38, 0.86, 1.0, 0.24) if aim_skill_id == "blizzard" else Color(1.0, 0.78, 0.24, 0.24)
 		draw_circle(apos, arad, acol)
-		draw_arc(apos, arad, 0.0, TAU, 48, acol.lightened(0.4), 3.0)
+		draw_arc(apos, arad, 0.0, TAU, 56, acol.lightened(0.45), 3.0)
+		draw_arc(apos, arad * 0.62, 0.0, TAU, 40, Color(acol.r, acol.g, acol.b, 0.45), 1.6)
+		for ci in range(4):
+			var ca: float = _pulse_t * 0.8 + float(ci) * (PI * 0.5)
+			_draw_world_diamond(apos + Vector2(cos(ca), sin(ca)) * arad, 5.2, acol.lightened(0.55), Color(0.12, 0.06, 0.02, 0.9), 1.3, ca)
 
 	if font != null:
 		for ft in floating_texts:
 			var ftxt: String = str(ft["txt"])
 			var fp: Vector2 = ft["pos"]
-			draw_string_outline(font, fp, ftxt, HORIZONTAL_ALIGNMENT_CENTER, -1, 18, 4, Color(0.16, 0.08, 0.03, 0.96))
-			draw_string(font, fp, ftxt, HORIZONTAL_ALIGNMENT_CENTER, -1, 18, ft["col"])
+			var rem_ft: float = clampf(float(ft["t"]), 0.0, 1.1)
+			var life_p: float = 1.0 - (rem_ft / 1.1)
+			var is_emph: bool = ftxt.contains("!") or ftxt.contains("⚡") or ftxt.contains("★") or ftxt.contains("Lv.")
+			var peak_sc: float = 1.34 if is_emph else 1.20
+			var pop_sc: float = 1.0
+			if life_p < 0.14:
+				pop_sc = lerpf(0.74, peak_sc, life_p / 0.14)
+			elif life_p < 0.34:
+				pop_sc = lerpf(peak_sc, 1.0, (life_p - 0.14) / 0.20)
+			var fade_a: float = clampf(rem_ft / 0.24, 0.0, 1.0)
+			var base_fc: Color = ft["col"]
+			var f_sz: int = 20 if is_emph else 18
+			var s_fp: Vector2 = world_to_screen(fp)
+			draw_set_transform(s_fp, 0.0, Vector2(cam_zoom * pop_sc, cam_zoom * pop_sc))
+			draw_string(font, Vector2(-218.5, 8.2), ftxt, HORIZONTAL_ALIGNMENT_CENTER, 440.0, f_sz, Color(0.07, 0.03, 0.01, 0.72 * fade_a))
+			draw_string_outline(font, Vector2(-220.0, 6.5), ftxt, HORIZONTAL_ALIGNMENT_CENTER, 440.0, f_sz, 5 if is_emph else 4, Color(0.15, 0.06, 0.02, 0.98 * fade_a))
+			draw_string(font, Vector2(-220.0, 6.5), ftxt, HORIZONTAL_ALIGNMENT_CENTER, 440.0, f_sz, Color(base_fc.r, base_fc.g, base_fc.b, fade_a))
+		_apply_world_draw_xform()
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_boss_alert_rect = Rect2()
 
 	if _is_radar_visible():
 		var rr: Rect2 = _get_radar_rect()
-		draw_rect(Rect2(rr.position + Vector2(0.0, 2.0), rr.size), Color(0.1, 0.05, 0.02, 0.55))
-		draw_rect(rr, Color(0.24, 0.14, 0.07, 0.9))
-		draw_rect(rr, Color(0.92, 0.72, 0.26, 0.92), false, 2.0)
+		draw_rect(Rect2(rr.position + Vector2(0.0, 2.5), rr.size), Color(0.08, 0.04, 0.01, 0.62))
+		draw_rect(rr, Color(0.24, 0.14, 0.07, 0.93))
+		draw_rect(rr.grow(1.0), Color(0.12, 0.05, 0.02, 0.92), false, 1.4)
+		draw_rect(rr, Color(0.94, 0.74, 0.28, 0.95), false, 2.0)
 		for p in pads:
 			if str(p["tower_id"]) != "":
 				var px_r: float = rr.position.x + ((p["pos"] as Vector2).x / world_w) * rr.size.x
 				var py_r: float = rr.position.y + ((p["pos"] as Vector2).y / world_h) * rr.size.y
-				draw_circle(Vector2(px_r, py_r), 2.2, Color(0.38, 0.96, 0.56))
+				var r_dot_c: Color = Color(1.0, 0.82, 0.28) if str(p["mythic_id"]) != "" else Color(0.38, 0.96, 0.56)
+				draw_circle(Vector2(px_r, py_r), 2.4 if str(p["mythic_id"]) != "" else 2.1, r_dot_c)
 		for en in enemies:
 			var ex_r: float = rr.position.x + ((en["pos"] as Vector2).x / world_w) * rr.size.x
 			var ey_r: float = rr.position.y + ((en["pos"] as Vector2).y / world_h) * rr.size.y
-			draw_circle(Vector2(ex_r, ey_r), 3.5 if bool(en["boss"]) else 1.8, Color(1.0, 0.84, 0.22) if bool(en["boss"]) else Color(1.0, 0.3, 0.3))
+			draw_circle(Vector2(ex_r, ey_r), 3.6 if bool(en["boss"]) else 1.8, Color(1.0, 0.84, 0.22) if bool(en["boss"]) else Color(1.0, 0.3, 0.3))
 		var bx0: float = clampf(vis_tl.x / world_w, 0.0, 1.0)
 		var bx1: float = clampf(vis_br.x / world_w, 0.0, 1.0)
 		var by0: float = clampf(vis_tl.y / world_h, 0.0, 1.0)
@@ -3011,7 +3806,7 @@ func _draw() -> void:
 			maxf(8.0, (bx1 - bx0) * rr.size.x),
 			maxf(5.0, (by1 - by0) * rr.size.y)
 		)
-		draw_rect(vp_box, Color(1.0, 0.94, 0.55, 0.92), false, 1.8)
+		draw_rect(vp_box, Color(1.0, 0.94, 0.55, 0.94), false, 1.8)
 
 	var boss_en: Dictionary = get_active_boss()
 	if not boss_en.is_empty() and font != null:
@@ -3021,9 +3816,12 @@ func _draw() -> void:
 			var edge_y: float = clampf(b_scr.y - 19.0, 108.0, vh - 118.0)
 			var edge_r: Rect2 = Rect2(28.0 if on_left else vw - 142.0, edge_y, 114.0, 38.0)
 			_boss_alert_rect = edge_r
-			draw_rect(edge_r, Color(0.52, 0.12, 0.14, 0.92))
-			draw_rect(edge_r, Color(1.0, 0.82, 0.3), false, 2.0)
+			draw_rect(Rect2(edge_r.position + Vector2(0.0, 2.5), edge_r.size), Color(0.08, 0.03, 0.01, 0.65))
+			draw_rect(edge_r, Color(0.54, 0.11, 0.14, 0.95))
+			draw_rect(edge_r.grow(1.0), Color(0.14, 0.05, 0.02, 0.95), false, 1.5)
+			draw_rect(edge_r, Color(1.0, 0.84, 0.30), false, 2.0)
 			var arrow_txt: String = "◀ ♛ BOSS" if on_left else "♛ BOSS ▶"
+			draw_string_outline(font, Vector2(edge_r.position.x + 8.0, edge_r.position.y + 25.0), arrow_txt, HORIZONTAL_ALIGNMENT_CENTER, edge_r.size.x - 16.0, 14, 3, Color(0.14, 0.05, 0.02, 0.98))
 			draw_string(font, Vector2(edge_r.position.x + 8.0, edge_r.position.y + 25.0), arrow_txt, HORIZONTAL_ALIGNMENT_CENTER, edge_r.size.x - 16.0, 14, Color(1.0, 0.92, 0.45))
 
 func serialize_battle() -> Dictionary:
