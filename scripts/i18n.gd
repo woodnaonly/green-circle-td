@@ -9,7 +9,7 @@ const LANG_ORDER: Array[String] = ["zh_cn", "zh_tw", "en"]
 
 const DICT: Dictionary = {
 	"game_title": {"zh_cn": "翡翠回环", "zh_tw": "翡翠回環", "en": "Emerald Loop TD"},
-	"version_tag": {"zh_cn": "Emerald Loop TD · v15.0", "zh_tw": "Emerald Loop TD · v15.0", "en": "Hand-Painted Loop TD · v15.0"},
+	"version_tag": {"zh_cn": "Emerald Loop TD · v16.0.0", "zh_tw": "Emerald Loop TD · v16.0.0", "en": "Hand-Painted Loop TD · v16.0.0"},
 	"shield_next": {"zh_cn": "下一波", "zh_tw": "下一波", "en": "NEXT WAVE"},
 	"shield_early_fmt": {"zh_cn": "+%dG (%ds)", "zh_tw": "+%dG (%ds)", "en": "+%dG (%ds)"},
 	"shield_spawn_fmt": {"zh_cn": "出怪 (%d)", "zh_tw": "出怪 (%d)", "en": "SPAWN (%d)"},
