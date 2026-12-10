@@ -10,8 +10,13 @@ config_version=5
 
 [application]
 
-config/name="绿色循环圈 TD"
-config/version="14.7.0"
+config/name="翡翠回环"
+config/name_localized={
+"en": "Emerald Loop TD",
+"zh_CN": "翡翠回环",
+"zh_TW": "翡翠回環"
+}
+config/version="14.8.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://assets/ui/icon.png"

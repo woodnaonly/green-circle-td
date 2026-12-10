@@ -434,7 +434,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var title_lbl: Label = Label.new()
 	title_lbl.text = I18n.t("game_title")
-	_style_outlined_label(title_lbl, 20, GOLD_TEXT, 4)
+	_style_outlined_label(title_lbl, 22, GOLD_TEXT, 4)
 	title_vb.add_child(title_lbl)
 
 	var sub_lbl: Label = Label.new()
