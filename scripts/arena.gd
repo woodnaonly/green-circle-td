@@ -144,11 +144,11 @@ func _vp_h() -> float:
 func get_min_zoom() -> float:
 	var fit_w: float = maxf(320.0, _vp_w() - 28.0) / maxf(1.0, world_w)
 	var fit_h: float = maxf(200.0, _vp_h() - 140.0) / maxf(1.0, world_h)
-	return clampf(minf(fit_w, fit_h) * 0.94, 0.32, 0.70)
+	return clampf(minf(fit_w, fit_h) * 0.94, 0.24, 0.70)
 
 func get_fit_zoom() -> float:
 	var fit_w: float = maxf(320.0, _vp_w() - 32.0) / maxf(1.0, world_w)
-	var fit_h: float = maxf(200.0, _vp_h() - 142.0) / 648.0
+	var fit_h: float = maxf(200.0, _vp_h() - 142.0) / maxf(1.0, world_h)
 	return clampf(minf(fit_w, fit_h), get_min_zoom(), 0.90)
 
 func get_default_zoom() -> float:
@@ -219,30 +219,13 @@ func cycle_zoom_preset() -> void:
 	var center_scr: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
 	var target_z: float = std_z
 	var toast_key: String = "zoom_std_toast"
-	if chapter_tier >= 1 and absf(fit_z - std_z) > 0.08:
-		if absf(cam_zoom - std_z) <= 0.07:
-			target_z = fit_z
-			toast_key = "zoom_fit_toast"
-			cam_center = Vector2(world_w * 0.5, world_h * 0.5)
-		elif absf(cam_zoom - fit_z) <= 0.07:
-			target_z = close_z
-			toast_key = "zoom_close_toast"
-		else:
-			target_z = std_z
-			toast_key = "zoom_std_toast"
-	else:
-		if cam_zoom < 1.12:
-			target_z = close_z
-			toast_key = "zoom_close_toast"
-		elif cam_zoom > 1.12:
-			target_z = get_min_zoom()
-			toast_key = "zoom_fit_toast"
-		else:
-			target_z = std_z
-			toast_key = "zoom_std_toast"
-		if absf(cam_zoom - get_min_zoom()) <= 0.05:
-			target_z = std_z
-			toast_key = "zoom_std_toast"
+	if cam_zoom >= 1.12:
+		target_z = fit_z
+		toast_key = "zoom_fit_toast"
+		cam_center = Vector2(world_w, world_h) * 0.5
+	elif is_equal_approx(cam_zoom, std_z):
+		target_z = close_z
+		toast_key = "zoom_close_toast"
 	set_zoom_at_screen(target_z, center_scr)
 	toast_requested.emit(I18n.tf(toast_key, [int(round(cam_zoom * 100.0))]), Color(0.58, 0.94, 1.0))
 
@@ -548,28 +531,38 @@ func _update_abyss_anomaly(w: int) -> void:
 		active_anomaly = "soul"
 
 func can_call_next_wave() -> bool:
-	if vault_mode:
+	if vault_mode or battle_paused_by_modal or not spawn_queue.is_empty():
 		return false
-	if not in_wave:
-		return true
-	if spawn_queue.is_empty() and (endless_mode or wave < 30):
-		return true
-	return false
+	# Boss rounds must settle before continuing, or the relic gets skipped.
+	return not in_wave or (not enemies.is_empty() and wave % 5 != 0 and (endless_mode or wave < 30))
+
+func _overtime_duration(w: int) -> float:
+	if w == 30 and not endless_mode:
+		return 115.0
+	return (46.0 if w % 5 == 0 else 30.0) + float(chapter_tier) * 8.0
+
+func _clear_bonus() -> int:
+	return 32 + wave * 4 + maxi(0, wave - 30) * 14
+
+func overlap_gold(forced: bool = false) -> int:
+	if not in_wave or not can_call_next_wave():
+		return 0
+	# Lose interest in exchange for an immediate bonus. At timeout the
+	# old rebate remains, never more than a manual call.
+	var rebate: int = 22 + mini(65, wave * 2)
+	var remaining: float = clampf(wave_overtime / _overtime_duration(wave), 0.0, 1.0)
+	return rebate if forced else rebate + ceili((_clear_bonus() + 25 - rebate) * remaining)
 
 func can_summon_bounty() -> bool:
 	return in_wave and not vault_mode and not bounty_used_this_wave and bounty_cd <= 0.0
 
 func launch_next_wave(forced_overtime: bool = false) -> void:
-	if in_wave and spawn_queue.size() > 0:
+	if not spawn_queue.is_empty() or (not vault_mode and not can_call_next_wave()):
 		return
-	if in_wave and not enemies.is_empty() and not vault_mode:
-		if not endless_mode and wave >= 30:
-			return
-		if forced_overtime:
-			gold += 22 + mini(65, wave * 2)
-		else:
-			gold += 25
-			_spawn_float_text(hero["pos"], "+25G!", Color(1.0, 0.9, 0.32))
+	var reward: int = overlap_gold(forced_overtime)
+	if reward > 0:
+		gold += reward
+		_spawn_float_text(hero["pos"], "+%dG!" % reward, Color(1.0, 0.9, 0.32))
 	wave += 1
 	in_wave = true
 	bounty_used_this_wave = false
@@ -580,19 +573,24 @@ func launch_next_wave(forced_overtime: bool = false) -> void:
 			holy_grace_ready = true
 			toast_requested.emit(I18n.t("holy_recharged"), Color(1.0, 0.88, 0.32))
 	AudioManager.play_sfx("horn", -3.0)
-	wave_overtime = (115.0 if (wave == 30 and not endless_mode) else ((46.0 if (wave % 5 == 0) else 30.0) + float(chapter_tier) * 8.0))
-	_populate_wave_spawns(wave)
+	wave_overtime = _overtime_duration(wave)
+	spawn_queue = plan_wave(wave)
+	spawn_timer = 0.08 if vault_mode else 0.22
+	if not vault_mode and wave % 5 == 0:
+		AudioManager.play_bgm("boss")
+		AudioManager.play_sfx("boss_warn", -2.5)
 	if not vault_mode:
 		GameData.save_battle_checkpoint(serialize_battle())
 	hud_dirty.emit()
 
-func _populate_wave_spawns(w: int) -> void:
+# Pure: scouting must not advance timers, play a horn or alter the queue.
+func plan_wave(w: int) -> Array[Dictionary]:
+	var plan: Array[Dictionary] = []
 	if vault_mode:
 		for i in range(24):
 			var vid: String = "goblin_bounty" if (i % 4 == 3) else ("troll" if i % 2 == 1 else "ghoul")
-			spawn_queue.append({"id": vid, "boss": false, "loop": i % loops.size(), "vault_mob": true})
-		spawn_timer = 0.08
-		return
+			plan.append({"id": vid, "boss": false, "loop": i % loops.size(), "vault_mob": true})
+		return plan
 	var pool: Array[String] = ["ghoul", "grunt"]
 	if w >= 3:
 		pool.append("troll")
@@ -611,7 +609,7 @@ func _populate_wave_spawns(w: int) -> void:
 	for i in range(mob_count):
 		var eid: String = pool[(w + i) % pool.size()]
 		var lp: int = i % creep_loops
-		spawn_queue.append({"id": eid, "boss": false, "loop": lp, "elite": (w >= 7 and i % 6 == 5)})
+		plan.append({"id": eid, "boss": false, "loop": lp, "elite": (w >= 7 and i % 6 == 5)})
 	if w % 5 == 0:
 		var bid: String = "infernal"
 		if w == 10 or (w > 30 and w % 20 == 10):
@@ -622,10 +620,24 @@ func _populate_wave_spawns(w: int) -> void:
 			bid = "lich_lord"
 		var boss_loop: int = 2 if (chapter_tier == 2 and loops.size() >= 3) else 0
 		var is_dual: bool = (w >= 40) or (ascension_lv >= 7 and w >= 20)
-		spawn_queue.append({"id": bid, "boss": true, "loop": boss_loop, "dual_affix": is_dual})
-		AudioManager.play_bgm("boss")
-		AudioManager.play_sfx("boss_warn", -2.5)
-	spawn_timer = 0.22
+		plan.append({"id": bid, "boss": true, "loop": boss_loop, "dual_affix": is_dual})
+	return plan
+
+func scout_next_wave() -> Dictionary:
+	if vault_mode or (wave >= 30 and not endless_mode):
+		return {}
+	var plan := plan_wave(wave + 1)
+	var counts := {}
+	var elite := 0
+	var aerial := 0
+	for spec in plan:
+		var id: String = spec["id"]
+		counts[id] = int(counts.get(id, 0)) + 1
+		if spec.get("elite", false):
+			elite += 1
+		if GameData.ENEMIES[id].get("flying", false):
+			aerial += 1
+	return {"wave":wave + 1, "total":plan.size(), "counts":counts, "elite":elite, "air":aerial}
 
 func summon_bounty_boss() -> bool:
 	if not can_summon_bounty():
@@ -719,12 +731,15 @@ func _spawn_enemy(spec: Dictionary) -> void:
 		"shield_taps": 3 if (is_boss and dual_affix) else 0,
 		"last_hit_pad": -1,
 		"anim_t": randf() * 6.0,
+		"recoil": 0.0,
 		"facing": 1.0
 	}
 	_next_enemy_uid += 1
 	enemies.append(en)
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_pulse_t += delta
 	if battle_paused_by_modal:
 		queue_redraw()
@@ -800,7 +815,7 @@ func _update_enemies(dt: float) -> void:
 	var i: int = enemies.size() - 1
 	while i >= 0:
 		var en: Dictionary = enemies[i]
-		en["anim_t"] = float(en["anim_t"]) + dt * 7.5
+		en["recoil"] = maxf(0.0, float(en["recoil"]) - dt * 6.0)
 		if float(en["freeze_timer"]) > 0.0:
 			en["freeze_timer"] = maxf(0.0, float(en["freeze_timer"]) - dt)
 		if float(en["stun_timer"]) > 0.0:
@@ -832,6 +847,8 @@ func _update_enemies(dt: float) -> void:
 			if active_bonds.has("toxic_rot") and float(en["poison_timer"]) > 0.0:
 				sl = clampf(sl + 0.12, 0.0, 0.76)
 			cur_spd *= (1.0 - sl)
+			# Tie stride cadence to distance, including freezes and slows.
+			en["anim_t"] = float(en["anim_t"]) + dt * cur_spd / (16.0 if en["boss"] else 13.0)
 			var lp: int = int(en["loop"])
 			var prev_pos: Vector2 = en["pos"]
 			var new_dist: float = float(en["dist"]) + cur_spd * dt
@@ -1828,6 +1845,8 @@ func _apply_damage_internal(en: Dictionary, raw_dmg: float, is_true: bool, pen: 
 			reduc = 1.0 - eff_armor * 0.03
 		final_dmg *= reduc
 	en["hp"] = float(en["hp"]) - final_dmg
+	if final_dmg >= maxf(1.0, float(en["max_hp"]) * 0.015) and float(en.get("recoil", 0.0)) <= 0.0:
+		en["recoil"] = 1.0
 
 func _on_enemy_killed(en: Dictionary) -> void:
 	var pos: Vector2 = en["pos"]
@@ -1938,14 +1957,14 @@ func _check_wave_or_overflow(dt: float) -> void:
 	if in_wave and spawn_queue.is_empty() and not enemies.is_empty() and not vault_mode:
 		wave_overtime -= dt
 		if wave_overtime <= 0.0:
-			if endless_mode or wave < 30:
+			if can_call_next_wave():
 				launch_next_wave(true)
 			else:
 
 				wave_overtime = 22.0
 				for en_w in enemies:
 					en_w["armor_shred"] = 18.0
-				if enemies.size() >= 8:
+				if wave == 30 and not endless_mode and enemies.size() >= 8:
 					for r_i in range(18):
 						_spawn_enemy({"id": "abomination", "boss": false, "loop": r_i % loops.size(), "elite": true})
 	if not vault_mode and enemies.size() >= get_monster_cap():
@@ -1994,7 +2013,7 @@ func _on_wave_cleared() -> void:
 	var b2: float = clampf(float(gold) - 200.0, 0.0, 300.0) * 0.06
 	var b3: float = maxf(0.0, float(gold) - 500.0) * 0.03
 	var interest: int = mini(int_cap, int(round(b1 + b2 + b3)))
-	var clear_bonus: int = 32 + wave * 4 + (maxi(0, wave - 30) * 14)
+	var clear_bonus: int = _clear_bonus()
 	gold += interest + clear_bonus
 	_spawn_float_text(hero["pos"], "+%dG (+%d)" % [interest + clear_bonus, interest], Color(1.0, 0.88, 0.3))
 	GameData.record_wave_progress(chapter_tier, wave, ascension_lv)
@@ -2536,19 +2555,18 @@ func _on_pointer_move(idx: int, pos: Vector2) -> void:
 	elif _touches.size() == 1:
 		_tap_max_drift = maxf(_tap_max_drift, pos.distance_to(_tap_start_pos))
 		if _tap_max_drift > 8.0 or _panning_active:
-			if not _panning_active:
-				_panning_active = true
-				_pan_anchor_world = screen_to_world(pos)
+			_panning_active = true
 			var vp_c2: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
 			cam_center = _pan_anchor_world - (pos - vp_c2) / cam_zoom
 			_clamp_camera()
 			queue_redraw()
 
-func _on_pointer_up(idx: int, pos: Vector2) -> void:
+func _on_pointer_up(idx: int, pos: Vector2, canceled: bool = false) -> void:
 	if idx == _radar_scrub_touch:
 		_radar_scrub_touch = -99
 		return
-	var was_tracked: bool = _touches.has(idx)
+	if not _touches.has(idx):
+		return
 	_touches.erase(idx)
 	if _touches.size() >= 2:
 		_refresh_pinch_anchors()
@@ -2557,7 +2575,7 @@ func _on_pointer_up(idx: int, pos: Vector2) -> void:
 		_pan_anchor_world = screen_to_world(rem_pos)
 		_panning_active = true
 	else:
-		if was_tracked and not _gesture_had_multitouch and not _panning_active and _tap_max_drift < 18.0:
+		if not canceled and not _gesture_had_multitouch and not _panning_active and pos.distance_to(_tap_start_pos) <= 8.0:
 			_handle_arena_tap(screen_to_world(pos))
 		_gesture_had_multitouch = false
 		_panning_active = false
@@ -2570,7 +2588,7 @@ func _gui_input(event: InputEvent) -> void:
 		if st.pressed:
 			_on_pointer_down(st.index, st.position)
 		else:
-			_on_pointer_up(st.index, st.position)
+			_on_pointer_up(st.index, st.position, st.canceled)
 	elif event is InputEventScreenDrag:
 		_saw_screen_touch = true
 		var sd: InputEventScreenDrag = event as InputEventScreenDrag
@@ -3521,6 +3539,16 @@ func _draw_ice_sealed_hud(font: Font, spt: Vector2, p: Dictionary) -> void:
 		draw_string_outline(font, Vector2(spt.x - 110.0, ib_y - 5.0), seal_lbl, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 13, 3, Color(0.06, 0.12, 0.22, 0.98))
 		draw_string(font, Vector2(spt.x - 110.0, ib_y - 5.0), seal_lbl, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 13, Color(0.74, 0.97, 1.0))
 
+func _enemy_draw_position(en: Dictionary, scale_px: float) -> Vector2:
+	var t: float = float(en["anim_t"])
+	var kick: float = float(en["recoil"]) * scale_px * 0.065
+	var lift: float = 0.0
+	if en["flying"]:
+		lift = scale_px * (0.14 + sin(t * 0.65) * 0.07)
+	elif not en["boss"]:
+		lift = absf(sin(t * PI / 3.0)) * scale_px * 0.035
+	return Vector2(en["pos"]) - Vector2(float(en["facing"]) * kick, lift + kick * 0.5)
+
 func _draw_enemy_bars_and_status(font: Font, en: Dictionary, draw_epos: Vector2, esz: float) -> void:
 	var is_boss: bool = bool(en.get("boss", false))
 	var is_elite: bool = bool(en.get("elite", false))
@@ -4052,14 +4080,12 @@ func _draw() -> void:
 			_draw_tex_keep_aspect(ltex_u, lpos_u + Vector2(0.0, lbob_u), 38.0, false, Color.WHITE, 0.5)
 		elif k_code == 4 or k_code == 6:
 			var en_u: Dictionary = enemies[k_idx]
-			var epos_u: Vector2 = en_u["pos"]
 			var emeta_u: Dictionary = GameData.ENEMIES[str(en_u["id"])]
 			var etex_u: Texture2D = _get_tex(str(emeta_u["sprite"]))
 			var is_boss_u: bool = bool(en_u["boss"])
 			var is_elite_u: bool = bool(en_u["elite"])
-			var is_flying_u: bool = bool(en_u.get("flying", false))
 			var esz_u: float = 86.0 if is_boss_u else (62.0 if is_elite_u else 52.0)
-			var draw_epos_u: Vector2 = epos_u + (Vector2(0.0, -5.0 + sin(float(en_u["anim_t"]) * 0.65) * 3.5) if is_flying_u else Vector2.ZERO)
+			var draw_epos_u: Vector2 = _enemy_draw_position(en_u, esz_u)
 			if etex_u != null:
 				var frames_u: int = maxi(1, int(round(float(etex_u.get_width()) / maxf(1.0, float(etex_u.get_height())))))
 				var f_idx_u: int = int(floor(float(en_u["anim_t"]))) % frames_u
@@ -4070,6 +4096,7 @@ func _draw() -> void:
 					mod_u = Color(0.90, 0.70, 1.0)
 				elif float(en_u["poison_timer"]) > 0.0:
 					mod_u = Color(0.76, 1.0, 0.68)
+				mod_u = mod_u.lerp(Color(1.65, 1.40, 1.18), float(en_u["recoil"]) * 0.85)
 				_draw_strip_frame(etex_u, draw_epos_u, frames_u, f_idx_u, esz_u, float(en_u.get("facing", 1.0)) < 0.0, mod_u)
 			else:
 				draw_circle(draw_epos_u, esz_u * 0.35, Color(0.92, 0.28, 0.26))
@@ -4109,9 +4136,8 @@ func _draw() -> void:
 			continue
 		var is_boss_h: bool = bool(en_h["boss"])
 		var is_elite_h: bool = bool(en_h["elite"])
-		var is_flying_h: bool = bool(en_h.get("flying", false))
 		var esz_h: float = 86.0 if is_boss_h else (62.0 if is_elite_h else 52.0)
-		var draw_epos_h: Vector2 = epos_h + (Vector2(0.0, -5.0 + sin(float(en_h["anim_t"]) * 0.65) * 3.5) if is_flying_h else Vector2.ZERO)
+		var draw_epos_h: Vector2 = _enemy_draw_position(en_h, esz_h)
 		_draw_enemy_bars_and_status(font, en_h, draw_epos_h, esz_h)
 
 	_draw_hero_level_pill(font, hid_cur, hpos_s, build_pulse)

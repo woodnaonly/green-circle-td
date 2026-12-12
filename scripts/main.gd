@@ -71,6 +71,9 @@ var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
 var hud_bounty_btn: Button
 var hud_next_wave_btn: Button
+var scout_panel: PanelContainer
+var scout_row: HBoxContainer
+var scout_wave := -1
 var hud_shield_lbl: Label
 var hud_auto_btn: Button
 var hud_auto_combat_btn: Button
@@ -1282,6 +1285,19 @@ func _rebuild_battle_hud() -> void:
 	br_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	battle_layer.add_child(br_wrap)
 
+	scout_panel = PanelContainer.new()
+	scout_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scout_panel.position = Vector2(0, -54)
+	scout_panel.size = Vector2(366, 52)
+	scout_panel.add_theme_stylebox_override("panel", _make_wood_dock_style(8, 4))
+	br_wrap.add_child(scout_panel)
+	scout_row = HBoxContainer.new()
+	scout_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scout_row.add_theme_constant_override("separation", 2)
+	scout_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	scout_panel.add_child(scout_row)
+	scout_wave = -1
+
 	var br_plank: PanelContainer = PanelContainer.new()
 	br_plank.position = Vector2(0.0, 40.0)
 	br_plank.size = Vector2(366.0, 74.0)
@@ -1396,9 +1412,40 @@ func _process(_delta: float) -> void:
 	if battle_layer.visible:
 		_refresh_live_counters()
 
+func _refresh_scout() -> void:
+	if scout_wave == arena.wave:
+		return
+	scout_wave = arena.wave
+	for child in scout_row.get_children():
+		scout_row.remove_child(child)
+		child.queue_free()
+	var forecast := arena.scout_next_wave()
+	scout_panel.visible = not forecast.is_empty()
+	if not scout_panel.visible:
+		return
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.text = I18n.tf("scout_fmt", [forecast.wave, forecast.total]) + "\n" + I18n.tf("scout_traits", [forecast.air, forecast.elite])
+	_style_outlined_label(label, 12, GOLD_TEXT, 2)
+	scout_row.add_child(label)
+	for id in forecast.counts:
+		var meta: Dictionary = GameData.ENEMIES[id]
+		var portrait := _make_icon_rect(_get_strip_icon(meta.sprite), Vector2(29, 42))
+		scout_row.add_child(portrait)
+		var count := Label.new()
+		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		count.position = Vector2(0, 26)
+		count.size = Vector2(29, 16)
+		var tint := Color("ff976c") if meta.get("boss", false) else (Color("89e7ff") if meta.get("flying", false) else Color.WHITE)
+		_style_outlined_label(count, 13, tint, 3)
+		count.text = ("★" if meta.get("boss", false) else "") + str(forecast.counts[id])
+		portrait.add_child(count)
+
 func _refresh_live_counters() -> void:
 	if hud_wave_lbl == null:
 		return
+	_refresh_scout()
 	if arena.vault_mode:
 		hud_wave_lbl.text = I18n.tf("vault_timer_fmt", [int(ceil(arena.vault_timer))])
 	elif arena.endless_mode:
@@ -1500,8 +1547,11 @@ func _refresh_live_counters() -> void:
 		elif arena.in_wave and arena.spawn_queue.size() > 0:
 			hud_shield_lbl.text = I18n.tf("shield_spawn_fmt", [arena.spawn_queue.size()])
 			hud_next_wave_btn.disabled = true
-		elif arena.in_wave and not arena.enemies.is_empty() and (arena.endless_mode or arena.wave < 30):
-			hud_shield_lbl.text = I18n.tf("shield_early_fmt", [25, maxi(1, int(ceil(arena.wave_overtime)))])
+		elif arena.in_wave and arena.wave % 5 == 0:
+			hud_shield_lbl.text = I18n.t("shield_boss")
+			hud_next_wave_btn.disabled = true
+		elif arena.in_wave and arena.can_call_next_wave():
+			hud_shield_lbl.text = I18n.tf("shield_early_fmt", [arena.overlap_gold(), maxi(1, int(ceil(arena.wave_overtime)))])
 			hud_next_wave_btn.disabled = false
 		else:
 			hud_shield_lbl.text = I18n.t("shield_next")
