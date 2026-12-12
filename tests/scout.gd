@@ -127,5 +127,90 @@ func _ready() -> void:
 		a._process(1.0 / 60.0)
 	check(a.enemies.size() > 0 or a.spawn_queue.size() < 32, "simulation did not advance")
 	await get_tree().process_frame
+	await check_sigil(game,a)
 	print("scout: %d plans, 3 languages, overlap, gesture and mode checks; %d failures" % [reports, failures])
 	get_tree().quit(1 if failures else 0)
+
+func check_sigil(game, a: Arena) -> void:
+	for lang in ["zh_cn","zh_tw","en"]:
+		I18n.set_lang(lang)
+		game._enter_battle(0,false,false)
+		a.gold = 12000
+		check(not a.bind_sigil(0,"tide") and not a.cast_sigil(), "no phantom carrier")
+		check(a.build_tower(0,"archer") and a.sigil_pad == 0, "auto-bind")
+		check(a.build_tower(2,"lightning"), "partner build")
+		game._open_pad_dialog(0)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(game.sigil_ember_button.disabled and not game.sigil_tide_button.disabled,"inspector state")
+		var vp: Rect2 = game.get_viewport_rect()
+		check(vp.encloses(game.sigil_tide_button.get_global_rect()),"modal outside viewport: "+lang)
+		check(vp.encloses(game.sigil_ember_button.get_global_rect()),"ember outside viewport: "+lang)
+		game.sigil_tide_button.pressed.emit()
+		check(a.sigil_mode=="tide" and a.sigil_pad==0, "tide bind")
+		a._spawn_enemy({"id":"lich_lord"})
+		var boss: Dictionary = a.enemies[0]
+		boss.cast_cd = 0.01
+		a._update_enemies(0.1)
+		a._tick_sigil(10)
+		game._refresh_live_counters()
+		a.queue_redraw()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(not game.scout_panel.visible and game.hud_boss_wrap.visible,"herald slot")
+		check(not game.sigil_button.disabled and not game.hud_boss_wrap.get_global_rect().intersects(a._get_radar_rect()), "counter accessible")
+		check(a.telegraphs.size()==1 and a.pads[0].ice_seal_hp==0,"warning before seal")
+		game.sigil_button.pressed.emit()
+		check(a.telegraphs.is_empty() and boss.stun_timer>0 and boss.freeze_timer>0 and not a.cast_sigil(),"single interrupt")
+		check(not a.can_cast_sigil() and not a.bind_sigil(0,"tide"),"no free refill")
+		a._boss_cast_mechanic(boss)
+		a._tick_channels(2.5)
+		check(a.pads[0].ice_seal_hp==1 and a.pads[2].ice_seal_hp==1, "delayed freeze")
+		a._tick_sigil(10)
+		check(a.sigil_charge==0,"sealed carrier cannot charge")
+		check(a.tap_unfreeze_pad(0),"thaw")
+		check(a.tap_unfreeze_pad(2),"thaw partner")
+		a._boss_cast_mechanic(boss)
+		check(a.cast_skill_at("thunder",boss.pos) and a.telegraphs.is_empty(),"thunder interrupts")
+		a.in_wave=true
+		a._tick_sigil(10)
+		check(a.bind_sigil(2,"ember") and not a.cast_sigil(),"rebind lock")
+		a._spawn_enemy({"id":"ghoul"})
+		var ghoul: Dictionary = a.enemies[-1]
+		ghoul.pos = a.pads[2].pos
+		a._tick_sigil(1.05)
+		var old_hp: float = ghoul.hp
+		check(a.cast_sigil() and ghoul.hp<old_hp and ghoul.shock_timer>0,"ember nova")
+		a._update_towers(0.25)
+		a.queue_redraw()
+		await get_tree().process_frame
+		check(a.pads[2].kick>0,"attack recoil")
+		a._update_timers(0.3)
+		check(a.pads[2].kick==0,"recoil decay")
+		a._tick_sigil(3.0)
+		var backup := a.serialize_battle().duplicate(true)
+		GameData.save_battle_checkpoint(backup)
+		a.restore_battle(GameData.load_battle_checkpoint())
+		check(a.sigil_pad==2 and a.sigil_mode=="ember" and a.sigil_charge==3.0,"saved sigil")
+		for key in ["sigil_mode","sigil_pad","sigil_charge","sigil_lock"]:
+			backup.erase(key)
+		GameData.save_battle_checkpoint(backup)
+		a.restore_battle(GameData.load_battle_checkpoint())
+		check(a.sigil_pad==0 and a.sigil_charge==0 and a.gold==int(backup.gold),"old save migration")
+		a.pads[0].level=5
+		a.pads[2].level=5
+		a.bind_sigil(2,"tide")
+		var options := a.get_fusion_candidates(0)
+		check(not options.is_empty() and a.fuse_mythic(0,2,options[0].mythic_id),"fusion")
+		check(a.sigil_pad==0 and a.sigil_mode=="tide","carrier follows fusion")
+		check(not a.sell_tower(0) and a.sell_tower(0) and a.sigil_pad==-1,"sold last carrier")
+		a._spawn_enemy({"id":"infernal"})
+		boss = a.enemies[0]
+		a._boss_cast_mechanic(boss)
+		a._tick_channels(2.5)
+		check(boss.haste>0 and not boss.channel,"resolved haste")
+		a._boss_cast_mechanic(boss)
+		boss.hp=0
+		a._tick_channels(0.1)
+		check(a.telegraphs.is_empty(),"dead caster")
+	print("sigils: three languages, transfer, casts, counterplay, save migration, fusion and recoil")

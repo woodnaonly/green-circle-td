@@ -71,6 +71,10 @@ var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
 var hud_bounty_btn: Button
 var hud_next_wave_btn: Button
+var sigil_button: Button
+var sigil_progress: ColorRect
+var sigil_ember_button: Button
+var sigil_tide_button: Button
 var scout_panel: PanelContainer
 var scout_row: HBoxContainer
 var scout_wave := -1
@@ -1287,10 +1291,14 @@ func _rebuild_battle_hud() -> void:
 
 	scout_panel = PanelContainer.new()
 	scout_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scout_panel.position = Vector2(0, -54)
-	scout_panel.size = Vector2(366, 52)
+	# Share the herald slot with the boss warning instead of covering bottom pads.
+	scout_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	scout_panel.offset_left = -183
+	scout_panel.offset_right = 183
+	scout_panel.offset_top = float(st_top+4)
+	scout_panel.offset_bottom = float(st_top+56)
 	scout_panel.add_theme_stylebox_override("panel", _make_wood_dock_style(8, 4))
-	br_wrap.add_child(scout_panel)
+	battle_layer.add_child(scout_panel)
 	scout_row = HBoxContainer.new()
 	scout_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scout_row.add_theme_constant_override("separation", 2)
@@ -1382,6 +1390,50 @@ func _rebuild_battle_hud() -> void:
 	)
 	upg_box.add_child(q_up_btn)
 
+	# The middle 230px is outside both thumb docks even with dual cut-outs.
+	sigil_button = _make_btn("",Vector2(224,74),Color(0.68,0.32,0.12),15)
+	sigil_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	sigil_button.offset_left = -80
+	sigil_button.offset_right = 144
+	sigil_button.offset_top = -float(sb_bot + 82)
+	sigil_button.offset_bottom = -float(sb_bot + 8)
+	sigil_button.pressed.connect(func() -> void:
+		arena.cast_sigil()
+		_refresh_sigil()
+	)
+	battle_layer.add_child(sigil_button)
+	var track := ColorRect.new()
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.position = Vector2(18,61)
+	track.size = Vector2(188,5)
+	track.color = Color("2a1b24")
+	sigil_button.add_child(track)
+	sigil_progress = ColorRect.new()
+	sigil_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.add_child(sigil_progress)
+	_refresh_sigil()
+
+func _refresh_sigil() -> void:
+	if not is_instance_valid(sigil_button):
+		return
+	var ready := arena.can_cast_sigil()
+	var can_break := arena.sigil_danger and arena.sigil_mode == "tide"
+	var mode := I18n.t("sigil_" + arena.sigil_mode)
+	var pct := clampf(arena.sigil_charge / Arena.SIGIL_COOLDOWN,0.0,1.0)
+	sigil_progress.size = Vector2(188*pct,5)
+	sigil_progress.color = Arena.TIDE if arena.sigil_mode == "tide" else Arena.EMBER
+	sigil_button.disabled = not ready
+	if arena.sigil_pad < 0:
+		sigil_button.text = I18n.t("sigil_build")
+	elif int(arena.pads[arena.sigil_pad]["ice_seal_hp"]) > 0:
+		sigil_button.text = I18n.t("sigil_sealed")
+	elif arena.sigil_lock > 0.0:
+		sigil_button.text = I18n.t("sigil_link")
+	elif ready:
+		sigil_button.text = mode + "\n" + (I18n.t("sigil_break") if can_break else I18n.tf("sigil_cast",[arena.sigil_targets]))
+	else:
+		sigil_button.text = mode + "  %d%%\n" % int(pct*100) + I18n.t("sigil_change")
+
 func _on_skill_btn_input(ev: InputEvent, skill_id: String) -> void:
 	if ev is InputEventMouseButton:
 		var mb: InputEventMouseButton = ev as InputEventMouseButton
@@ -1446,6 +1498,7 @@ func _refresh_live_counters() -> void:
 	if hud_wave_lbl == null:
 		return
 	_refresh_scout()
+	_refresh_sigil()
 	if arena.vault_mode:
 		hud_wave_lbl.text = I18n.tf("vault_timer_fmt", [int(ceil(arena.vault_timer))])
 	elif arena.endless_mode:
@@ -1487,12 +1540,19 @@ func _refresh_live_counters() -> void:
 		hud_status_pill.visible = has_combo or has_anom
 
 	var boss: Dictionary = arena.get_active_boss()
+	scout_panel.visible = boss.is_empty() and scout_row.get_child_count() > 0
 	if not boss.is_empty():
 		hud_boss_wrap.visible = true
 		var bmeta: Dictionary = GameData.ENEMIES[str(boss["id"])]
 		var ratio: float = clampf(100.0 * float(boss["hp"]) / maxf(1.0, float(boss["max_hp"])), 0.0, 100.0)
 		hud_boss_prog.value = ratio
-		hud_boss_btn.text = "♛ %s  %d%% (%d / %d)" % [I18n.pick(bmeta, "name"), int(round(ratio)), int(boss["hp"]), int(boss["max_hp"])]
+		hud_boss_btn.text = "%s   %d%%" % [I18n.pick(bmeta, "name"), int(round(ratio))]
+		if not arena.telegraphs.is_empty():
+			var cast: Dictionary = arena.telegraphs[0]
+			hud_boss_btn.text = I18n.tf("warn_ice" if cast["ice"] else "warn_haste", [float(cast["t"])])
+			hud_boss_btn.modulate = Arena.TIDE if cast["ice"] else Arena.EMBER
+		else:
+			hud_boss_btn.modulate = Color.WHITE
 	else:
 		hud_boss_wrap.visible = false
 
@@ -1838,7 +1898,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 		"❂ Mythic" if is_mythic else ("Lv.%d / 5" % lv),
 		("   ★+%d" % star_lv) if star_lv > 0 else ""
 	]
-	var vb: VBoxContainer = _create_modal_card(hdr_title, Vector2(920.0, 500.0), true)
+	var vb: VBoxContainer = _create_modal_card(hdr_title, Vector2(960.0, 610.0), true)
 	var hdr: HBoxContainer = vb.get_child(0) as HBoxContainer
 
 	_pad_dialog_gold_lbl = Label.new()
@@ -2141,6 +2201,32 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 			_open_pad_dialog(pad_idx)
 	)
 	bot_row.add_child(sell_b)
+
+	var bind_tip := Label.new()
+	bind_tip.text = I18n.t("sigil_bind")
+	bind_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_outlined_label(bind_tip,15,GOLD_TEXT,2)
+	vb.add_child(bind_tip)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",10)
+	vb.add_child(row)
+	for mode in ["ember","tide"]:
+		var active: bool = arena.sigil_pad == pad_idx and arena.sigil_mode == mode
+		var key: String = "sigil_" + mode
+		var caption := ("◆ " if active else "") + I18n.t(key) + " · " + I18n.t(key + "_desc")
+		var button := _make_btn(caption,Vector2(380,56),Color(0.23,0.42,0.72) if mode=="tide" else Color(0.77,0.25,0.16),15)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.disabled = active
+		button.pressed.connect(func() -> void:
+			if arena.bind_sigil(pad_idx,mode):
+				_close_pad_dialog()
+				_refresh_sigil()
+		)
+		if mode=="tide":
+			sigil_tide_button = button
+		else:
+			sigil_ember_button = button
+		row.add_child(button)
 
 func _clear_modals() -> void:
 	_pad_dialog_gold_lbl = null

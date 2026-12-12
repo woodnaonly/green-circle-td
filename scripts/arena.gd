@@ -286,6 +286,13 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 	particles.clear()
 	loot_drops.clear()
 	telegraphs.clear()
+	sigil_pad = -1
+	sigil_mode = "ember"
+	sigil_charge = SIGIL_COOLDOWN * 0.5
+	sigil_lock = 0.0
+	sigil_targets = 0
+	sigil_danger = false
+	sigil_flash = 0.0
 	for k in damage_stats.keys():
 		damage_stats[k] = 0.0
 	_gem_bonuses = GemSystem.compute_bonuses()
@@ -469,6 +476,7 @@ func _make_pad(pos: Vector2, vip: bool, econ_zone: bool) -> Dictionary:
 		"spent": 0,
 		"cd": 0.0,
 		"angle": 0.0,
+		"kick": 0.0,
 		"ice_seal_hp": 0,
 		"ice_seal_timer": 0.0,
 		"dealt_dmg": 0.0,
@@ -755,6 +763,7 @@ func _process(delta: float) -> void:
 	_update_towers(dt)
 	_update_projectiles(dt)
 	_update_loot_and_fx(dt)
+	_tick_sigil(dt)
 	_check_wave_or_overflow(dt)
 	queue_redraw()
 
@@ -778,6 +787,7 @@ func _update_timers(dt: float) -> void:
 		if float(skill_cds[k]) > 0.0:
 			skill_cds[k] = maxf(0.0, float(skill_cds[k]) - dt * cd_mul)
 	for p in pads:
+		p["kick"] = maxf(0.0, float(p.get("kick",0.0)) - dt * 5.5)
 		if int(p["ice_seal_hp"]) > 0:
 			var rem_ice: float = float(p.get("ice_seal_timer", 7.5)) - dt
 			p["ice_seal_timer"] = maxf(0.0, rem_ice)
@@ -841,8 +851,10 @@ func _update_enemies(dt: float) -> void:
 		if float(en["regen"]) > 0.0 and float(en["hp"]) > 0.0:
 			var heal_mul: float = 0.12 if float(en["anti_heal_timer"]) > 0.0 else 1.0
 			en["hp"] = minf(float(en["max_hp"]), float(en["hp"]) + float(en["regen"]) * heal_mul * dt)
-		if float(en["freeze_timer"]) <= 0.0 and float(en["stun_timer"]) <= 0.0:
-			var cur_spd: float = float(en["spd"])
+		en["haste"] = maxf(0.0, float(en.get("haste",0.0)) - dt)
+		var free := float(en["freeze_timer"]) <= 0.0 and float(en["stun_timer"]) <= 0.0 and not bool(en.get("channel",false))
+		if free:
+			var cur_spd: float = float(en["spd"]) * (1.4 if float(en["haste"]) > 0.0 else 1.0)
 			var sl: float = clampf(float(en["slow_pct"]), 0.0, 0.72)
 			if active_bonds.has("toxic_rot") and float(en["poison_timer"]) > 0.0:
 				sl = clampf(sl + 0.12, 0.0, 0.76)
@@ -859,7 +871,7 @@ func _update_enemies(dt: float) -> void:
 			if absf(next_pos.x - prev_pos.x) > 0.15:
 				en["facing"] = -1.0 if next_pos.x < prev_pos.x else 1.0
 			en["pos"] = next_pos
-		if bool(en["boss"]) and float(en["hp"]) > 0.0:
+		if free and bool(en["boss"]) and float(en["hp"]) > 0.0:
 			en["cast_cd"] = float(en["cast_cd"]) - dt
 			if float(en["cast_cd"]) <= 0.0:
 				en["cast_cd"] = 8.0
@@ -869,22 +881,167 @@ func _update_enemies(dt: float) -> void:
 			enemies.remove_at(i)
 		i -= 1
 
+# One portable sigil per battle. Its charge belongs to the player, not a pad,
+# so selling, fusing or rebuilding the carrier cannot refill it.
+const SIGIL_RANGE := 252.0
+const SIGIL_COOLDOWN := 9.0
+const EMBER := Color("ffac46")
+const TIDE := Color("69e9ff")
+var sigil_pad := -1
+var sigil_mode := "ember"
+var sigil_charge := 0.0
+var sigil_lock := 0.0
+var sigil_targets := 0
+var sigil_danger := false
+var sigil_flash := 0.0
+
+func _valid_carrier(idx: int) -> bool:
+	return idx >= 0 and idx < pads.size() and str(pads[idx]["tower_id"]) != ""
+
+func _first_carrier() -> int:
+	for idx in range(pads.size()):
+		if _valid_carrier(idx):
+			return idx
+	return -1
+
+func bind_sigil(idx: int, mode: String) -> bool:
+	if not _valid_carrier(idx) or mode not in ["ember", "tide"]:
+		return false
+	if idx == sigil_pad and mode == sigil_mode:
+		return false
+	sigil_mode = mode
+	sigil_pad = idx
+	sigil_flash = 0.0
+	sigil_lock = 1.0 if in_wave else 0.0
+	_tick_sigil(0.0)
+	_spawn_ring_fx(pads[idx]["pos"], 72.0, TIDE if mode == "tide" else EMBER, 0.35)
+	AudioManager.play_sfx("build", -4.0)
+	hud_dirty.emit()
+	return true
+
+func _tick_sigil(dt: float) -> void:
+	sigil_lock = maxf(0.0, sigil_lock - dt)
+	sigil_flash = maxf(0.0, sigil_flash - dt)
+	sigil_targets = 0
+	sigil_danger = false
+	if not _valid_carrier(sigil_pad):
+		return
+	var origin: Vector2 = pads[sigil_pad]["pos"]
+	for en in enemies:
+		if float(en["hp"]) > 0.0 and origin.distance_squared_to(en["pos"]) <= SIGIL_RANGE * SIGIL_RANGE:
+			sigil_targets += 1
+			if bool(en.get("channel", false)):
+				sigil_danger = true
+	if sigil_mode == "tide":
+		for tg in telegraphs:
+			for idx in tg["targets"]:
+				if _valid_carrier(idx) and origin.distance_to(pads[idx]["pos"]) <= SIGIL_RANGE:
+					sigil_danger = true
+	if sigil_targets > 0 and sigil_lock <= 0.0 and int(pads[sigil_pad]["ice_seal_hp"]) == 0:
+		sigil_charge = minf(SIGIL_COOLDOWN, sigil_charge + dt)
+
+func can_cast_sigil() -> bool:
+	return _valid_carrier(sigil_pad) and sigil_charge >= SIGIL_COOLDOWN and sigil_lock <= 0.0 \
+		and (sigil_targets > 0 or sigil_danger) and int(pads[sigil_pad]["ice_seal_hp"]) == 0
+
+func cast_sigil() -> bool:
+	if battle_paused_by_modal or bullet_time_active:
+		return false
+	_tick_sigil(0.0)
+	if not can_cast_sigil():
+		return false
+	var origin: Vector2 = pads[sigil_pad]["pos"]
+	var ward := sigil_mode == "tide"
+	var tint := TIDE if ward else EMBER
+	sigil_charge = 0.0
+	sigil_flash = 0.5
+	_spawn_ring_fx(origin, SIGIL_RANGE, tint, 0.5)
+	if ward:
+		# Counter a cast at its source, or defend a targeted tower on another loop.
+		for i in range(telegraphs.size() - 1, -1, -1):
+			var tg: Dictionary = telegraphs[i]
+			var guard := origin.distance_to(tg["pos"]) <= SIGIL_RANGE
+			for idx in tg["targets"]:
+				if _valid_carrier(idx) and origin.distance_to(pads[idx]["pos"]) <= SIGIL_RANGE:
+					guard = true
+			if guard:
+				_cancel_channel(i)
+		for p in pads:
+			if int(p["ice_seal_hp"]) > 0 and origin.distance_to(p["pos"]) <= SIGIL_RANGE:
+				p["ice_seal_hp"] = 0
+				p["ice_seal_timer"] = 0.0
+	var vfx_left := 9
+	for en in enemies:
+		if float(en["hp"]) <= 0.0 or origin.distance_to(en["pos"]) > SIGIL_RANGE:
+			continue
+		if ward:
+			en["freeze_timer"] = maxf(float(en["freeze_timer"]), 1.5 if en["boss"] else 3.0)
+			en["haste"] = 0.0
+		else:
+			var fraction := 0.035 if en["boss"] else 0.18
+			_apply_damage(en, float(en["max_hp"]) * fraction, "skills", true)
+			en["shock_timer"] = maxf(float(en["shock_timer"]), 3.0)
+		if vfx_left > 0:
+			_spawn_beam(origin + Vector2.UP * 28, en["pos"], tint, 3.6)
+			vfx_left -= 1
+	AudioManager.play_sfx("frost" if ward else "thunder", -3.0)
+	AudioManager.vibrate(30)
+	hud_dirty.emit()
+	return true
+
+# The cast is now a real warning, not an animation after towers were sealed.
 func _boss_cast_mechanic(en: Dictionary) -> void:
-	var eid: String = str(en["id"])
-	var bpos: Vector2 = en["pos"]
-	telegraphs.append({"pos": bpos, "radius": 170.0, "t": 1.2, "max_t": 1.2, "ice": (eid == "lich_lord")})
-	if eid == "lich_lord" or bool(en.get("dual_affix", false)):
-		var candidates: Array[int] = []
+	var ice := str(en["id"]) == "lich_lord" or bool(en.get("dual_affix", false))
+	var origin: Vector2 = en["pos"]
+	var targets: Array[int] = []
+	if ice:
 		for pi in range(pads.size()):
-			var p: Dictionary = pads[pi]
-			if str(p["tower_id"]) != "" and int(p["ice_seal_hp"]) <= 0 and (p["pos"] as Vector2).distance_to(bpos) <= 620.0:
-				candidates.append(pi)
-		candidates.shuffle()
-		for k in range(mini(2, candidates.size())):
-			pads[candidates[k]]["ice_seal_hp"] = 1
-			pads[candidates[k]]["ice_seal_timer"] = 7.5
-		if not candidates.is_empty():
+			if _valid_carrier(pi) and int(pads[pi]["ice_seal_hp"]) <= 0 and origin.distance_to(pads[pi]["pos"]) <= 620.0:
+				targets.append(pi)
+		targets.shuffle()
+		if targets.size() > 2:
+			targets.resize(2)
+		if targets.is_empty():
+			return
+	en["channel"] = true
+	telegraphs.append({"uid":en["uid"], "pos":origin, "radius":170.0, "t":2.4,
+		"max_t":2.4, "ice":ice, "targets":targets})
+
+func _cancel_channel(index: int) -> void:
+	var tg: Dictionary = telegraphs[index]
+	var boss := _find_enemy_by_uid(int(tg["uid"]))
+	if not boss.is_empty():
+		boss["channel"] = false
+		boss["stun_timer"] = maxf(float(boss["stun_timer"]), 1.5)
+		_spawn_float_text(boss["pos"], I18n.t("sigil_break"), TIDE)
+		_spawn_ring_fx(boss["pos"], 88.0, TIDE, 0.35)
+	telegraphs.remove_at(index)
+
+func _tick_channels(dt: float) -> void:
+	for i in range(telegraphs.size()-1,-1,-1):
+		var tg: Dictionary = telegraphs[i]
+		var boss := _find_enemy_by_uid(int(tg["uid"]))
+		if boss.is_empty() or float(boss["hp"]) <= 0.0:
+			telegraphs.remove_at(i)
+			continue
+		tg["t"] = float(tg["t"]) - dt
+		if float(tg["t"]) > 0.0:
+			continue
+		boss["channel"] = false
+		if tg["ice"]:
+			for idx in tg["targets"]:
+				if _valid_carrier(idx):
+					pads[idx]["ice_seal_hp"] = 1
+					pads[idx]["ice_seal_timer"] = 7.5
+					_spawn_beam(tg["pos"], pads[idx]["pos"], TIDE, 5.0)
 			AudioManager.play_sfx("frost", -2.5)
+		else:
+			for en in enemies:
+				if (en["pos"] as Vector2).distance_to(tg["pos"]) <= float(tg["radius"]):
+					en["haste"] = 4.0
+			_spawn_ring_fx(tg["pos"], float(tg["radius"]), Color("ff633e"), 0.4)
+		telegraphs.remove_at(i)
+
 
 func _get_hero_wave_resonance() -> float:
 	var w_over: int = maxi(0, wave - 13)
@@ -1535,6 +1692,7 @@ func _update_towers(dt: float) -> void:
 		var flat_pen: float = float(_gem_bonuses.get("armor_pen", 0.0)) + float(star_lv) * 1.5 + float(abyss_wrath_stacks) * 3.0
 		if relics_owned.has("giant_slayer"):
 			flat_pen += 4.0
+		p["kick"] = 1.0
 		_fire_tower_attack(pi, p, target, dmg, flat_pen)
 
 func _fire_tower_attack(pad_idx: int, p: Dictionary, target: Dictionary, dmg: float, flat_pen: float) -> void:
@@ -1921,12 +2079,7 @@ func _update_loot_and_fx(dt: float) -> void:
 		if float(particles[pi]["t"]) <= 0.0:
 			particles.remove_at(pi)
 		pi -= 1
-	var ti: int = telegraphs.size() - 1
-	while ti >= 0:
-		telegraphs[ti]["t"] = float(telegraphs[ti]["t"]) - dt
-		if float(telegraphs[ti]["t"]) <= 0.0:
-			telegraphs.remove_at(ti)
-		ti -= 1
+	_tick_channels(dt)
 	var fi: int = floating_texts.size() - 1
 	while fi >= 0:
 		var ft: Dictionary = floating_texts[fi]
@@ -2145,6 +2298,8 @@ func build_tower(pad_idx: int, tower_id: String) -> bool:
 	p["tower_id"] = tower_id
 	p["level"] = 1
 	p["spent"] = cost
+	if not _valid_carrier(sigil_pad):
+		sigil_pad = pad_idx
 	p["cd"] = 0.1
 	p["dealt_dmg"] = 0.0
 	p["kills"] = 0
@@ -2293,6 +2448,8 @@ func fuse_mythic(pad_idx: int, partner_idx: int, mythic_id: String) -> bool:
 	p["kills"] = int(p.get("kills", 0)) + int(op.get("kills", 0))
 	p["star_lv"] = maxi(int(p["star_lv"]), int(op["star_lv"])) + (1 if endless_mode else 0)
 	pads[partner_idx] = _make_pad(op["pos"], bool(op["vip"]), bool(op["econ_zone"]))
+	if sigil_pad == partner_idx:
+		sigil_pad = pad_idx
 	if not GameData.mythic_fused_once:
 		GameData.mythic_fused_once = true
 		GameData.save_data()
@@ -2321,6 +2478,10 @@ func sell_tower(pad_idx: int) -> bool:
 	var refund: int = int(round(float(p["spent"]) * get_sell_refund_ratio()))
 	gold += refund
 	pads[pad_idx] = _make_pad(p["pos"], bool(p["vip"]), bool(p["econ_zone"]))
+	if sigil_pad == pad_idx:
+		sigil_lock = 1.0 if in_wave else 0.0
+		sigil_pad = _first_carrier()
+		sigil_flash = 0.0
 	pending_sell_pad = -1
 	selected_pad = -1
 	_recompute_bonds()
@@ -2414,6 +2575,9 @@ func cast_skill_at(skill_id: String, world_pos: Vector2) -> bool:
 	else:
 		var rad_t: float = 165.0
 		var dmg_t: float = 205.0 * w_mul
+		for i in range(telegraphs.size()-1,-1,-1):
+			if world_pos.distance_to(telegraphs[i]["pos"]) <= rad_t:
+				_cancel_channel(i)
 		_spawn_ring_fx(world_pos, rad_t, Color(1.0, 0.78, 0.25, 0.88), 0.45)
 		for en in enemies:
 			if (en["pos"] as Vector2).distance_to(world_pos) <= rad_t:
@@ -2441,7 +2605,7 @@ func tap_unfreeze_pad(pad_idx: int) -> bool:
 	return true
 
 func focus_active_boss() -> void:
-	var b: Dictionary = get_active_boss()
+	var b: Dictionary = get_active_boss() if telegraphs.is_empty() else _find_enemy_by_uid(int(telegraphs[0]["uid"]))
 	if not b.is_empty():
 		cam_center = b["pos"] as Vector2
 		_clamp_camera()
@@ -2492,7 +2656,7 @@ func _spawn_float_text(pos: Vector2, txt: String, col: Color) -> void:
 	floating_texts.append({"pos": pos, "txt": txt, "col": col, "t": 1.1})
 
 func _get_radar_rect() -> Rect2:
-	return Rect2(266.0, 16.0, 224.0, 26.0)
+	return Rect2(266.0, 16.0, clampf(_vp_w()*0.5 - 502.0, 138.0, 224.0), 30.0)
 
 func _scrub_radar_at(spos: Vector2) -> void:
 	var rr: Rect2 = _get_radar_rect()
@@ -3781,6 +3945,87 @@ func _pack_ysort_key(foot_y: float, kind_code: int, idx: int) -> int:
 	var y_q: int = maxi(0, int(round((foot_y + 1024.0) * 10.0)))
 	return (y_q << 17) | ((kind_code & 0x7) << 14) | (idx & 0x3fff)
 
+func _draw_sigil_ground() -> void:
+	if not _valid_carrier(sigil_pad):
+		return
+	var pos: Vector2 = pads[sigil_pad]["pos"]
+	var tint := TIDE if sigil_mode == "tide" else EMBER
+	var ratio := sigil_charge / SIGIL_COOLDOWN
+	_draw_world_ellipse_arc(pos, 40, 27, Color("271824"), 7, 36)
+	if ratio > 0:
+		_draw_world_ellipse_arc(pos, 40, 27, tint, 4, 36, -PI*0.5, TAU*ratio-PI*0.5)
+	# The painted radius is a full circle: distance checks use world XY, not
+	# the decorative foreshortened base ellipse.
+	if can_cast_sigil() or sigil_flash > 0.0 or sigil_lock > 0.0:
+		var a := 0.52 if sigil_danger else 0.26
+		draw_arc(pos, SIGIL_RANGE, 0, TAU, 64, Color(tint, a), 2.6)
+		for i in range(12):
+			var theta := float(i)*TAU/12.0
+			var arm := Vector2.from_angle(theta)
+			if sigil_flash > 0.0:
+				var r := SIGIL_RANGE * (1.0 - sigil_flash*2.0)
+				var p := pos + arm*r
+				draw_line(p-arm*20.0,p,Color(tint, sigil_flash*2.0),5.0)
+				_draw_world_diamond(p,6,tint,Color.WHITE,1.0,theta)
+			else:
+				draw_line(pos+arm*(SIGIL_RANGE-9),pos+arm*SIGIL_RANGE,Color(tint,0.7),3.0)
+
+func _draw_tower_rig(idx: int, pos: Vector2, kick: float, height: float) -> void:
+	var p: Dictionary = pads[idx]
+	var origin := pos - Vector2(0, height*0.41)
+	if idx == sigil_pad:
+		var ward := sigil_mode == "tide"
+		var tint := TIDE if ward else EMBER
+		var gem_y := sin(_pulse_t*3.0)*2.6
+		for side in [-1.0,1.0]:
+			var arm := Vector2(float(side),0)
+			var base := origin + arm*16 + Vector2(0,7)
+			var tip := origin + arm*(32+kick*6.0) - Vector2(0,(20 if ward else 10)+gem_y)
+			# Paired fins fold inwards for the ward, flare outward for ember.
+			var end := tip + arm*(-11 if ward else 13) - Vector2(0,9)
+			var poly := PackedVector2Array([base, tip-arm*7, tip+arm*7])
+			draw_colored_polygon(poly, Color("392337"))
+			draw_polyline(poly,Color("f8cf78"),1.8)
+			draw_line(tip,end,Color("352139"),7.5)
+			draw_line(tip,end,tint,4.5)
+			draw_line(base,tip,tint,3.6)
+			_draw_world_diamond(tip,5.5,tint,Color("311b2b"),1.5)
+		var crest := origin - Vector2(0,23-gem_y)
+		_draw_world_diamond(crest,11,Color("40273b"),Color("ffe7aa"),1.8)
+		_draw_world_diamond(crest,4+4*sigil_charge/SIGIL_COOLDOWN,tint)
+	if kick <= 0.01:
+		return
+	var dir := Vector2.from_angle(float(p["angle"]))
+	var tip := origin + dir*(18.0+kick*8.0)
+	var color := Color("ffdf82")
+	match str(p["tower_id"]):
+		"frost": color = TIDE
+		"lightning": color = Color("d5a0ff")
+		"poison": color = Color("97ff64")
+		"cannon": color = Color("ff8143")
+	draw_line(tip-dir*8,tip+dir*10*kick,Color(color,kick),6*kick)
+	_draw_world_diamond(tip,9*kick,Color.WHITE,color,2.5,float(p["angle"]))
+
+func _draw_enemy_rig(en: Dictionary, pos: Vector2, sz: float) -> void:
+	if bool(en["boss"]) or bool(en["elite"]):
+		var casting := bool(en.get("channel",false))
+		var ice := str(en["id"]) == "lich_lord" or bool(en.get("dual_affix",false))
+		var tint := (TIDE if ice else Color("ff6643")) if casting else Color("ffd161")
+		for side in [-1.0,1.0]:
+			var arm := Vector2(float(side), 0)
+			var base := pos + arm*sz*0.25
+			var tip := base + arm*sz*(0.30 if casting else 0.19) - Vector2(0,sz*(0.48 if casting else 0.22))
+			var wing := PackedVector2Array([base-Vector2(0,sz*0.12),tip,base+arm*sz*0.13,base+Vector2(0,sz*0.08)])
+			draw_colored_polygon(wing, Color("422239"))
+			draw_polyline(wing,tint,2.2)
+			if casting:
+				_draw_world_diamond(tip,6+sin(_pulse_t*9.0)*2,tint,Color.WHITE,1.4)
+	if float(en.get("haste",0.0)) > 0.0:
+		for i in range(2):
+			var p := pos + Vector2(0,sz*0.4+7*i)
+			draw_polyline(PackedVector2Array([p+Vector2(-7,4),p-Vector2(0,2),p+Vector2(7,4)]),Color("ff9a47"),3.0)
+
+
 func _draw() -> void:
 	var font: Font = I18n.main_font if I18n.main_font != null else ThemeDB.fallback_font
 	var vw: float = _vp_w()
@@ -3855,6 +4100,7 @@ func _draw() -> void:
 	_ysort_keys.clear()
 	var build_pulse: float = 0.5 + 0.5 * sin(_pulse_t * 3.6)
 
+	_draw_sigil_ground()
 	var pad_stone: Texture2D = _get_tex("res://assets/maps/props/prop_pad_stone.png")
 	var pad_gold: Texture2D = _get_tex("res://assets/maps/props/prop_pad_gold.png")
 	for pi in range(pads.size()):
@@ -3916,7 +4162,7 @@ func _draw() -> void:
 	for tg in telegraphs:
 		var tpos: Vector2 = tg["pos"]
 		var trad: float = float(tg["radius"])
-		var try_r: float = trad * PERSP_Y
+		var try_r: float = trad
 		var is_ice_tg: bool = bool(tg["ice"])
 		var t_prog: float = 1.0 - clampf(float(tg["t"]) / maxf(0.05, float(tg.get("max_t", 1.2))), 0.0, 1.0)
 		var tcol: Color = Color(0.35, 0.88, 1.0, 0.24) if is_ice_tg else Color(1.0, 0.25, 0.22, 0.24)
@@ -3924,6 +4170,11 @@ func _draw() -> void:
 		_draw_world_ellipse(tpos, trad, try_r, tcol)
 		_draw_world_ellipse(tpos, trad * t_prog, try_r * t_prog, Color(tcol.r, tcol.g, tcol.b, 0.22))
 		_draw_world_ellipse_arc(tpos, trad, try_r, trim_tg, 2.6, 48)
+		for idx in tg["targets"]:
+			if _valid_carrier(idx):
+				var dst: Vector2 = pads[idx]["pos"]
+				draw_dashed_line(tpos,dst,TIDE,2.0,9.0)
+				draw_arc(dst,34+16*(1-t_prog),0.0,TAU,32,TIDE,3.0)
 
 	for pt_g in particles:
 		if str(pt_g.get("kind", "ring")) != "ring":
@@ -4058,7 +4309,10 @@ func _draw() -> void:
 			var ttex: Texture2D = _get_tex(sp_path)
 			var th_target: float = 74.0 if mid_u != "" else 60.0
 			var t_mod: Color = Color(0.68, 0.92, 1.0) if int(p_u["ice_seal_hp"]) > 0 else Color.WHITE
-			_draw_tex_keep_aspect(ttex, spt_u + Vector2(0.0, 2.0), th_target, false, t_mod, 0.68)
+			var kick := float(p_u.get("kick",0.0))
+			var pose := spt_u - Vector2.from_angle(float(p_u["angle"])) * kick * 5.0
+			_draw_tex_keep_aspect(ttex, pose + Vector2(0.0, 2.0), th_target*(1-0.07*kick), false, t_mod, 0.68)
+			_draw_tower_rig(k_idx,pose,kick,th_target)
 			if int(p_u["ice_seal_hp"]) > 0:
 				_draw_ice_sealed_shards(spt_u)
 		elif k_code == 2:
@@ -4086,6 +4340,7 @@ func _draw() -> void:
 			var is_elite_u: bool = bool(en_u["elite"])
 			var esz_u: float = 86.0 if is_boss_u else (62.0 if is_elite_u else 52.0)
 			var draw_epos_u: Vector2 = _enemy_draw_position(en_u, esz_u)
+			_draw_enemy_rig(en_u,draw_epos_u,esz_u)
 			if etex_u != null:
 				var frames_u: int = maxi(1, int(round(float(etex_u.get_width()) / maxf(1.0, float(etex_u.get_height())))))
 				var f_idx_u: int = int(floor(float(en_u["anim_t"]))) % frames_u
@@ -4313,6 +4568,10 @@ func serialize_battle() -> Dictionary:
 		"damage_stats": damage_stats,
 		"hero_lv": int(hero["lv"]),
 		"hero_xp": float(hero["xp"]),
+		"sigil_pad": sigil_pad,
+		"sigil_mode": sigil_mode,
+		"sigil_charge": sigil_charge,
+		"sigil_lock": sigil_lock,
 		"pads": pads
 	}
 
@@ -4340,6 +4599,12 @@ func restore_battle(st: Dictionary) -> void:
 		for k in ["tower_id", "mythic_id", "p1", "p2", "level", "branch", "star_lv", "spent", "dealt_dmg", "kills", "prio"]:
 			if sp.has(k):
 				pads[i][k] = sp[k]
+	sigil_pad = int(st.get("sigil_pad",-1))
+	if not _valid_carrier(sigil_pad):
+		sigil_pad = _first_carrier()
+	sigil_mode = "tide" if str(st.get("sigil_mode","ember")) == "tide" else "ember"
+	sigil_charge = clampf(float(st.get("sigil_charge",0.0)),0.0,SIGIL_COOLDOWN)
+	sigil_lock = clampf(float(st.get("sigil_lock",0.0)),0.0,1.0)
 	if endless_mode:
 		_update_abyss_anomaly(wave + 1)
 	_recompute_bonds()

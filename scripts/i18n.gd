@@ -8,6 +8,19 @@ var main_font: FontFile = null
 const LANG_ORDER: Array[String] = ["zh_cn", "zh_tw", "en"]
 
 const DICT: Dictionary = {
+	"sigil_bind": {"zh_cn":"全场仅一枚符印，附近有敌时充能。点下方按钮转移，战时需 1 秒。", "zh_tw":"全場僅一枚符印，附近有敵時充能。點下方按鈕轉移，戰時需 1 秒。", "en":"One sigil. Nearby foes charge it. Bind below; moving it mid-wave takes 1s."},
+	"sigil_ember": {"zh_cn":"焰印", "zh_tw":"焰印", "en":"Ember"},
+	"sigil_tide": {"zh_cn":"潮印", "zh_tw":"潮印", "en":"Tide"},
+	"sigil_ember_desc": {"zh_cn":"灼烧 18% 生命，首领 3.5% · 易伤 3 秒", "zh_tw":"灼燒 18% 生命，首領 3.5% · 易傷 3 秒", "en":"18% HP burst (boss 3.5%) · Expose 3s"},
+	"sigil_tide_desc": {"zh_cn":"冰封敌群 · 解冻友塔 · 打断首领", "zh_tw":"冰封敵群 · 解凍友塔 · 打斷首領", "en":"Freeze foes · Thaw towers · Interrupt"},
+	"sigil_build": {"zh_cn":"建塔激活符印", "zh_tw":"建塔啟用符印", "en":"Build to bind a sigil"},
+	"sigil_change": {"zh_cn":"点塔切换符印", "zh_tw":"點塔切換符印", "en":"Tap tower to swap"},
+	"sigil_link": {"zh_cn":"转移中", "zh_tw":"轉移中", "en":"Binding"},
+	"sigil_sealed": {"zh_cn":"点塔解冻", "zh_tw":"點塔解凍", "en":"Tap tower to thaw"},
+	"sigil_cast": {"zh_cn":"释放 · %d 敌", "zh_tw":"釋放 · %d 敵", "en":"Cast · %d foes"},
+	"sigil_break": {"zh_cn":"打断！", "zh_tw":"打斷！", "en":"Interrupt!"},
+	"warn_ice": {"zh_cn":"冰封倒计时 %.1fs · 潮印或雷击打断", "zh_tw":"冰封倒數 %.1fs · 潮印或雷擊打斷", "en":"Ice seal %.1fs · Counter with Tide / Thunder"},
+	"warn_haste": {"zh_cn":"疾行倒计时 %.1fs · 潮印或雷击打断", "zh_tw":"疾行倒數 %.1fs · 潮印或雷擊打斷", "en":"Haste %.1fs · Counter with Tide / Thunder"},
 	"game_title": {"zh_cn": "翡翠回环", "zh_tw": "翡翠回環", "en": "Emerald Loop TD"},
 	"version_tag": {"zh_cn": "Emerald Loop TD · v16.0.0", "zh_tw": "Emerald Loop TD · v16.0.0", "en": "Hand-Painted Loop TD · v16.0.0"},
 	"shield_next": {"zh_cn": "下一波", "zh_tw": "下一波", "en": "NEXT WAVE"},
