@@ -146,9 +146,10 @@ class WorldMapStrip extends Control:
 			queue_redraw()
 
 	func get_node_center(tier: int) -> Vector2:
-		var h: float = maxf(540.0, size.y)
+		var h: float = maxf(320.0, size.y)
 		var x: float = float(tier) * SEG_W + SEG_W * 0.5
-		return Vector2(x, h * 0.42)
+		var cy: float = clampf(h * 0.39, 128.0, maxf(140.0, h - 196.0))
+		return Vector2(x, cy)
 
 	func _draw_prop(tex: Texture2D, pos: Vector2, sz: float, mod: Color = Color.WHITE) -> void:
 		if tex == null:
@@ -335,7 +336,10 @@ var hud_soul_lbl: Label
 var hud_holy_lbl: Label
 var hud_anomaly_lbl: Label
 var hud_combo_lbl: Label
+var hud_aura_lbl: Label
+var hud_overload_lbl: Label
 var hud_status_pill: PanelContainer
+var hud_hero_overload_badge: Label
 var hud_boss_wrap: Control
 var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
@@ -762,6 +766,52 @@ func _make_btn(txt: String, min_sz: Vector2 = Vector2(116.0, 48.0), accent: Colo
 		b.expand_icon = true
 	return b
 
+func _attach_press_bounce(btn: BaseButton, target: Control = null) -> void:
+	if btn == null:
+		return
+	var tgt: Control = target if target != null else btn
+	btn.button_down.connect(func () -> void:
+		if not is_instance_valid(tgt) or btn.disabled:
+			return
+		tgt.pivot_offset = tgt.size * 0.5
+		var tw := tgt.create_tween()
+		tw.tween_property(tgt, "scale", Vector2(0.93, 0.93), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	var release_fn := func () -> void:
+		if not is_instance_valid(tgt):
+			return
+		tgt.pivot_offset = tgt.size * 0.5
+		var tw := tgt.create_tween()
+		tw.tween_property(tgt, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	btn.button_up.connect(release_fn)
+	btn.mouse_exited.connect(release_fn)
+
+func _apply_challenge_btn_visual(btn: Button, state: String, accent: Color) -> void:
+	if btn == null:
+		return
+	if btn.get_meta("ch_state", "") == state:
+		if state == "ready":
+			var pulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.0065)
+			btn.modulate = Color(1.0 + 0.12 * pulse, 1.0 + 0.10 * pulse, 1.0 + 0.05 * pulse, 1.0)
+		return
+	btn.set_meta("ch_state", state)
+	var rad: int = 16
+	if state == "ready":
+		var sb := _make_storybook_btn_style(accent.lightened(0.06), Color(1.0, 0.90, 0.42), rad, 10, 5, false)
+		sb.shadow_color = Color(accent.r, accent.g, accent.b, 0.45)
+		sb.shadow_size = 5
+		btn.add_theme_stylebox_override("normal", sb)
+		btn.modulate = Color.WHITE
+	elif state == "done":
+		btn.add_theme_stylebox_override("disabled", _make_storybook_btn_style(Color(0.22, 0.40, 0.24, 0.88), Color(0.54, 0.78, 0.48, 0.88), rad, 10, 5, true))
+		btn.modulate = Color(0.86, 0.94, 0.86, 0.92)
+	elif state == "cd":
+		btn.add_theme_stylebox_override("disabled", _make_storybook_btn_style(accent.darkened(0.45), Color(0.68, 0.64, 0.56, 0.85), rad, 10, 5, true))
+		btn.modulate = Color(0.84, 0.84, 0.84, 0.92)
+	else:
+		btn.add_theme_stylebox_override("disabled", _make_storybook_btn_style(Color(0.56, 0.51, 0.44, 0.86), Color(0.68, 0.62, 0.52, 0.86), rad, 10, 5, true))
+		btn.modulate = Color(0.78, 0.76, 0.72, 0.88)
+
 func _make_icon_rect(tex: Texture2D, sz: Vector2) -> TextureRect:
 	var tr: TextureRect = TextureRect.new()
 	tr.texture = tex
@@ -951,7 +1001,8 @@ func _rebuild_lobby_ui() -> void:
 	var st_top: int = int(sm["top"])
 	var sb_bot: int = int(sm["bottom"])
 	var vp_sz: Vector2 = get_viewport_rect().size
-	var vp_h: float = maxf(540.0, vp_sz.y)
+	var vp_h: float = maxf(320.0, vp_sz.y)
+	var compact_h: bool = vp_sz.y < 480.0
 	var ch_count: int = GameData.CHAPTERS.size()
 	selected_chapter = clampi(selected_chapter, 0, maxi(0, ch_count - 1))
 
@@ -982,7 +1033,7 @@ func _rebuild_lobby_ui() -> void:
 
 		# Chapter nameplate + wave shield below each citadel
 		var tag_vb: VBoxContainer = VBoxContainer.new()
-		tag_vb.position = Vector2(node_c.x - 118.0, node_c.y + 76.0)
+		tag_vb.position = Vector2(node_c.x - 118.0, node_c.y + (56.0 if compact_h else 76.0))
 		tag_vb.size = Vector2(236.0, 68.0)
 		tag_vb.alignment = BoxContainer.ALIGNMENT_CENTER
 		tag_vb.add_theme_constant_override("separation", 4)
@@ -1141,8 +1192,8 @@ func _rebuild_lobby_ui() -> void:
 	page_pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	page_pill.offset_left = -108.0
 	page_pill.offset_right = 108.0
-	page_pill.offset_top = -float(sb_bot + 130)
-	page_pill.offset_bottom = -float(sb_bot + 92)
+	page_pill.offset_top = -float(sb_bot + (92 if compact_h else 130))
+	page_pill.offset_bottom = -float(sb_bot + (58 if compact_h else 92))
 	page_pill.add_theme_stylebox_override("panel", _make_ivory_pill_style(12, 4, false))
 	lobby_layer.add_child(page_pill)
 
@@ -1271,6 +1322,7 @@ func _rebuild_lobby_ui() -> void:
 		_open_shrine_modal()
 	)
 	hero_med.add_child(hero_hit)
+	_attach_press_bounce(hero_hit, hero_med)
 
 	# =========================================================================
 	# 5. BOTTOM-RIGHT: Compact Floating Launch Card for Selected Chapter!
@@ -1283,9 +1335,9 @@ func _rebuild_lobby_ui() -> void:
 
 	var launch_card: PanelContainer = PanelContainer.new()
 	launch_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	launch_card.offset_left = -float(sr + 416)
+	launch_card.offset_left = -float(sr + (356 if compact_h else 416))
 	launch_card.offset_right = -float(sr)
-	launch_card.offset_top = -float(sb_bot + 214)
+	launch_card.offset_top = -float(sb_bot + (176 if compact_h else 214))
 	launch_card.offset_bottom = -float(sb_bot + 4)
 	launch_card.add_theme_stylebox_override("panel", _make_storybook_panel(IVORY_BG, GOLD_TRIM, 22, 3, 14, 10, 10))
 	lobby_layer.add_child(launch_card)
@@ -1617,9 +1669,9 @@ func _rebuild_battle_hud() -> void:
 	hud_soul_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	soul_hb.add_child(hud_soul_lbl)
 
-	# Dynamic Combo / Endless Anomaly Pill (top-left, hidden unless active)
+	# Dynamic Combo / Aura / Overload / Endless Anomaly Pill (below top ribbon)
 	hud_status_pill = PanelContainer.new()
-	hud_status_pill.position = Vector2(float(sl), float(st_top + 8))
+	hud_status_pill.position = Vector2(float(sl), float(st_top + 60))
 	hud_status_pill.add_theme_stylebox_override("panel", _make_ivory_pill_style(12, 5, false))
 	hud_status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_status_pill.visible = false
@@ -1629,6 +1681,18 @@ func _rebuild_battle_hud() -> void:
 	st_vb.add_theme_constant_override("separation", 2)
 	st_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_status_pill.add_child(st_vb)
+
+	hud_aura_lbl = Label.new()
+	hud_aura_lbl.add_theme_font_size_override("font_size", 12)
+	hud_aura_lbl.add_theme_color_override("font_color", Color(0.58, 0.34, 0.04))
+	hud_aura_lbl.visible = false
+	st_vb.add_child(hud_aura_lbl)
+
+	hud_overload_lbl = Label.new()
+	hud_overload_lbl.add_theme_font_size_override("font_size", 12)
+	hud_overload_lbl.add_theme_color_override("font_color", Color(0.08, 0.44, 0.62))
+	hud_overload_lbl.visible = false
+	st_vb.add_child(hud_overload_lbl)
 
 	hud_combo_lbl = Label.new()
 	hud_combo_lbl.add_theme_font_size_override("font_size", 13)
@@ -1845,7 +1909,16 @@ func _rebuild_battle_hud() -> void:
 	hud_hero_btn.pressed.connect(func () -> void:
 		arena.cast_hero_ultimate()
 	)
+	hud_hero_overload_badge = Label.new()
+	hud_hero_overload_badge.position = Vector2(36.0, 2.0)
+	hud_hero_overload_badge.size = Vector2(46.0, 18.0)
+	hud_hero_overload_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hud_hero_overload_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_outlined_label(hud_hero_overload_badge, 12, Color(0.52, 0.96, 1.0), 3)
+	hud_hero_overload_badge.visible = false
+	hero_box.add_child(hud_hero_overload_badge)
 	hero_box.add_child(hud_hero_btn)
+	_attach_press_bounce(hud_hero_btn, hero_box)
 
 	# (B) 3 Luminous Round Spell Gems (Blizzard, Thunder, Overdrive)
 	hud_blizzard_orb = SpellOrbWidget.new()
@@ -1933,6 +2006,7 @@ func _rebuild_battle_hud() -> void:
 			arena.quick_upgrade_cheapest(_quick_pressed)
 	)
 	upg_box.add_child(hud_quick_btn)
+	_attach_press_bounce(hud_quick_btn, upg_box)
 
 	# (D) Prominent Crimson-Gold Next Wave Medallion (projects gracefully on right end)
 	var shield_box: Control = Control.new()
@@ -1969,6 +2043,7 @@ func _rebuild_battle_hud() -> void:
 		arena.launch_next_wave()
 	)
 	shield_box.add_child(hud_next_wave_btn)
+	_attach_press_bounce(hud_next_wave_btn, shield_box)
 
 	# =========================================================================
 	# 4. FLOATING MINI-PILLS ABOVE DOCK + SIDE UTILITY CLUSTERS
@@ -2293,6 +2368,24 @@ func _refresh_live_counters() -> void:
 	_refresh_pad_focus()
 	hud_holy_lbl.text = "🛡" if arena.holy_grace_ready else ""
 
+	var h_lv_now: int = maxi(1, int(arena.hero.get("lv", 1)))
+	var xp_ov_now: int = int(arena.relics_owned.get("xp_overdrive", 0))
+	var has_aura: bool = h_lv_now >= 2
+	var has_ov: bool = xp_ov_now > 0
+	if hud_aura_lbl != null:
+		hud_aura_lbl.visible = has_aura
+		if has_aura:
+			var dmg_pct: int = int(round(float(h_lv_now - 1) * 3.2 + float(xp_ov_now) * 3.5))
+			var spd_pct: int = int(round(float(h_lv_now - 1) * 1.0))
+			hud_aura_lbl.text = I18n.tf("hero_aura_hud_fmt", [dmg_pct, spd_pct])
+	if hud_overload_lbl != null:
+		hud_overload_lbl.visible = has_ov
+		if has_ov:
+			hud_overload_lbl.text = I18n.tf("xp_overload_hud_fmt", [xp_ov_now, int(round(float(xp_ov_now) * 3.5))])
+	if hud_hero_overload_badge != null:
+		hud_hero_overload_badge.visible = has_ov
+		if has_ov:
+			hud_hero_overload_badge.text = "★×%d" % xp_ov_now
 	var has_combo: bool = arena.combo_count >= 15
 	var has_anom: bool = arena.active_anomaly != ""
 	if has_combo:
@@ -2304,7 +2397,7 @@ func _refresh_live_counters() -> void:
 		hud_combo_lbl.visible = false
 	hud_anomaly_lbl.visible = has_anom
 	if hud_status_pill != null:
-		hud_status_pill.visible = has_combo or has_anom
+		hud_status_pill.visible = has_aura or has_ov or has_combo or has_anom
 
 	var boss: Dictionary = arena.get_active_boss()
 	if not boss.is_empty():
@@ -2348,32 +2441,41 @@ func _refresh_live_counters() -> void:
 		if arena.xp_boss_used_this_wave:
 			hud_xp_btn.text = I18n.t("xp_boss_done_short")
 			hud_xp_btn.disabled = true
+			_apply_challenge_btn_visual(hud_xp_btn, "done", Color(0.20, 0.54, 0.78))
 		elif not arena.in_wave:
 			hud_xp_btn.text = I18n.t("xp_boss_short")
 			hud_xp_btn.disabled = true
+			_apply_challenge_btn_visual(hud_xp_btn, "idle", Color(0.20, 0.54, 0.78))
 		elif arena.xp_boss_cd > 0.0:
 			hud_xp_btn.text = "★ %ds" % int(ceil(arena.xp_boss_cd))
 			hud_xp_btn.disabled = true
+			_apply_challenge_btn_visual(hud_xp_btn, "cd", Color(0.20, 0.54, 0.78))
 		else:
 			hud_xp_btn.text = I18n.t("xp_boss_short")
 			hud_xp_btn.disabled = false
+			_apply_challenge_btn_visual(hud_xp_btn, "ready", Color(0.20, 0.54, 0.78))
 
 	if hud_bounty_btn != null:
 		if arena.vault_mode:
 			hud_bounty_btn.text = I18n.t("early_settle")
 			hud_bounty_btn.disabled = false
+			_apply_challenge_btn_visual(hud_bounty_btn, "ready", Color(0.68, 0.46, 0.14))
 		elif arena.bounty_used_this_wave:
 			hud_bounty_btn.text = I18n.t("bounty_done_short")
 			hud_bounty_btn.disabled = true
+			_apply_challenge_btn_visual(hud_bounty_btn, "done", Color(0.68, 0.46, 0.14))
 		elif not arena.in_wave:
 			hud_bounty_btn.text = I18n.t("bounty_short")
 			hud_bounty_btn.disabled = true
+			_apply_challenge_btn_visual(hud_bounty_btn, "idle", Color(0.68, 0.46, 0.14))
 		elif arena.bounty_cd > 0.0:
 			hud_bounty_btn.text = "♛ %ds" % int(ceil(arena.bounty_cd))
 			hud_bounty_btn.disabled = true
+			_apply_challenge_btn_visual(hud_bounty_btn, "cd", Color(0.68, 0.46, 0.14))
 		else:
 			hud_bounty_btn.text = I18n.t("bounty_short")
 			hud_bounty_btn.disabled = false
+			_apply_challenge_btn_visual(hud_bounty_btn, "ready", Color(0.68, 0.46, 0.14))
 
 	if hud_shield_lbl != null and hud_next_wave_btn != null:
 		if arena.vault_mode:

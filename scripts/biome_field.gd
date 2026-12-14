@@ -6,6 +6,7 @@ const FIELD := preload("res://shaders/biome_field.gdshader")
 const LEAF := preload("res://assets/maps/wind_leaf.svg")
 var _leaf_uv := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
 var elapsed := 0.0
+var _chapter := -1
 var _paint := ShaderMaterial.new()
 var _paper_light: Array[GradientTexture2D] = []
 
@@ -27,6 +28,8 @@ func place_tile(tile: Texture2D, view: Rect2, viewport_size: Vector2, span: floa
 	if texture != tile:
 		texture = tile
 		self_modulate = ink
+	if _chapter != chapter:
+		_chapter = chapter
 		_paint.set_shader_parameter("chapter", chapter)
 	scale = viewport_size / tile.get_size()
 	_paint.set_shader_parameter("field", Vector4(view.position.x, view.position.y, view.size.x, view.size.y))
@@ -53,6 +56,41 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 		var dye := Color(1.0, 0.85, 0.60, 0.85 * fade) if i % 3 == 0 else Color(1, 1, 1, 0.84 * fade)
 		var quad := PackedVector2Array([center - tip - rib, center + tip - rib, center + tip + rib, center - tip + rib])
 		surface.draw_polygon(quad, PackedColorArray([dye]), _leaf_uv, LEAF)
+
+func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) -> void:
+	if quality <= 0:
+		return
+	if chapter == 0:
+		draw_leaves(surface, view, quality)
+		return
+	var reach := view.grow(18.0)
+	var span_w: float = maxf(640.0, view.size.x)
+	var span_h: float = maxf(360.0, view.size.y)
+	if chapter == 1:
+		for i in (16 if quality == 2 else 8):
+			var seed_a := float(i) * 2.39996
+			var cycle := fposmod(elapsed * (0.085 + 0.011 * (i % 4)) + i * 0.618, 1.0)
+			var drift := sin(seed_a + cycle * TAU * 1.2)
+			var p := Vector2(view.position.x + fposmod(float(i * 421) + cycle * 96.0 + drift * 22.0, span_w),
+				view.position.y + fposmod(float(i * 193) + cycle * span_h, span_h))
+			if not reach.has_point(p):
+				continue
+			var fade := smoothstep(0.0, 0.18, minf(cycle, 1.0 - cycle))
+			var r := 2.2 + float(i % 3) * 0.75
+			surface.draw_circle(p, r, Color(0.86, 0.96, 1.0, 0.56 * fade))
+	else:
+		for i in (14 if quality == 2 else 7):
+			var seed_a := float(i) * 2.39996
+			var cycle := fposmod(elapsed * (0.14 + 0.018 * (i % 4)) + i * 0.618, 1.0)
+			var sway := sin(seed_a + cycle * TAU * 1.8)
+			var p := Vector2(view.position.x + fposmod(float(i * 389) + sway * 18.0, span_w),
+				view.position.y + span_h - fposmod(float(i * 173) + cycle * span_h * 0.9, span_h))
+			if not reach.has_point(p):
+				continue
+			var fade := smoothstep(0.0, 0.22, minf(cycle, 1.0 - cycle))
+			var r := 2.0 + float(i % 3) * 0.7
+			surface.draw_circle(p, r * 1.9, Color(1.0, 0.45, 0.12, 0.22 * fade))
+			surface.draw_circle(p, r, Color(1.0, 0.86, 0.42, 0.78 * fade))
 
 # A single generated texture pass on the battle canvas after world effects.
 # The HUD and localized labels are separate CanvasItems above this pass.

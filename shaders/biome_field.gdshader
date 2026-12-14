@@ -25,12 +25,14 @@ void fragment() {
 		float ripple = sin(place.y * 0.081 + elapsed * 2.15 + sin(place.x * 0.038));
 		if (high_detail) {
 			uv.x += ripple * 0.82 / tile_span;
+			uv.y += cos(place.x * 0.062 - elapsed * 2.4) * 0.36 / tile_span;
 		}
 		ink = texture(TEXTURE, uv).rgb * tint;
 		float molten = smoothstep(0.075, 0.50, ink.r - ink.b);
 		float flow = 0.5 + 0.5 * sin(dot(place, vec2(0.029, -0.041)) - elapsed * 1.60 + 0.46 * ripple);
 		float pulse = 0.5 + 0.5 * sin(1.13 * elapsed + place.x * 0.006);
 		ink += vec3(1.0, 0.53, 0.09) * molten * (0.043 + 0.084 * pulse + 0.138 * flow * flow);
+		ink += vec3(1.0, 0.88, 0.45) * molten * flow * flow * 0.09;
 	} else if (chapter == 1) {
 		ink = texture(TEXTURE, uv).rgb * tint;
 		// Long wisps curl over the snow, crossing the ground at two speeds.
@@ -42,7 +44,11 @@ void fragment() {
 			frost += 0.28 * smoothstep(0.62, 1.0, sin(place.y * 0.12 + 1.6 * bank + bend - elapsed));
 		}
 		ink = mix(ink, vec3(0.37, 0.68, 0.88), 0.089 * (1.0 - frost));
-		ink = mix(ink, vec3(0.98, 1.0, 1.0), 0.31 * frost);
+		ink = mix(ink, vec3(0.98, 1.0, 1.0), 0.24 * frost);
+		if (high_detail) {
+			float glint = pow(smoothstep(0.76, 1.0, sin(place.x * 0.17 + place.y * 0.13 + elapsed * 1.45)), 2.0);
+			ink += vec3(0.76, 0.94, 1.0) * glint * 0.14;
+		}
 	} else {
 		ink = texture(TEXTURE, uv).rgb * tint;
 		// The sun patches sway in place rather than sliding with the camera.
@@ -53,6 +59,10 @@ void fragment() {
 		}
 		float sun = smoothstep(0.64, 1.94, dapple);
 		ink += vec3(0.118, 0.090, 0.022) * sun - vec3(0.014, 0.017, 0.003);
+		if (high_detail) {
+			float breeze = smoothstep(0.35, 0.95, sin(dot(place, vec2(0.018, 0.031)) - elapsed * 1.15 + 0.5 * wind));
+			ink += vec3(0.042, 0.048, 0.012) * breeze;
+		}
 	}
 
 	COLOR = vec4(ink, 1.0);

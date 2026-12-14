@@ -69,8 +69,8 @@ const CHAPTERS: Array[Dictionary] = [
 		"world_w": 2560.0,
 		"world_h": 720.0,
 		"rec_cp": 3500,
-		"start_gold": 320,
-		"hp_mul": 6.80,
+		"start_gold": 390,
+		"hp_mul": 6.15,
 		"monster_cap": 46
 	},
 	{
@@ -265,7 +265,7 @@ const HEROES: Dictionary = {
 		"name": "大法师 · 安东尼达斯", "name_tw": "大法師 · 安東尼達斯", "name_en": "Archmage Antonidas",
 		"role": "远程奥术 / 辉煌光环减CD", "role_tw": "遠程奧術 / 輝煌光環減CD", "role_en": "Arcane AoE / Cooldown Aura",
 		"ult_name": "奥术流星雨", "ult_name_tw": "奧術流星雨", "ult_name_en": "Arcane Meteor Shower",
-		"dmg": 46.0, "rate": 0.58, "range": 255.0, "speed": 240.0,
+		"dmg": 54.0, "rate": 0.54, "range": 255.0, "speed": 240.0,
 		"portrait": "res://assets/sprites/heroes/hero_archmage.png",
 		"anim": "res://assets/sprites/heroes/archmage_anim.png",
 		"color": Color(0.36, 0.78, 1.0)
