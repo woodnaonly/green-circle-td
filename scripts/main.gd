@@ -344,6 +344,12 @@ var hud_boss_wrap: Control
 var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
 var hud_boss_cast_badge: Label
+var hud_wave_banner: PanelContainer
+var hud_wave_banner_icon: TextureRect
+var hud_wave_banner_title: Label
+var hud_wave_banner_sub: Label
+var _wave_banner_tween: Tween
+var _toast_tween: Tween
 var hud_bounty_btn: Button
 var hud_xp_btn: Button
 var hud_next_wave_btn: Button
@@ -862,6 +868,7 @@ func _build_root_layers() -> void:
 	arena.relic_choice_requested.connect(_open_relic_modal)
 	arena.battle_ended.connect(_open_settlement_modal)
 	arena.toast_requested.connect(_show_toast)
+	arena.wave_banner_requested.connect(_show_wave_banner)
 	arena.hud_dirty.connect(_refresh_battle_hud)
 	battle_layer.add_child(arena)
 
@@ -888,16 +895,60 @@ func _build_root_layers() -> void:
 	toast_box.add_child(toast_label)
 
 func _show_toast(msg: String, _col: Color = GOLD_TEXT) -> void:
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
 	if msg == "":
 		toast_box.visible = false
 		return
+	var boss_vis: bool = (hud_boss_wrap != null and hud_boss_wrap.visible)
+	var top_y: float = 104.0 if boss_vis else 66.0
+	toast_box.offset_top = top_y
+	toast_box.offset_bottom = top_y + 48.0
 	toast_label.text = msg
 	toast_label.add_theme_color_override("font_color", INK_DARK)
 	toast_box.visible = true
-	var tw: Tween = create_tween()
-	tw.tween_interval(2.2)
-	tw.tween_callback(func () -> void:
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(2.2)
+	_toast_tween.tween_callback(func () -> void:
 		toast_box.visible = false
+	)
+
+func _show_wave_banner(wave_num: int, boss_id: String, is_dual: bool) -> void:
+	if hud_wave_banner == null:
+		return
+	if _wave_banner_tween != null and _wave_banner_tween.is_valid():
+		_wave_banner_tween.kill()
+	var is_abyss: bool = is_dual or wave_num > 30
+	hud_wave_banner.add_theme_stylebox_override("panel", _make_abyss_parchment_style(14, 6) if is_abyss else _make_parchment_style(true, 14, 6))
+	if boss_id != "" and GameData.ENEMIES.has(boss_id):
+		var bname: String = I18n.pick(GameData.ENEMIES[boss_id], "name")
+		hud_wave_banner_title.text = I18n.tf("banner_boss_fmt", [wave_num, bname])
+		var sub_k: String = "banner_boss_sub_dual" if is_dual else ("banner_boss_sub_lich" if boss_id == "lich_lord" else "banner_boss_sub_gen")
+		hud_wave_banner_sub.text = I18n.t(sub_k)
+		var btex: Texture2D = _foe_portrait(boss_id)
+		if hud_wave_banner_icon != null:
+			hud_wave_banner_icon.texture = btex
+			hud_wave_banner_icon.visible = btex != null
+	else:
+		hud_wave_banner_title.text = I18n.t("banner_endless_start")
+		hud_wave_banner_sub.text = I18n.t("banner_endless_sub")
+		if hud_wave_banner_icon != null:
+			hud_wave_banner_icon.visible = false
+	hud_wave_banner_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42) if is_abyss else INK_RED)
+	hud_wave_banner_sub.add_theme_color_override("font_color", CREAM_TEXT if is_abyss else INK_DARK)
+	hud_wave_banner.visible = true
+	hud_wave_banner.modulate.a = 0.0
+	hud_wave_banner.pivot_offset = hud_wave_banner.size * 0.5
+	hud_wave_banner.scale = Vector2(0.88, 0.88)
+	_wave_banner_tween = create_tween()
+	_wave_banner_tween.set_parallel(true)
+	_wave_banner_tween.tween_property(hud_wave_banner, "modulate:a", 1.0, 0.22)
+	_wave_banner_tween.tween_property(hud_wave_banner, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_wave_banner_tween.chain().tween_interval(2.0)
+	_wave_banner_tween.tween_property(hud_wave_banner, "modulate:a", 0.0, 0.28)
+	_wave_banner_tween.tween_callback(func () -> void:
+		if hud_wave_banner != null:
+			hud_wave_banner.visible = false
 	)
 
 func _show_lobby() -> void:
@@ -1198,7 +1249,7 @@ func _rebuild_lobby_ui() -> void:
 	page_pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	page_pill.offset_left = -108.0
 	page_pill.offset_right = 108.0
-	page_pill.offset_top = -float(sb_bot + (92 if compact_h else 130))
+	page_pill.offset_top = -float(sb_bot + (98 if compact_h else 136))
 	page_pill.offset_bottom = -float(sb_bot + (58 if compact_h else 92))
 	page_pill.add_theme_stylebox_override("panel", _make_ivory_pill_style(12, 4, false))
 	lobby_layer.add_child(page_pill)
@@ -1212,7 +1263,7 @@ func _rebuild_lobby_ui() -> void:
 		var is_cur: bool = (tier == selected_chapter)
 		var dot_b: Button = Button.new()
 		dot_b.text = str(tier + 1)
-		dot_b.custom_minimum_size = Vector2(30.0, 28.0)
+		dot_b.custom_minimum_size = Vector2(36.0, 34.0)
 		dot_b.add_theme_font_size_override("font_size", 13)
 		if is_cur:
 			dot_b.add_theme_color_override("font_color", Color.WHITE)
@@ -1367,8 +1418,8 @@ func _rebuild_lobby_ui() -> void:
 
 	if GameData.max_ascension_unlocked > 0:
 		var asc_txt: String = I18n.t("asc_normal") if GameData.selected_ascension == 0 else ("❂ T%d" % GameData.selected_ascension)
-		var asc_b: Button = _make_btn(asc_txt, Vector2(74.0, 32.0), Color(0.68, 0.24, 0.20), 11)
-		asc_b.custom_minimum_size = Vector2(74.0, 32.0)
+		var asc_b: Button = _make_btn(asc_txt, Vector2(78.0, 36.0), Color(0.68, 0.24, 0.20), 11)
+		asc_b.custom_minimum_size = Vector2(78.0, 36.0)
 		asc_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
 			GameData.selected_ascension = (GameData.selected_ascension + 1) % (GameData.max_ascension_unlocked + 1)
@@ -1443,8 +1494,9 @@ func _rebuild_lobby_ui() -> void:
 	side_pills.add_theme_constant_override("separation", 5)
 	mid_info.add_child(side_pills)
 
-	var vault_b: Button = _make_ivory_round_btn("🪙 %s %d/2" % [I18n.t("vault_short"), GameData.vault_tickets], 30.0, 11)
-	vault_b.custom_minimum_size = Vector2(106.0, 30.0)
+	var sp_h: float = 36.0 if compact_h else 40.0
+	var vault_b: Button = _make_ivory_round_btn("🪙 %s %d/2" % [I18n.t("vault_short"), GameData.vault_tickets], sp_h, 11)
+	vault_b.custom_minimum_size = Vector2(108.0, sp_h)
 	vault_b.disabled = GameData.vault_tickets <= 0
 	vault_b.pressed.connect(func () -> void:
 		if GameData.vault_tickets > 0:
@@ -1453,14 +1505,20 @@ func _rebuild_lobby_ui() -> void:
 			AudioManager.play_sfx("coin")
 			_enter_battle(selected_chapter, false, true)
 	)
+	_attach_press_bounce(vault_b)
 	side_pills.add_child(vault_b)
 
-	var mut_b: Button = _make_ivory_round_btn("☠ %s (%d)" % [I18n.t("affix_short"), GameData.active_mutators.size()], 30.0, 11)
-	mut_b.custom_minimum_size = Vector2(106.0, 30.0)
+	var mut_b: Button = _make_ivory_round_btn("☠ %s (%d)" % [I18n.t("affix_short"), GameData.active_mutators.size()], sp_h, 11)
+	mut_b.custom_minimum_size = Vector2(108.0, sp_h)
+	if GameData.active_mutators.size() > 0:
+		mut_b.add_theme_color_override("font_color", INK_RED)
+		mut_b.add_theme_stylebox_override("normal", _make_style(Color(0.98, 0.86, 0.82, 0.98), INK_RED, 16, 2, 10, 4))
+		mut_b.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.91, 0.87, 1.0), INK_RED, 16, 2, 10, 4))
 	mut_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_open_mutator_modal()
 	)
+	_attach_press_bounce(mut_b)
 	side_pills.add_child(mut_b)
 
 	# Bottom Primary CTA Row: Prominent PLAY + CONTINUE / ENDLESS
@@ -1810,6 +1868,45 @@ func _rebuild_battle_hud() -> void:
 	_style_outlined_label(hud_boss_cast_badge, 12, Color(1.0, 0.90, 0.36), 3)
 	hud_boss_cast_badge.visible = false
 	boss_inner.add_child(hud_boss_cast_badge)
+
+	# Boss Arrival & Endless Milestone Parchment Banner
+	hud_wave_banner = PanelContainer.new()
+	hud_wave_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	var hud_vp: Vector2 = get_viewport().get_visible_rect().size
+	var wb_hw: float = minf(195.0, hud_vp.x * 0.5 - 80.0)
+	hud_wave_banner.offset_left = -wb_hw
+	hud_wave_banner.offset_right = wb_hw
+	hud_wave_banner.offset_top = float(st_top + (100 if hud_vp.y < 480.0 else 102))
+	hud_wave_banner.offset_bottom = float(st_top + (138 if hud_vp.y < 480.0 else 148))
+	hud_wave_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_wave_banner.visible = false
+	battle_layer.add_child(hud_wave_banner)
+	var wb_hb: HBoxContainer = HBoxContainer.new()
+	wb_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	wb_hb.add_theme_constant_override("separation", 10)
+	wb_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_wave_banner.add_child(wb_hb)
+	hud_wave_banner_icon = TextureRect.new()
+	hud_wave_banner_icon.custom_minimum_size = Vector2(32.0, 32.0)
+	hud_wave_banner_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hud_wave_banner_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hud_wave_banner_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wb_hb.add_child(hud_wave_banner_icon)
+	var wb_vb: VBoxContainer = VBoxContainer.new()
+	wb_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	wb_vb.add_theme_constant_override("separation", 1)
+	wb_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wb_hb.add_child(wb_vb)
+	hud_wave_banner_title = Label.new()
+	hud_wave_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_wave_banner_title.add_theme_font_size_override("font_size", 14)
+	hud_wave_banner_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wb_vb.add_child(hud_wave_banner_title)
+	hud_wave_banner_sub = Label.new()
+	hud_wave_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_wave_banner_sub.add_theme_font_size_override("font_size", 11)
+	hud_wave_banner_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wb_vb.add_child(hud_wave_banner_sub)
 
 	# Aiming Ivory Banner
 	hud_aim_banner = Label.new()
@@ -2429,8 +2526,8 @@ func _refresh_live_counters() -> void:
 		hud_boss_btn.icon = _foe_portrait(str(boss["id"]))
 		hud_boss_btn.text = "%s  %d%% (%d / %d)" % [I18n.pick(bmeta, "name"), int(round(ratio)), int(boss["hp"]), int(boss["max_hp"])]
 		var cast_cd: float = float(boss.get("cast_cd", 999.0))
-		var is_seal_boss: bool = (str(boss["id"]) == "lich_lord" or bool(boss.get("dual_affix", false)))
-		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.0 and is_seal_boss)
+		var is_wave_boss: bool = (not bool(boss.get("bounty_boss", false)) and not bool(boss.get("xp_boss", false)))
+		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.0 and is_wave_boss)
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = casting_soon
 			if casting_soon:
@@ -3153,10 +3250,13 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 
 		if arena.can_star_break(pad_idx):
 			var scost: int = arena.star_break_cost(pad_idx)
-			var sb_btn: Button = _make_btn("%s +1  (%dG)" % [I18n.t("star_break"), scost], Vector2(240.0, 54.0), Color(0.62, 0.42, 0.12), 16)
-			sb_btn.disabled = arena.gold < scost
+			var hcost: int = arena.star_break_hammer_cost(pad_idx)
+			var use_h: bool = arena.hammers >= hcost
+			var sb_txt: String = "%s +1  (⚒%d)" % [I18n.t("star_break"), hcost] if use_h else "%s +1  (%dG)" % [I18n.t("star_break"), scost]
+			var sb_btn: Button = _make_btn(sb_txt, Vector2(240.0, 54.0), Color(0.22, 0.56, 0.30) if use_h else Color(0.62, 0.42, 0.12), 16)
+			sb_btn.disabled = (not use_h) and arena.gold < scost
 			sb_btn.pressed.connect(func () -> void:
-				if arena.star_break_tower(pad_idx):
+				if arena.star_break_tower(pad_idx, use_h):
 					_open_pad_dialog(pad_idx)
 			)
 			rvb.add_child(sb_btn)
@@ -3330,6 +3430,7 @@ func _count_battle_relics() -> int:
 func _open_relic_modal(options: Array) -> void:
 	_active_pad_dialog_idx = -1
 	var vb: VBoxContainer = _create_modal_card(I18n.t("relic_pick_title"), Vector2(1020.0, 470.0), false)
+	var compact_rel: bool = get_viewport().get_visible_rect().size.y < 480.0
 	var hb: HBoxContainer = HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 16)
 	hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3342,10 +3443,12 @@ func _open_relic_modal(options: Array) -> void:
 		var tome: PanelContainer = PanelContainer.new()
 		tome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tome.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var rpad_x: int = 10 if compact_rel else 16
+		var rpad_y: int = 8 if compact_rel else 14
 		if is_ab:
-			tome.add_theme_stylebox_override("panel", _make_abyss_parchment_style(16, 14))
+			tome.add_theme_stylebox_override("panel", _make_abyss_parchment_style(rpad_x, rpad_y))
 		else:
-			tome.add_theme_stylebox_override("panel", _make_parchment_style(true, 16, 14))
+			tome.add_theme_stylebox_override("panel", _make_parchment_style(true, rpad_x, rpad_y))
 		hb.add_child(tome)
 
 		var cvb: VBoxContainer = VBoxContainer.new()
@@ -3372,12 +3475,14 @@ func _open_relic_modal(options: Array) -> void:
 		var med_center: CenterContainer = CenterContainer.new()
 		cvb.add_child(med_center)
 
+		var disc_sz: float = 64.0 if compact_rel else 96.0
+		var disc_rad: int = 32 if compact_rel else 48
 		var aura_disc: PanelContainer = PanelContainer.new()
-		aura_disc.custom_minimum_size = Vector2(96.0, 96.0)
+		aura_disc.custom_minimum_size = Vector2(disc_sz, disc_sz)
 		if is_ab:
-			aura_disc.add_theme_stylebox_override("panel", _make_style(Color(0.32, 0.08, 0.16, 0.72), Color(0.96, 0.32, 0.36, 0.9), 48, 2, 6, 6))
+			aura_disc.add_theme_stylebox_override("panel", _make_style(Color(0.32, 0.08, 0.16, 0.72), Color(0.96, 0.32, 0.36, 0.9), disc_rad, 2, 4, 4))
 		else:
-			aura_disc.add_theme_stylebox_override("panel", _make_style(Color(0.96, 0.84, 0.46, 0.42), Color(0.82, 0.58, 0.18, 0.85), 48, 2, 6, 6))
+			aura_disc.add_theme_stylebox_override("panel", _make_style(Color(0.96, 0.84, 0.46, 0.42), Color(0.82, 0.58, 0.18, 0.85), disc_rad, 2, 4, 4))
 		med_center.add_child(aura_disc)
 
 		var r_tex_path: String = "res://assets/ui/kr2_relic_abyss.png" if is_ab else "res://assets/ui/kr2_relic_blessing.png"
@@ -3386,7 +3491,8 @@ func _open_relic_modal(options: Array) -> void:
 			r_tex = _get_tex("res://assets/ui/crest_gold.png")
 		if r_tex != null:
 			var ic_wrap: CenterContainer = CenterContainer.new()
-			ic_wrap.add_child(_make_icon_rect(r_tex, Vector2(84.0, 84.0)))
+			var ic_sz: float = 54.0 if compact_rel else 84.0
+			ic_wrap.add_child(_make_icon_rect(r_tex, Vector2(ic_sz, ic_sz)))
 			aura_disc.add_child(ic_wrap)
 
 		var nl: Label = Label.new()
@@ -3455,10 +3561,19 @@ func _open_pause_modal() -> void:
 	var vb: VBoxContainer = _create_modal_card(I18n.t("pause_btn"), Vector2(640.0, 500.0), true)
 	_add_close_header_btn(vb)
 
+	var p_sc: ScrollContainer = ScrollContainer.new()
+	p_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(p_sc)
+	var p_body: VBoxContainer = VBoxContainer.new()
+	p_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p_body.add_theme_constant_override("separation", 8)
+	p_sc.add_child(p_body)
+
 	# Top Battlefield Situation Parchment Box
 	var sit_card: PanelContainer = PanelContainer.new()
 	sit_card.add_theme_stylebox_override("panel", _make_parchment_style(true, 16, 10))
-	vb.add_child(sit_card)
+	p_body.add_child(sit_card)
 
 	var sit_vb: VBoxContainer = VBoxContainer.new()
 	sit_vb.add_theme_constant_override("separation", 6)
@@ -3526,7 +3641,7 @@ func _open_pause_modal() -> void:
 	# 3-Button Tactical Camera Zoom Bar
 	var z_row: HBoxContainer = HBoxContainer.new()
 	z_row.add_theme_constant_override("separation", 10)
-	vb.add_child(z_row)
+	p_body.add_child(z_row)
 
 	var z_out: Button = _make_btn("🔍 －", Vector2(140.0, 48.0), Color(0.46, 0.30, 0.16), 15)
 	z_out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3560,8 +3675,7 @@ func _open_pause_modal() -> void:
 	sw_grid.columns = 2
 	sw_grid.add_theme_constant_override("h_separation", 10)
 	sw_grid.add_theme_constant_override("v_separation", 8)
-	sw_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(sw_grid)
+	p_body.add_child(sw_grid)
 
 	var bgm_on: bool = AudioManager.bgm_enabled
 	var bgm_b: Button = _make_btn("%s: %s" % [I18n.t("bgm_toggle"), "ON" if bgm_on else "OFF"], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if bgm_on else Color(0.36, 0.24, 0.14), 14)
@@ -3607,7 +3721,7 @@ func _open_pause_modal() -> void:
 	if arena.has_method("set_biome_quality"):
 		var quality_key := ["field_fx_off", "field_fx_light", "field_fx_high"][_field_quality] as String
 		var quality_b := _make_btn(I18n.tf("field_fx_level", [I18n.t(quality_key)]),
-			Vector2(220.0, 42.0), Color(0.25, 0.42, 0.63), 14)
+			Vector2(220.0, 46.0), Color(0.25, 0.42, 0.63), 14)
 		quality_b.name = "BiomeQuality"
 		quality_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		quality_b.tooltip_text = I18n.t("field_fx_hint")
@@ -3616,7 +3730,7 @@ func _open_pause_modal() -> void:
 			_cycle_field_quality()
 			_open_pause_modal()
 		)
-		sw_grid.add_child(quality_b)
+		p_body.add_child(quality_b)
 
 	# Bottom Wide Action Row
 	var bot_hb: HBoxContainer = HBoxContainer.new()
@@ -3661,10 +3775,11 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	elif kind == "vault_done":
 		title_key = "vault_settle_title"
 	var vb: VBoxContainer = _create_modal_card(I18n.t(title_key), Vector2(840.0, 520.0), false)
+	var compact_settle: bool = get_viewport().get_visible_rect().size.y < 480.0
 
 	# Top Heraldic Crest Showcase Plaque
 	var crest_stage: PanelContainer = PanelContainer.new()
-	crest_stage.custom_minimum_size = Vector2(0.0, 140.0)
+	crest_stage.custom_minimum_size = Vector2(0.0, 92.0 if compact_settle else 140.0)
 	if is_defeat:
 		crest_stage.add_theme_stylebox_override("panel", _make_abyss_parchment_style(18, 10))
 	else:
@@ -3727,7 +3842,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		main_crest_tex = _get_tex("res://assets/ui/crest_gold.png")
 	if main_crest_tex != null:
 		var c_wrap: CenterContainer = CenterContainer.new()
-		c_wrap.add_child(_make_icon_rect(main_crest_tex, Vector2(204.0, 122.0)))
+		c_wrap.add_child(_make_icon_rect(main_crest_tex, Vector2(144.0, 86.0) if compact_settle else Vector2(204.0, 122.0)))
 		crest_hb.add_child(c_wrap)
 
 	# Right Wing Stage / Wave Summary
@@ -3769,11 +3884,19 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		_style_outlined_label(cp_now, 14, Color(0.66, 1.0, 0.70), 3)
 		right_wing.add_child(cp_now)
 
+	var set_sc: ScrollContainer = ScrollContainer.new()
+	set_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	set_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(set_sc)
+	var set_body: VBoxContainer = VBoxContainer.new()
+	set_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	set_body.add_theme_constant_override("separation", 8)
+	set_sc.add_child(set_body)
+
 	# Middle 4 Illustrated Loot Spoil Cards
 	var spoils_hb: HBoxContainer = HBoxContainer.new()
 	spoils_hb.add_theme_constant_override("separation", 12)
-	spoils_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(spoils_hb)
+	set_body.add_child(spoils_hb)
 
 	var spoil_defs: Array = [
 		["res://assets/sprites/loot/loot_rune.png", I18n.t("loot_souls_name"), "◈ +%d" % int(summary.get("souls", 0)), INK_PURPLE],
@@ -3796,7 +3919,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		var s_tex: Texture2D = _get_tex(str(sd[0]))
 		if s_tex != null:
 			var sc: CenterContainer = CenterContainer.new()
-			sc.add_child(_make_icon_rect(s_tex, Vector2(46.0, 46.0)))
+			sc.add_child(_make_icon_rect(s_tex, Vector2(32.0, 32.0) if compact_settle else Vector2(46.0, 46.0)))
 			svb.add_child(sc)
 
 		var snl: Label = Label.new()
@@ -3813,12 +3936,87 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		svl.add_theme_color_override("font_color", sd[3])
 		svb.add_child(svl)
 
+	# Damage Contribution Breakdown Bar
+	var total_dmg: float = float(summary.get("total_dmg", 0.0))
+	var dmg_list: Array = summary.get("damage_breakdown", [])
+	if total_dmg > 0.0 and not dmg_list.is_empty():
+		var dmg_card: PanelContainer = PanelContainer.new()
+		dmg_card.add_theme_stylebox_override("panel", _make_parchment_style(false, 12, 8))
+		set_body.add_child(dmg_card)
+		var dvb_s: VBoxContainer = VBoxContainer.new()
+		dvb_s.add_theme_constant_override("separation", 6)
+		dmg_card.add_child(dvb_s)
+		var dhdr: HBoxContainer = HBoxContainer.new()
+		dvb_s.add_child(dhdr)
+		var dhl: Label = Label.new()
+		dhl.text = I18n.t("settle_dmg_hdr")
+		dhl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dhl.add_theme_font_size_override("font_size", 13)
+		dhl.add_theme_color_override("font_color", INK_DARK)
+		dhdr.add_child(dhl)
+		var dtot_s: String = ("%.1fk" % (total_dmg / 1000.0)) if total_dmg >= 1000.0 else str(int(round(total_dmg)))
+		var dtr: Label = Label.new()
+		dtr.text = "⚔ %s" % dtot_s
+		dtr.add_theme_font_size_override("font_size", 13)
+		dtr.add_theme_color_override("font_color", INK_RED)
+		dhdr.add_child(dtr)
+		var bar_trough: PanelContainer = PanelContainer.new()
+		bar_trough.custom_minimum_size = Vector2(0.0, 14.0)
+		bar_trough.add_theme_stylebox_override("panel", _make_style(Color(0.24, 0.15, 0.08, 0.92), GOLD_TRIM, 6, 1, 2, 2))
+		dvb_s.add_child(bar_trough)
+		var bar_hb: HBoxContainer = HBoxContainer.new()
+		bar_hb.add_theme_constant_override("separation", 2)
+		bar_trough.add_child(bar_hb)
+		var leg_flow: HFlowContainer = HFlowContainer.new()
+		leg_flow.add_theme_constant_override("h_separation", 12)
+		leg_flow.add_theme_constant_override("v_separation", 3)
+		dvb_s.add_child(leg_flow)
+		var seg_cols: Array[Color] = [Color(0.86, 0.34, 0.22), Color(0.22, 0.62, 0.86), Color(0.76, 0.56, 0.16), Color(0.46, 0.40, 0.34)]
+		for di in range(dmg_list.size()):
+			var de: Dictionary = dmg_list[di]
+			var dval: float = float(de.get("dmg", 0.0))
+			var share: float = clampf(dval / total_dmg, 0.0, 1.0)
+			var scol: Color = seg_cols[mini(di, seg_cols.size() - 1)]
+			var seg: ColorRect = ColorRect.new()
+			seg.color = scol
+			seg.custom_minimum_size = Vector2(4.0, 8.0)
+			seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			seg.size_flags_stretch_ratio = maxf(0.04, share)
+			bar_hb.add_child(seg)
+			var eid_s: String = str(de.get("id", "other"))
+			var ename: String = I18n.t("settle_dmg_other")
+			if eid_s == "hero":
+				var hid_s: String = str(de.get("hero_id", GameData.selected_hero))
+				ename = I18n.pick(GameData.HEROES.get(hid_s, GameData.HEROES.blademaster), "name")
+			elif eid_s == "skills":
+				ename = I18n.t("skill_thunder")
+			elif bool(de.get("is_mythic", false)) and GameData.MYTHIC_TOWERS.has(eid_s):
+				ename = I18n.pick(GameData.MYTHIC_TOWERS[eid_s], "name")
+			elif GameData.TOWERS.has(eid_s):
+				ename = I18n.pick(GameData.TOWERS[eid_s], "name")
+			var dval_s: String = ("%.1fk" % (dval / 1000.0)) if dval >= 1000.0 else str(int(round(dval)))
+			var dk: int = int(de.get("kills", 0))
+			var leg_hb: HBoxContainer = HBoxContainer.new()
+			leg_hb.add_theme_constant_override("separation", 4)
+			var sw_r: ColorRect = ColorRect.new()
+			sw_r.color = scol
+			sw_r.custom_minimum_size = Vector2(8.0, 8.0)
+			sw_r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			leg_hb.add_child(sw_r)
+			var leg_l: Label = Label.new()
+			var k_suf: String = (" · " + I18n.tf("settle_kills_fmt", [dk])) if dk > 0 else ""
+			leg_l.text = "%s %d%% (%s%s)" % [ename, int(round(share * 100.0)), dval_s, k_suf]
+			leg_l.add_theme_font_size_override("font_size", 11)
+			leg_l.add_theme_color_override("font_color", INK_DARK)
+			leg_hb.add_child(leg_l)
+			leg_flow.add_child(leg_hb)
+
 	# Highlighted Bonus Gem Banner (if dropped)
 	var bonus_gem_str: String = str(summary.get("bonus_gem", ""))
 	if bonus_gem_str != "":
 		var bg_card: PanelContainer = PanelContainer.new()
 		bg_card.add_theme_stylebox_override("panel", _make_parchment_style(true, 16, 8))
-		vb.add_child(bg_card)
+		set_body.add_child(bg_card)
 
 		var bg_hb: HBoxContainer = HBoxContainer.new()
 		bg_hb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -4393,8 +4591,10 @@ func _open_gem_workshop_modal() -> void:
 		)
 		anvil_hb.add_child(lb)
 
-		var rf_b: Button = _make_btn(I18n.t("reforge_gem"), Vector2(152.0, 48.0), Color(0.22, 0.46, 0.74), 13)
-		rf_b.disabled = is_lck or GameData.stardust < 40
+		var rf_g: Dictionary = GemSystem.get_gem_by_uid(_selected_gem_uid)
+		var rf_cost: int = GemSystem.get_reforge_cost(int(rf_g.get("rarity", 0)))
+		var rf_b: Button = _make_btn("%s (%d★)" % [I18n.t("reforge_gem"), rf_cost], Vector2(156.0, 48.0), Color(0.22, 0.46, 0.74), 13)
+		rf_b.disabled = is_lck or GameData.stardust < rf_cost
 		rf_b.pressed.connect(func () -> void:
 			if GemSystem.reforge_gem(_selected_gem_uid):
 				AudioManager.play_sfx("upgrade")
@@ -5150,9 +5350,18 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	var sel_seen: bool = bool(GameData.codex_seen.get(_selected_codex_eid, false))
 	var sel_clm: bool = bool(GameData.codex_claimed.get(_selected_codex_eid, false))
 
+	var d_sc: ScrollContainer = ScrollContainer.new()
+	d_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	d_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dvb.add_child(d_sc)
+	var d_body: VBoxContainer = VBoxContainer.new()
+	d_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d_body.add_theme_constant_override("separation", 8)
+	d_sc.add_child(d_body)
+
 	var prof_hb: HBoxContainer = HBoxContainer.new()
 	prof_hb.add_theme_constant_override("separation", 12)
-	dvb.add_child(prof_hb)
+	d_body.add_child(prof_hb)
 
 	var vig: PanelContainer = PanelContainer.new()
 	vig.custom_minimum_size = Vector2(114.0, 114.0)
@@ -5219,7 +5428,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	st_grid.columns = 2
 	st_grid.add_theme_constant_override("h_separation", 8)
 	st_grid.add_theme_constant_override("v_separation", 6)
-	dvb.add_child(st_grid)
+	d_body.add_child(st_grid)
 
 	var c_stats: Array = [
 		[I18n.t("codex_hp"), str(int(sel_em["hp"])) if sel_seen else "???", INK_RED],
@@ -5251,12 +5460,11 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 
 	# Tactical Counter Hint Scroll Inset
 	var hint_box: PanelContainer = PanelContainer.new()
-	hint_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hint_box.add_theme_stylebox_override("panel", _make_style(Color(0.86, 0.77, 0.58, 0.52), Color(0.58, 0.40, 0.18, 0.72), 8, 1, 12, 8))
-	dvb.add_child(hint_box)
+	d_body.add_child(hint_box)
 
 	var hint_vb: VBoxContainer = VBoxContainer.new()
-	hint_vb.add_theme_constant_override("separation", 4)
+	hint_vb.add_theme_constant_override("separation", 5)
 	hint_box.add_child(hint_vb)
 
 	var hh_l: Label = Label.new()
@@ -5264,6 +5472,41 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	hh_l.add_theme_font_size_override("font_size", 13)
 	hh_l.add_theme_color_override("font_color", INK_PURPLE)
 	hint_vb.add_child(hh_l)
+
+	var counter_flow: HFlowContainer = HFlowContainer.new()
+	counter_flow.add_theme_constant_override("h_separation", 5)
+	counter_flow.add_theme_constant_override("v_separation", 4)
+	hint_vb.add_child(counter_flow)
+	var c_pills: Array = []
+	if not sel_seen:
+		c_pills.append(["???", INK_MID])
+	else:
+		if bool(sel_em.get("ice_seal", false)):
+			c_pills.append([I18n.t("counter_thunder_interrupt"), Color(0.74, 0.48, 0.08)])
+			c_pills.append([I18n.t("counter_shield_break"), INK_BLUE])
+		elif bool(sel_em.get("boss", false)) and not bool(sel_em.get("bounty_boss", false)) and not bool(sel_em.get("xp_boss", false)):
+			c_pills.append([I18n.t("counter_thunder_interrupt"), Color(0.74, 0.48, 0.08)])
+		if float(sel_em.get("regen", 0.0)) > 0.0:
+			c_pills.append([I18n.t("counter_anti_heal"), INK_GREEN])
+		if float(sel_em.get("armor", 0.0)) >= 6.0:
+			c_pills.append([I18n.t("counter_armor_pen"), INK_RED])
+		if bool(sel_em.get("flying", false)):
+			c_pills.append([I18n.t("counter_anti_air"), INK_BLUE])
+		if float(sel_em.get("evasion", 0.0)) > 0.0:
+			c_pills.append([I18n.t("counter_freeze_lock"), Color(0.14, 0.52, 0.68)])
+		if bool(sel_em.get("bounty_boss", false)) or bool(sel_em.get("xp_boss", false)):
+			c_pills.append([I18n.t("counter_burst"), Color(0.70, 0.38, 0.04)])
+		if c_pills.is_empty():
+			c_pills.append([I18n.t("counter_aoe_splash"), INK_MID])
+	for cp in c_pills.slice(0, 3):
+		var cp_box: PanelContainer = PanelContainer.new()
+		cp_box.add_theme_stylebox_override("panel", _make_style(Color(0.96, 0.91, 0.78, 0.96), cp[1], 7, 2, 8, 2))
+		var cp_l: Label = Label.new()
+		cp_l.text = str(cp[0])
+		cp_l.add_theme_font_size_override("font_size", 11)
+		cp_l.add_theme_color_override("font_color", cp[1])
+		cp_box.add_child(cp_l)
+		counter_flow.add_child(cp_box)
 
 	var hd_l: Label = Label.new()
 	hd_l.text = I18n.t("codex_hint_" + _selected_codex_eid) if sel_seen else I18n.t("codex_unseen_hint")

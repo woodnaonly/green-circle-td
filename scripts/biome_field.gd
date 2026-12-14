@@ -9,6 +9,8 @@ var elapsed := 0.0
 var _chapter := -1
 var _paint := ShaderMaterial.new()
 var _paper_light: Array[GradientTexture2D] = []
+var _tension := 0.0
+var _tension_vignette: Array[GradientTexture2D] = []
 
 func _init() -> void:
 	name = "BiomeField"
@@ -36,7 +38,11 @@ func place_tile(tile: Texture2D, view: Rect2, viewport_size: Vector2, span: floa
 	_paint.set_shader_parameter("tile_span", span)
 	_paint.set_shader_parameter("elapsed", elapsed)
 	_paint.set_shader_parameter("high_detail", quality == 2)
+	_paint.set_shader_parameter("tension", _tension)
 	return true
+
+func step_atmosphere(dt: float, target_tension: float) -> void:
+	_tension = move_toward(_tension, clampf(target_tension, 0.0, 1.0), dt * 0.85)
 
 # Draw sparse folded leaves in the existing world transform, before roads,
 # pedestals or actors. A fixed sequence means no use of the battle RNG.
@@ -112,3 +118,20 @@ func draw_paper_light(surface: CanvasItem, view_size: Vector2, chapter: int, qua
 			_paper_light.append(paper)
 	surface.draw_texture_rect(_paper_light[clampi(chapter, 0, 2)], Rect2(Vector2.ZERO, view_size),
 		false, Color(1.0, 1.0, 1.0, 0.57 if quality == 1 else 1.0))
+	if _tension > 0.02:
+		if _tension_vignette.is_empty():
+			for rim: Color in [Color(0.29, 0.07, 0.09, 0.26), Color(0.05, 0.16, 0.28, 0.28), Color(0.35, 0.08, 0.06, 0.30)]:
+				var tc := Gradient.new()
+				tc.offsets = PackedFloat32Array([0.0, 0.52, 1.0])
+				tc.colors = PackedColorArray([Color(rim, 0.0), Color(rim, 0.0), rim])
+				var tv := GradientTexture2D.new()
+				tv.gradient = tc
+				tv.width = 112
+				tv.height = 96
+				tv.fill = GradientTexture2D.FILL_RADIAL
+				tv.fill_from = Vector2(0.50, 0.52)
+				tv.fill_to = Vector2(1.0, 1.0)
+				_tension_vignette.append(tv)
+		var pulse_a: float = _tension * (0.88 + 0.12 * sin(elapsed * 2.6)) * (0.57 if quality == 1 else 1.0)
+		surface.draw_texture_rect(_tension_vignette[clampi(chapter, 0, 2)], Rect2(Vector2.ZERO, view_size),
+			false, Color(1.0, 1.0, 1.0, pulse_a))

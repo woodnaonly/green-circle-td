@@ -2,6 +2,17 @@ extends Node
 
 signal gems_updated
 
+const BONUS_CAPS: Dictionary = {
+	"frost_freeze": 0.24,
+	"cannon_stun": 0.22,
+	"frost_slow": 0.22,
+	"bounty_pct": 0.45,
+	"crit_rate": 0.45,
+	"range_pct": 0.35,
+	"armor_pen": 24.0,
+	"lightning_chain": 4.0
+}
+
 const TOWER_ORDER: Array[String] = ["archer", "frost", "poison", "cannon", "lightning", "aura"]
 
 const RARITY_NAMES: Dictionary = {
@@ -90,16 +101,14 @@ func roll_gem(rarity: int = -1, forced_tower: String = "") -> Dictionary:
 		else:
 			r = 4
 	r = clampi(r, 0, 4)
+	var slot_tower: String = forced_tower if forced_tower != "" else TOWER_ORDER[randi() % TOWER_ORDER.size()]
 	var candidates: Array[Dictionary] = []
 	for af in AFFIX_POOL:
-		if forced_tower == "" or str(af["tower"]) == forced_tower or str(af["tower"]) == "all":
+		if str(af["tower"]) == slot_tower or str(af["tower"]) == "all":
 			candidates.append(af)
 	if candidates.is_empty():
 		candidates = AFFIX_POOL.duplicate()
 	var picked: Dictionary = candidates[randi() % candidates.size()]
-	var slot_tower: String = forced_tower if forced_tower != "" else str(picked["tower"])
-	if slot_tower == "all" or slot_tower == "":
-		slot_tower = TOWER_ORDER[randi() % TOWER_ORDER.size()]
 	var val: float = float(picked["base"]) + float(picked["step"]) * float(r)
 	var gem: Dictionary = {
 		"uid": next_uid,
@@ -233,18 +242,48 @@ func auto_equip_best() -> int:
 	var equipped_count: int = 0
 	var max_s: int = max_slots_per_tower()
 	var pd: Dictionary = presets[active_preset]
+	var running_sums: Dictionary = {}
 	for tid in TOWER_ORDER:
 		var pool: Array[Dictionary] = []
 		for g in inventory:
 			if str(g.get("tower", "")) == tid:
 				pool.append(g)
 		pool.sort_custom(func (a: Dictionary, b: Dictionary) -> bool:
-			return int(a.get("rarity", 0)) > int(b.get("rarity", 0))
+			var ra: int = int(a.get("rarity", 0))
+			var rb: int = int(b.get("rarity", 0))
+			if ra != rb:
+				return ra > rb
+			return float(a.get("val", 0.0)) > float(b.get("val", 0.0))
 		)
 		var slots: Array = [0, 0]
+		var used_uids: Dictionary = {}
 		for si in range(min(max_s, pool.size())):
-			slots[si] = int(pool[si]["uid"])
-			equipped_count += 1
+			var best_g: Dictionary = {}
+			var best_score: float = -1.0
+			for cand in pool:
+				var cuid: int = int(cand.get("uid", 0))
+				if used_uids.has(cuid):
+					continue
+				var af_id: String = str(cand.get("affix", ""))
+				var cval: float = float(cand.get("val", 0.0))
+				var eff_ratio: float = 1.0
+				if BONUS_CAPS.has(af_id) and cval > 0.0:
+					var cur_s: float = float(running_sums.get(af_id, 0.0))
+					var cap_s: float = float(BONUS_CAPS[af_id])
+					var marg: float = maxf(0.0, minf(cap_s, cur_s + cval) - cur_s)
+					eff_ratio = marg / cval
+				var base_score: float = float(int(cand.get("rarity", 0)) + 1) * 10.0
+				var score: float = base_score * (0.25 + 0.75 * eff_ratio) if eff_ratio >= 0.5 else base_score * 0.40 * eff_ratio
+				if score > best_score:
+					best_score = score
+					best_g = cand
+			if not best_g.is_empty():
+				var buid: int = int(best_g["uid"])
+				used_uids[buid] = true
+				slots[si] = buid
+				var baf: String = str(best_g.get("affix", ""))
+				running_sums[baf] = float(running_sums.get(baf, 0.0)) + float(best_g.get("val", 0.0))
+				equipped_count += 1
 		pd[tid] = slots
 	gems_updated.emit()
 	GameData.save_data()
@@ -288,15 +327,19 @@ func merge_three_in_one() -> int:
 		GameData.save_data()
 	return merged_total
 
+func get_reforge_cost(rarity: int) -> int:
+	return 20 + clampi(rarity, 0, 4) * 15
+
 func reforge_gem(uid: int) -> bool:
 	var g: Dictionary = get_gem_by_uid(uid)
 	if g.is_empty() or bool(g.get("locked", false)):
 		return false
-	if GameData.stardust < 40:
-		return false
-	GameData.stardust -= 40
-	var t_id: String = str(g.get("tower", "archer"))
 	var r: int = int(g.get("rarity", 0))
+	var cost: int = get_reforge_cost(r)
+	if GameData.stardust < cost:
+		return false
+	GameData.stardust -= cost
+	var t_id: String = str(g.get("tower", "archer"))
 	var candidates: Array[Dictionary] = []
 	for af in AFFIX_POOL:
 		if (str(af["tower"]) == t_id or str(af["tower"]) == "all") and str(af["id"]) != str(g.get("affix", "")):
@@ -350,16 +393,6 @@ func compute_bonuses() -> Dictionary:
 				continue
 			var af_id: String = str(g.get("affix", "dmg_pct"))
 			b[af_id] = float(b.get(af_id, 0.0)) + float(g.get("val", 0.0))
-	const BONUS_CAPS: Dictionary = {
-		"frost_freeze": 0.24,
-		"cannon_stun": 0.22,
-		"frost_slow": 0.22,
-		"bounty_pct": 0.45,
-		"crit_rate": 0.45,
-		"range_pct": 0.35,
-		"armor_pen": 24.0,
-		"lightning_chain": 4.0
-	}
 	for cap_k in BONUS_CAPS.keys():
 		if b.has(cap_k):
 			b[cap_k] = minf(float(b[cap_k]), float(BONUS_CAPS[cap_k]))

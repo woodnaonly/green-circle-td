@@ -8,6 +8,7 @@ uniform float tile_span;
 uniform float elapsed;
 uniform int chapter;
 uniform bool high_detail;
+uniform float tension : hint_range(0.0, 1.0) = 0.0;
 varying vec3 tint;
 varying vec2 place;
 
@@ -31,8 +32,10 @@ void fragment() {
 		float molten = smoothstep(0.075, 0.50, ink.r - ink.b);
 		float flow = 0.5 + 0.5 * sin(dot(place, vec2(0.029, -0.041)) - elapsed * 1.60 + 0.46 * ripple);
 		float pulse = 0.5 + 0.5 * sin(1.13 * elapsed + place.x * 0.006);
-		ink += vec3(1.0, 0.53, 0.09) * molten * (0.043 + 0.084 * pulse + 0.138 * flow * flow);
-		ink += vec3(1.0, 0.88, 0.45) * molten * flow * flow * 0.09;
+		float lava_boost = 1.0 + 0.45 * tension;
+		ink += vec3(1.0, 0.53, 0.09) * molten * (0.043 + 0.084 * pulse + 0.138 * flow * flow) * lava_boost;
+		ink += vec3(1.0, 0.88, 0.45) * molten * flow * flow * 0.09 * lava_boost;
+		ink += vec3(0.055, 0.014, 0.0) * tension;
 	} else if (chapter == 1) {
 		ink = texture(TEXTURE, uv).rgb * tint;
 		// Long wisps curl over the snow, crossing the ground at two speeds.
@@ -45,9 +48,10 @@ void fragment() {
 		}
 		ink = mix(ink, vec3(0.37, 0.68, 0.88), 0.089 * (1.0 - frost));
 		ink = mix(ink, vec3(0.98, 1.0, 1.0), 0.24 * frost);
+		ink = mix(ink, ink * vec3(0.88, 0.96, 1.07), 0.26 * tension);
 		if (high_detail) {
 			float glint = pow(smoothstep(0.76, 1.0, sin(place.x * 0.17 + place.y * 0.13 + elapsed * 1.45)), 2.0);
-			ink += vec3(0.76, 0.94, 1.0) * glint * 0.14;
+			ink += vec3(0.76, 0.94, 1.0) * glint * 0.14 * (1.0 + 0.35 * tension);
 		}
 	} else {
 		ink = texture(TEXTURE, uv).rgb * tint;
@@ -63,6 +67,7 @@ void fragment() {
 			float breeze = smoothstep(0.35, 0.95, sin(dot(place, vec2(0.018, 0.031)) - elapsed * 1.15 + 0.5 * wind));
 			ink += vec3(0.042, 0.048, 0.012) * breeze;
 		}
+		ink = mix(ink, ink * vec3(1.03, 0.94, 0.86), 0.26 * tension);
 	}
 
 	COLOR = vec4(ink, 1.0);
