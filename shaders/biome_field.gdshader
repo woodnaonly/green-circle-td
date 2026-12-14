@@ -35,6 +35,7 @@ void fragment() {
 		float flow = 0.5 + 0.5 * sin(dot(place, vec2(0.029, -0.041)) - elapsed * 1.60 + 0.46 * ripple);
 		float pulse = 0.5 + 0.5 * sin(1.13 * elapsed + place.x * 0.006);
 		float lava_boost = 1.0 + 0.45 * tension;
+		ink *= mix(1.0, mix(0.95, 1.03, flow), 1.0 - molten);
 		ink += vec3(1.0, 0.53, 0.09) * molten * (0.043 + 0.084 * pulse + 0.138 * flow * flow) * lava_boost;
 		ink += vec3(1.0, 0.88, 0.45) * molten * flow * flow * 0.09 * lava_boost;
 		ink += vec3(0.055, 0.014, 0.0) * tension;
@@ -68,7 +69,8 @@ void fragment() {
 		if (high_detail) {
 			float breeze = smoothstep(0.35, 0.95, sin(dot(place, vec2(0.018, 0.031)) - elapsed * 1.15 + 0.5 * wind));
 			float paper_glint = pow(smoothstep(0.72, 1.0, sin(place.x * 0.095 - place.y * 0.082 + elapsed * 0.85)), 2.0);
-			ink += vec3(0.042, 0.048, 0.012) * breeze + vec3(0.055, 0.046, 0.022) * paper_glint;
+			float weave = sin(place.x * 0.24) * sin(place.y * 0.24) * sun * 0.018;
+			ink += vec3(0.042, 0.048, 0.012) * breeze + vec3(0.055, 0.046, 0.022) * paper_glint + vec3(0.030, 0.024, 0.012) * weave;
 		}
 		ink = mix(ink, ink * vec3(1.03, 0.94, 0.86), 0.26 * tension);
 	}

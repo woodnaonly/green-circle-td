@@ -5,6 +5,9 @@ extends Sprite2D
 const FIELD := preload("res://shaders/biome_field.gdshader")
 const LEAF := preload("res://assets/maps/wind_leaf.svg")
 var _leaf_uv := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
+var _leaf_quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+var _leaf_col := PackedColorArray([Color.WHITE])
+var _snow_glint := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 var elapsed := 0.0
 var _chapter := -1
 var _paint := ShaderMaterial.new()
@@ -73,9 +76,13 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 		var tip := Vector2.from_angle(sway * 0.88 + 0.45) * (8.0 + i % 4)
 		var rib := tip.orthogonal() * (0.46 + 0.17 * sin(seed_angle + cycle * TAU * 2.5))
 		var fade := smoothstep(0.0, 0.16, minf(cycle, 1.0 - cycle))
-		var dye := Color(1.0, 0.85, 0.60, 0.85 * fade) if i % 3 == 0 else Color(1, 1, 1, 0.84 * fade)
-		var quad := PackedVector2Array([center - tip - rib, center + tip - rib, center + tip + rib, center - tip + rib])
-		surface.draw_polygon(quad, PackedColorArray([dye]), _leaf_uv, LEAF)
+		surface.draw_circle(center + Vector2(6.0, 12.0), (5.0 + float(i % 3)) * 0.72, Color(0.11, 0.08, 0.04, 0.14 * fade))
+		_leaf_col[0] = Color(1.0, 0.85, 0.60, 0.85 * fade) if i % 3 == 0 else Color(1, 1, 1, 0.84 * fade)
+		_leaf_quad[0] = center - tip - rib
+		_leaf_quad[1] = center + tip - rib
+		_leaf_quad[2] = center + tip + rib
+		_leaf_quad[3] = center - tip + rib
+		surface.draw_polygon(_leaf_quad, _leaf_col, _leaf_uv, LEAF)
 
 func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) -> void:
 	if quality <= 0:
@@ -100,8 +107,11 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			surface.draw_circle(p, r, Color(0.86, 0.96, 1.0, 0.56 * fade))
 			if quality == 2 and (i % 3 == 0):
 				var sr := r * 1.65
-				var glint := PackedVector2Array([p + Vector2(0, -sr), p + Vector2(sr * 0.65, 0), p + Vector2(0, sr), p + Vector2(-sr * 0.65, 0)])
-				surface.draw_colored_polygon(glint, Color(0.96, 1.0, 1.0, 0.48 * fade))
+				_snow_glint[0] = p + Vector2(0.0, -sr)
+				_snow_glint[1] = p + Vector2(sr * 0.65, 0.0)
+				_snow_glint[2] = p + Vector2(0.0, sr)
+				_snow_glint[3] = p + Vector2(-sr * 0.65, 0.0)
+				surface.draw_colored_polygon(_snow_glint, Color(0.96, 1.0, 1.0, 0.48 * fade))
 	else:
 		for i in (14 if quality == 2 else 7):
 			var seed_a := float(i) * 2.39996

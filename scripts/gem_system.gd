@@ -86,7 +86,7 @@ func is_second_slot_unlocked() -> bool:
 func max_slots_per_tower() -> int:
 	return 2 if is_second_slot_unlocked() else 1
 
-func roll_gem(rarity: int = -1, forced_tower: String = "") -> Dictionary:
+func roll_gem(rarity: int = -1, forced_tower: String = "", emit_sig: bool = true) -> Dictionary:
 	var r: int = rarity
 	if r < 0:
 		var roll: float = randf()
@@ -120,7 +120,8 @@ func roll_gem(rarity: int = -1, forced_tower: String = "") -> Dictionary:
 	}
 	next_uid += 1
 	inventory.append(gem)
-	gems_updated.emit()
+	if emit_sig:
+		gems_updated.emit()
 	return gem
 
 func open_chest(is_gold: bool, count: int = 1) -> Array[Dictionary]:
@@ -160,7 +161,9 @@ func open_chest(is_gold: bool, count: int = 1) -> Array[Dictionary]:
 				r = 2
 			else:
 				r = 3
-		results.append(roll_gem(r))
+		results.append(roll_gem(r, "", false))
+	if not results.is_empty():
+		gems_updated.emit()
 	GameData.save_data()
 	return results
 
@@ -306,9 +309,21 @@ func merge_three_in_one() -> int:
 			if not buckets.has(key):
 				buckets[key] = []
 			(buckets[key] as Array).append(uid)
+		var cap_st: Dictionary = get_cap_status()
 		for key in buckets.keys():
 			var uids: Array = buckets[key]
 			if uids.size() >= 3:
+				uids.sort_custom(func (ua, ub) -> bool:
+					var ga: Dictionary = get_gem_by_uid(int(ua))
+					var gb: Dictionary = get_gem_by_uid(int(ub))
+					var afa: String = str(ga.get("affix", ""))
+					var afb: String = str(gb.get("affix", ""))
+					var sa: int = (2 if bool(cap_st.get(afa, {}).get("capped", false)) else 0) + (1 if BONUS_CAPS.has(afa) else 0)
+					var sb: int = (2 if bool(cap_st.get(afb, {}).get("capped", false)) else 0) + (1 if BONUS_CAPS.has(afb) else 0)
+					if sa != sb:
+						return sa > sb
+					return float(ga.get("val", 0.0)) < float(gb.get("val", 0.0))
+				)
 				var first_gem: Dictionary = get_gem_by_uid(int(uids[0]))
 				var t_id: String = str(first_gem.get("tower", "archer"))
 				var new_r: int = int(first_gem.get("rarity", 0)) + 1
@@ -318,7 +333,7 @@ func merge_three_in_one() -> int:
 					if not to_remove.has(int(g.get("uid", 0))):
 						next_inv.append(g)
 				inventory = next_inv
-				roll_gem(new_r, t_id)
+				roll_gem(new_r, t_id, false)
 				merged_total += 1
 				changed = true
 				break
@@ -363,11 +378,8 @@ func salvage_gem(uid: int) -> int:
 		return 0
 	if bool(g.get("locked", false)):
 		return 0
-	var act_pd: Dictionary = presets.get(active_preset, {})
-	for tk_chk in act_pd.keys():
-		for suid in act_pd[tk_chk]:
-			if int(suid) == uid:
-				return 0
+	if is_gem_equipped_anywhere(uid):
+		return 0
 	var dust: int = get_salvage_value(int(g.get("rarity", 0)))
 	for i in range(inventory.size()):
 		if int(inventory[i].get("uid", 0)) == uid:
@@ -452,6 +464,64 @@ func get_cap_status() -> Dictionary:
 		var c_val: float = float(BONUS_CAPS[k])
 		res[k] = {"raw": r_val, "cap": c_val, "capped": r_val >= c_val - 0.0005, "over": r_val > c_val + 0.0005}
 	return res
+
+func replace_overflow_gem(affix_id: String = "") -> Dictionary:
+	var cap_st: Dictionary = get_cap_status()
+	var target_af: String = affix_id
+	if target_af == "" or not bool(cap_st.get(target_af, {}).get("over", false)):
+		target_af = ""
+		for k in cap_st.keys():
+			if bool(cap_st[k].get("over", false)):
+				target_af = str(k)
+				break
+	if target_af == "":
+		return {"replaced": false, "affix": "", "tower": "", "old_uid": 0, "new_uid": 0}
+	var pd: Dictionary = presets.get(active_preset, {})
+	var max_s: int = max_slots_per_tower()
+	var worst_tid: String = ""
+	var worst_slot: int = -1
+	var worst_uid: int = 0
+	var worst_r: int = 999
+	var worst_val: float = 999999.0
+	for tid in TOWER_ORDER:
+		var slots: Array = pd.get(tid, [0, 0])
+		for si in range(min(max_s, slots.size())):
+			var uid: int = int(slots[si])
+			var g: Dictionary = get_gem_by_uid(uid)
+			if g.is_empty() or str(g.get("affix", "")) != target_af:
+				continue
+			var r: int = int(g.get("rarity", 0))
+			var v: float = float(g.get("val", 0.0))
+			if r < worst_r or (r == worst_r and v < worst_val):
+				worst_r = r
+				worst_val = v
+				worst_tid = tid
+				worst_slot = si
+				worst_uid = uid
+	if worst_uid <= 0:
+		return {"replaced": false, "affix": target_af, "tower": "", "old_uid": 0, "new_uid": 0}
+	var best_uid: int = 0
+	var best_score: float = -1.0
+	for cand in inventory:
+		var cuid: int = int(cand.get("uid", 0))
+		if cuid == worst_uid or str(cand.get("tower", "")) != worst_tid or is_gem_equipped_in_preset(cuid, active_preset):
+			continue
+		var caf: String = str(cand.get("affix", ""))
+		if caf == target_af:
+			continue
+		var cval: float = float(cand.get("val", 0.0))
+		if BONUS_CAPS.has(caf):
+			var cur_raw: float = float(cap_st.get(caf, {}).get("raw", 0.0))
+			if cur_raw + cval > float(BONUS_CAPS[caf]) + 0.0005:
+				continue
+		var sc: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 + cval * 10.0
+		if sc > best_score:
+			best_score = sc
+			best_uid = cuid
+	if best_uid > 0:
+		equip_gem(best_uid, worst_tid, worst_slot)
+		return {"replaced": true, "affix": target_af, "tower": worst_tid, "slot": worst_slot, "old_uid": worst_uid, "new_uid": best_uid}
+	return {"replaced": false, "affix": target_af, "tower": worst_tid, "slot": worst_slot, "old_uid": worst_uid, "new_uid": 0}
 
 func get_gem_combat_power() -> int:
 	var cp: float = 0.0

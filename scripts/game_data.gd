@@ -193,7 +193,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"plague_doom": {
 		"p1": "poison", "p2": "cannon", "cost": 920,
 		"name": "瘟疫末日巨炮", "name_tw": "瘟疫末日巨砲", "name_en": "Plague Doom Cannon",
-		"dmg": 360.0, "rate": 0.82, "range": 295.0,
+		"dmg": 395.0, "rate": 0.82, "range": 295.0,
 		"color": Color(0.68, 0.96, 0.24),
 		"sprite": "res://assets/sprites/towers/tower_plague_doom.png",
 		"desc": "剧毒+重炮合体：大范围腐蚀核爆+碎甲+14秒禁疗",

@@ -195,8 +195,8 @@ const DICT: Dictionary = {
 	"select_hero": {"zh_cn": "⚔ 出战", "zh_tw": "⚔ 出戰", "en": "⚔ Deploy"},
 	"star_up_hero": {"zh_cn": "★ 升星", "zh_tw": "★ 升星", "en": "★ Star Up"},
 	"anom_blood": {"zh_cn": "❂血月狂潮 (怪速+18% · 赏金+35%)", "zh_tw": "❂血月狂潮 (怪速+18% · 賞金+35%)", "en": "❂Blood Moon (+18% Spd · +35% Gold)"},
-	"anom_rift": {"zh_cn": "⚡时空裂隙 (技能与神塔攻速+25%)", "zh_tw": "⚡時空裂隙 (技能與神塔攻速+25%)", "en": "⚡Time Rift (+25% Tower & Skill Haste)"},
-	"anom_soul": {"zh_cn": "◈灵魂井喷 (击杀灵魂掉率翻倍 · 超载增伤)", "zh_tw": "◈靈魂井噴 (擊殺靈魂掉率翻倍 · 超載增傷)", "en": "◈Soul Surge (2x Soul Gain · Overdrive+)"},
+	"anom_rift": {"zh_cn": "⚡时空裂隙 (全军攻速+25% · Boss施法+22% · 精英+10%速)", "zh_tw": "⚡時空裂隙 (全軍攻速+25% · Boss施法+22% · 精英+10%速)", "en": "⚡Time Rift (+25% Haste · Boss Cast +22% · Elite +10% Spd)"},
+	"anom_soul": {"zh_cn": "◈灵魂井喷 (双倍魂晶 · 精英延超载+1.5s · 敌军+12%血/+2甲)", "zh_tw": "◈靈魂井噴 (雙倍魂晶 · 精英延超載+1.5s · 敵軍+12%血/+2甲)", "en": "◈Soul Surge (2x Souls · +1.5s Overdrive · Foes +12% HP/+2 Arm)"},
 	"rank_c": {"zh_cn": "⚔ 环阵守卫", "zh_tw": "⚔ 環陣守衛", "en": "⚔ Ring Defender"},
 	"rank_a": {"zh_cn": "🛡 深渊先锋", "zh_tw": "🛡 深淵先鋒", "en": "🛡 Abyss Vanguard"},
 	"rank_s": {"zh_cn": "⚡ 破界统帅", "zh_tw": "⚡ 破界統帥", "en": "⚡ Realm Breaker"},
@@ -350,7 +350,16 @@ const DICT: Dictionary = {
 	"holy_used_tip": {"zh_cn": "圣光救赎已消耗", "zh_tw": "聖光救贖已消耗", "en": "Holy Redemption Consumed"},
 	"holy_recharge_fmt": {"zh_cn": "圣光救赎已消耗（无尽 W%d 充能）", "zh_tw": "聖光救贖已消耗（無盡 W%d 充能）", "en": "Consumed (recharges at Endless W%d)"},
 	"settle_mod_asc_fmt": {"zh_cn": "❂ 飞升 T%d (+%d%%)", "zh_tw": "❂ 飛升 T%d (+%d%%)", "en": "❂ Ascension T%d (+%d%%)"},
-	"settle_mod_mut_fmt": {"zh_cn": "☠ 契约 ×%d (魂晶+%d%% · 星尘/钥匙+%d%%)", "zh_tw": "☠ 契約 ×%d (魂晶+%d%% · 星塵/鑰匙+%d%%)", "en": "☠ Pacts ×%d (Souls+%d%% · Dust/Keys+%d%%)"}
+	"settle_mod_mut_fmt": {"zh_cn": "☠ 契约 ×%d (魂晶+%d%% · 星尘/钥匙+%d%%)", "zh_tw": "☠ 契約 ×%d (魂晶+%d%% · 星塵/鑰匙+%d%%)", "en": "☠ Pacts ×%d (Souls+%d%% · Dust/Keys+%d%%)"},
+	"gem_equip_btn": {"zh_cn": "✦ 镶嵌", "zh_tw": "✦ 鑲嵌", "en": "✦ Socket"},
+	"gem_preview_empty_fmt": {"zh_cn": "→ 镶嵌至空槽 #%d", "zh_tw": "→ 鑲嵌至空槽 #%d", "en": "→ Socket into Empty #%d"},
+	"gem_preview_replace_fmt": {"zh_cn": "⇄ 替换: [%s] %s", "zh_tw": "⇄ 替換: [%s] %s", "en": "⇄ Replaces: [%s] %s"},
+	"gem_preview_cap_warn_fmt": {"zh_cn": "⚠ 超出上限 +%d%% 溢出", "zh_tw": "⚠ 超出上限 +%d%% 溢出", "en": "⚠ Cap +%d%% wasted"},
+	"gem_cap_auto_fixed_fmt": {"zh_cn": "⚡ 已自动替换溢出宝石 (%s)", "zh_tw": "⚡ 已自動替換溢出寶石 (%s)", "en": "⚡ Auto-replaced overflow gem (%s)"},
+	"fusion_consumes_fmt": {"zh_cn": "⇄ 消耗相邻 Lv.5 %s", "zh_tw": "⇄ 消耗相鄰 Lv.5 %s", "en": "⇄ Consumes Lv.5 %s"},
+	"mythic_dup_penalty_fmt": {"zh_cn": "⚠ 同名神话×%d 衰减至 %d%%", "zh_tw": "⚠ 同名神話×%d 衰減至 %d%%", "en": "⚠ Duplicate ×%d (%d%% DMG)"},
+	"overdrive_tip": {"zh_cn": "灵魂超载：+35%攻速 · +25%伤害 · 立即解冻并破盾（可叠加至16秒）", "zh_tw": "靈魂超載：+35%攻速 · +25%傷害 · 立即解凍並破盾（可疊加至16秒）", "en": "Soul Overdrive: +35% SPD · +25% DMG · Purge Ice/Shields (stacks to 16s)"},
+	"overdrive_active_tag": {"zh_cn": "超载中", "zh_tw": "超載中", "en": "ACTIVE"}
 }
 
 func _ready() -> void:
