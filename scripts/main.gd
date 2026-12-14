@@ -157,6 +157,23 @@ func _get_strip_icon(path: String) -> Texture2D:
 	_tex_cache[key] = at
 	return at
 
+# The horizon and five boss cameos occupy the last 384 px of the field atlas.
+const BOSS_CAMEO := {"infernal":0, "abom_boss":1, "frost_wyrm":2, "lich_lord":3, "goblin_bounty":4}
+
+func _chapter_art(key: String, region: Rect2) -> Texture2D:
+	if not _tex_cache.has(key):
+		var image := AtlasTexture.new()
+		image.atlas = Arena.RELIQUARY
+		image.region = region
+		image.filter_clip = true
+		_tex_cache[key] = image
+	return _tex_cache[key]
+
+func _foe_portrait(id: String) -> Texture2D:
+	if BOSS_CAMEO.has(id):
+		return _chapter_art("boss:" + id, Rect2(96 * BOSS_CAMEO[id] + 3, 931, 90, 90))
+	return _get_strip_icon(GameData.ENEMIES[id].sprite)
+
 func _get_safe_margins() -> Dictionary:
 	var vp_sz: Vector2 = get_viewport_rect().size
 	var win_sz: Vector2i = DisplayServer.window_get_size()
@@ -564,16 +581,9 @@ func _rebuild_lobby_ui() -> void:
 	cards_hb.add_theme_constant_override("separation", 14)
 	main_vb.add_child(cards_hb)
 
-	var biome_tiles: Array[String] = [
-		"res://assets/maps/tile_grass.png",
-		"res://assets/maps/tile_snow.png",
-		"res://assets/maps/tile_lava.png"
-	]
-	var chapter_boss_icons: Array[String] = [
-		"res://assets/sprites/enemies/infernal_walk.png",
-		"res://assets/sprites/enemies/boss_frost_wyrm_walk.png",
-		"res://assets/sprites/enemies/boss_lich_lord_walk.png"
-	]
+	# Show an actual campaign encounter, not a fictitious chapter-specific roster.
+	var chapter_boss_icons := ["infernal", "frost_wyrm", "lich_lord"]
+	var chapter_boss_waves := [5, 20, 30]
 
 	for tier in range(3):
 		var cmeta: Dictionary = GameData.CHAPTERS[tier]
@@ -608,14 +618,15 @@ func _rebuild_lobby_ui() -> void:
 
 		var b_tex: TextureRect = TextureRect.new()
 		b_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
-		b_tex.texture = _get_tex(biome_tiles[tier])
+		b_tex.texture = _chapter_art("sky:%d" % tier, Rect2(376, 642 + tier * 96, 280, 92))
 		b_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		b_tex.stretch_mode = TextureRect.STRETCH_TILE
+		b_tex.stretch_mode = TextureRect.STRETCH_SCALE
+		b_tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b_layer.add_child(b_tex)
 
 		var b_shade: ColorRect = ColorRect.new()
 		b_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-		b_shade.color = Color(0.11, 0.06, 0.02, 0.38)
+		b_shade.color = Color(0.07, 0.08, 0.18, 0.22)
 		b_layer.add_child(b_shade)
 
 		var b_hb: HBoxContainer = HBoxContainer.new()
@@ -633,7 +644,8 @@ func _rebuild_lobby_ui() -> void:
 
 		var cname: Label = Label.new()
 		cname.text = I18n.pick(cmeta, "name")
-		_style_outlined_label(cname, 20, GOLD_TEXT if is_sel else CREAM_TEXT, 4)
+		_style_outlined_label(cname, 15 if I18n.lang == "en" else 20, GOLD_TEXT if is_sel else CREAM_TEXT, 4)
+		cname.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b_title_vb.add_child(cname)
 
 		var ring_tags: Array[String] = [
@@ -641,26 +653,31 @@ func _rebuild_lobby_ui() -> void:
 			"❄ 8字双环互通  ·  ❖ 解锁双宝石槽",
 			"❂ 三环熔岩大回环  ·  ♛ 苦痛 1-10 阶"
 		]
+		var tw_tags := ["⚔ 24 塔基  ·  ★ 4 黃金高台", "❄ 8字雙環互通  ·  ❖ 解鎖雙寶石槽", "❂ 三環熔岩大迴環  ·  ♛ 苦痛 1-10 階"]
 		var EN_RING_TAGS: Array[String] = [
 			"⚔ 24 Pads  ·  ★ 4 VIP Highgrounds",
 			"❄ Dual-Loop Path  ·  ❖ 2nd Gem Slot",
 			"❂ Triple Lava Loop  ·  ♛ Torment 1-10"
 		]
 		var rtag_l: Label = Label.new()
-		rtag_l.text = EN_RING_TAGS[tier] if I18n.lang == "en" else ring_tags[tier]
+		rtag_l.text = EN_RING_TAGS[tier] if I18n.lang == "en" else (tw_tags[tier] if I18n.lang == "zh_tw" else ring_tags[tier])
+		rtag_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_style_outlined_label(rtag_l, 13, Color(0.98, 0.92, 0.72), 3)
 		b_title_vb.add_child(rtag_l)
 
-		var boss_ico: Texture2D = _get_strip_icon(chapter_boss_icons[tier])
+		var featured_boss: String = chapter_boss_icons[tier]
+		var boss_ico := _foe_portrait(featured_boss)
 		if boss_ico != null:
 			var b_center: CenterContainer = CenterContainer.new()
+			b_center.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			b_center.add_child(_make_icon_rect(boss_ico, Vector2(82.0, 82.0)))
 			b_hb.add_child(b_center)
 
 		var cdesc: Label = Label.new()
 		cdesc.text = I18n.pick(cmeta, "desc")
 		cdesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cdesc.add_theme_font_size_override("font_size", 14)
+		cdesc.add_theme_font_size_override("font_size", 13)
+		cdesc.add_theme_constant_override("line_spacing", -2)
 		cdesc.add_theme_color_override("font_color", INK_DARK)
 		vb.add_child(cdesc)
 
@@ -675,8 +692,10 @@ func _rebuild_lobby_ui() -> void:
 		lore_vb.add_theme_constant_override("separation", 5)
 		lore_box.add_child(lore_vb)
 
-		var boss_names_zh: Array[String] = ["♛ 守关首领: 炼狱炎魔 / 恐惧魔王", "♛ 守关首领: 冰霜骨龙 / 巫妖冰封", "♛ 守关首领: 巫妖之王 / 熔核领主"]
-		var boss_names_en: Array[String] = ["♛ Bosses: Infernal & Dreadlord", "♛ Bosses: Frost Wyrm & Ice Seal", "♛ Bosses: Lich Lord & Magma Core"]
+		var itinerary := _chapter_art("route:%d" % tier, Rect2(480 + tier * 160, 934, 160, 84))
+		var preview := _make_icon_rect(itinerary, Vector2(116, 54))
+		preview.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		lore_vb.add_child(preview)
 		var drop_zh: Array[String] = [
 			"❖ 战利品: 精良/稀有宝石 · 银钥匙 · 灵魂水晶",
 			"❖ 战利品: 史诗宝石图纸 · 金钥匙 · 星辉粉尘",
@@ -688,13 +707,20 @@ func _rebuild_lobby_ui() -> void:
 			"❖ Spoils: Mythic Gems · Torment Crest · 2x Souls"
 		]
 		var lb1: Label = Label.new()
-		lb1.text = boss_names_en[tier] if I18n.lang == "en" else boss_names_zh[tier]
+		lb1.text = "♛ W%d  ·  %s" % [chapter_boss_waves[tier], I18n.pick(GameData.ENEMIES[featured_boss], "name")]
+		lb1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lb1.add_theme_font_size_override("font_size", 13)
 		lb1.add_theme_color_override("font_color", INK_RED)
 		lore_vb.add_child(lb1)
 
 		var lb2: Label = Label.new()
-		lb2.text = drop_en[tier] if I18n.lang == "en" else drop_zh[tier]
+		var drop_tw := [
+			"❖ 戰利品: 精良/稀有寶石 · 銀鑰匙 · 靈魂水晶",
+			"❖ 戰利品: 史詩寶石圖紙 · 金鑰匙 · 星輝粉塵",
+			"❖ 戰利品: 傳世神話寶石 · 苦痛徽章 · 雙倍魂晶"
+		]
+		lb2.text = drop_en[tier] if I18n.lang == "en" else (drop_tw[tier] if I18n.lang == "zh_tw" else drop_zh[tier])
+		lb2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lb2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lb2.add_theme_font_size_override("font_size", 12)
 		lb2.add_theme_color_override("font_color", INK_PURPLE)
@@ -1101,8 +1127,11 @@ func _rebuild_battle_hud() -> void:
 	# Top-Center Boss HP Heraldic Crimson Bar (only visible when a Boss is active)
 	hud_boss_wrap = PanelContainer.new()
 	hud_boss_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	hud_boss_wrap.offset_left = -210.0
-	hud_boss_wrap.offset_right = 210.0
+	# Reserve the full radar drag area even if the boss appears while zoomed in.
+	var radar_edge := arena._get_radar_rect().end.x + 16.0
+	var boss_shift := maxf(0.0, radar_edge - (get_viewport_rect().size.x * 0.5 - 210.0))
+	hud_boss_wrap.offset_left = -210.0 + boss_shift
+	hud_boss_wrap.offset_right = 210.0 + boss_shift
 	hud_boss_wrap.offset_top = float(st_top + 6)
 	hud_boss_wrap.offset_bottom = float(st_top + 52)
 	hud_boss_wrap.add_theme_stylebox_override("panel", _make_wood_dock_style(8, 6))
@@ -1124,6 +1153,9 @@ func _rebuild_battle_hud() -> void:
 	hud_boss_btn = Button.new()
 	hud_boss_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_boss_btn.flat = true
+	hud_boss_btn.expand_icon = true
+	hud_boss_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	hud_boss_btn.add_theme_constant_override("icon_max_width", 30)
 	hud_boss_btn.add_theme_font_size_override("font_size", 14)
 	hud_boss_btn.add_theme_color_override("font_color", Color.WHITE)
 	hud_boss_btn.add_theme_color_override("font_outline_color", OUTLINE_DARK)
@@ -1590,7 +1622,9 @@ func _refresh_scout() -> void:
 	scout_row.add_child(label)
 	for id in forecast.counts:
 		var meta: Dictionary = GameData.ENEMIES[id]
-		var portrait := _make_icon_rect(_get_strip_icon(meta.sprite), Vector2(28, 46))
+		var portrait := _make_icon_rect(_foe_portrait(id), Vector2(28, 46))
+		if BOSS_CAMEO.has(id):
+			portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		scout_row.add_child(portrait)
 		var count := Label.new()
@@ -1666,7 +1700,8 @@ func _refresh_live_counters() -> void:
 		var bmeta: Dictionary = GameData.ENEMIES[str(boss["id"])]
 		var ratio: float = clampf(100.0 * float(boss["hp"]) / maxf(1.0, float(boss["max_hp"])), 0.0, 100.0)
 		hud_boss_prog.value = ratio
-		hud_boss_btn.text = "♛ %s  %d%% (%d / %d)" % [I18n.pick(bmeta, "name"), int(round(ratio)), int(boss["hp"]), int(boss["max_hp"])]
+		hud_boss_btn.icon = _foe_portrait(str(boss["id"]))
+		hud_boss_btn.text = "%s  %d%% (%d / %d)" % [I18n.pick(bmeta, "name"), int(round(ratio)), int(boss["hp"]), int(boss["max_hp"])]
 	else:
 		hud_boss_wrap.visible = false
 
@@ -1865,6 +1900,44 @@ func _open_pad_dialog(pad_idx: int) -> void:
 	else:
 		_build_tower_inspector_dialog(pad_idx, p)
 
+# Let the player recognize each upgrade on the field before spending gold.
+# The face and keep share the atlas and pivot used by Arena._draw_bastion.
+func _armory_icon(kind: String, branch: String, size_px: float) -> TextureRect:
+	var col: int = Arena.CROWN_COL[kind]
+	var crown := Arena.crown_row(kind, branch)
+	var foot := AtlasTexture.new()
+	foot.atlas = Arena.ARMORY
+	foot.region = Arena.armory_region(col, 2 if crown == 3 else 0)
+	var head := AtlasTexture.new()
+	head.atlas = Arena.ARMORY
+	head.region = Arena.armory_region(col, crown)
+	var icon := _make_icon_rect(foot, Vector2.ONE * size_px)
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var overlay := _make_icon_rect(head, Vector2.ZERO)
+	icon.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return icon
+
+func _armory_preview(kind: String) -> HBoxContainer:
+	var ribbon := HBoxContainer.new()
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_theme_constant_override("separation", 3)
+	var rank := Label.new()
+	rank.text = "Lv.4"
+	rank.add_theme_font_size_override("font_size", 12)
+	rank.add_theme_color_override("font_color", INK_RED)
+	ribbon.add_child(rank)
+	for option in GameData.TOWERS[kind].branches:
+		ribbon.add_child(_armory_icon(kind, option.id, 36.0))
+		var title := Label.new()
+		title.text = I18n.pick(option, "name")
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.add_theme_font_size_override("font_size", 12)
+		title.add_theme_color_override("font_color", INK_DARK)
+		ribbon.add_child(title)
+	return ribbon
+
 func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 	var title: String = I18n.t("build_tower")
 	if bool(p["vip"]):
@@ -1925,19 +1998,23 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		inner_mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stack.add_child(inner_mc)
 
-		var chb: HBoxContainer = HBoxContainer.new()
+		var face := VBoxContainer.new()
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.add_theme_constant_override("separation", 2)
+		inner_mc.add_child(face)
+		var chb := HBoxContainer.new()
+		chb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		chb.add_theme_constant_override("separation", 10)
 		chb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner_mc.add_child(chb)
+		face.add_child(chb)
+		face.add_child(_armory_preview(bt))
 
 		var ico_center: CenterContainer = CenterContainer.new()
 		ico_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chb.add_child(ico_center)
-		var t_tex: Texture2D = _get_tex(str(tmeta["sprite"]))
-		if t_tex != null:
-			var tr: TextureRect = _make_icon_rect(t_tex, Vector2(64.0, 74.0))
-			tr.modulate = Color.WHITE if can_afford else Color(0.58, 0.56, 0.54)
-			ico_center.add_child(tr)
+		var tr := _armory_icon(bt, "", 64.0)
+		tr.modulate = Color.WHITE if can_afford else Color(0.58, 0.56, 0.54)
+		ico_center.add_child(tr)
 
 		var rvb: VBoxContainer = VBoxContainer.new()
 		rvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1981,7 +2058,8 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		if syn_txt != "":
 			var syn_l: Label = Label.new()
 			syn_l.text = syn_txt
-			syn_l.clip_text = true
+			syn_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			syn_l.add_theme_constant_override("line_spacing", -3)
 			syn_l.add_theme_font_size_override("font_size", 12)
 			syn_l.add_theme_color_override("font_color", INK_PURPLE)
 			rvb.add_child(syn_l)
@@ -2059,9 +2137,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	top_profile.add_theme_constant_override("separation", 12)
 	lvb.add_child(top_profile)
 
-	var t_tex: Texture2D = _get_tex(str(tmeta["sprite"]))
-	if t_tex != null:
-		top_profile.add_child(_make_icon_rect(t_tex, Vector2(84.0, 94.0)))
+	top_profile.add_child(_armory_icon(mid if is_mythic else tid, p.branch, 84.0))
 
 	var p_meta_vb: VBoxContainer = VBoxContainer.new()
 	p_meta_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2194,9 +2270,11 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 			var bvb: VBoxContainer = VBoxContainer.new()
 			bvb.add_theme_constant_override("separation", 6)
 			bc.add_child(bvb)
+			bvb.add_child(_armory_icon(tid, bd.id, 86.0))
 
 			var bnl: Label = Label.new()
 			bnl.text = I18n.pick(bd, "name")
+			bnl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			bnl.add_theme_font_size_override("font_size", 16)
 			bnl.add_theme_color_override("font_color", INK_DARK)
 			bvb.add_child(bnl)
@@ -2204,10 +2282,15 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 			var bdl: Label = Label.new()
 			bdl.text = I18n.pick(bd, "desc")
 			bdl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			bdl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			bdl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			bdl.add_theme_font_size_override("font_size", 13)
 			bdl.add_theme_color_override("font_color", INK_MID)
-			bvb.add_child(bdl)
+			var inset := MarginContainer.new()
+			inset.add_theme_constant_override("margin_left", 12)
+			inset.add_theme_constant_override("margin_right", 12)
+			inset.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			inset.add_child(bdl)
+			bvb.add_child(inset)
 
 			var bid: String = str(bd["id"])
 			var pick_b: Button = _make_btn(I18n.t("confirm"), Vector2(120.0, 48.0), Color(0.2, 0.56, 0.28), 14)
@@ -4205,7 +4288,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 		sp_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tvb.add_child(sp_center)
 
-		var m_tex: Texture2D = _get_strip_icon(str(em["sprite"]))
+		var m_tex := _foe_portrait(eid)
 		if m_tex != null:
 			var m_tr: TextureRect = _make_icon_rect(m_tex, Vector2(46.0, 46.0))
 			if not seen:

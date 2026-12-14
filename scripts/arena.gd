@@ -136,10 +136,201 @@ const PAD_RING_PERSP_Y: float = 0.68
 
 var _ysort_keys: Array[int] = []
 
+# These PNG atlases are baked from art/armory.mjs. Crown movement, independent
+# of targeting and shot position, never enters a signed pad dictionary.
+const ARMORY = preload("res://assets/sprites/towers/armory.png")
+const RELIQUARY = preload("res://assets/maps/reliquary.png")
+const CROWN_COL := {
+	"archer":0, "frost":1, "poison":2, "cannon":3, "lightning":4, "aura":5,
+	"frost_dragon":0, "plague_doom":1, "lunar_temple":2, "storm_shrine":3,
+	"cryo_fortress":4, "wither_altar":5,
+}
+const CAST_SECONDS := 0.23
+const FIELD_TINT := [Color("d3fbef"), Color("d5edff"), Color("efddee")]
+const STAMP_INK := [Color("12442b"), Color("286589"), Color("cf5233")]
+const STAMP_EDGE := [Color("ecff9e"), Color("f4fffd"), Color("ff9941")]
+var _cast_left := PackedFloat32Array()
+var _forge_clock := 0.0
+
+# Both the battlefield and the specialization preview use these atlas rows.
+# Mythic fusions may retain their previous branch in a restored checkpoint.
+static func crown_row(kind: String, branch: String) -> int:
+	if GameData.MYTHIC_TOWERS.has(kind):
+		return 3
+	if branch != "":
+		var options: Array = GameData.TOWERS[kind].branches
+		for slot in options.size():
+			if options[slot].id == branch:
+				return 5 + slot
+	return 1
+
+static func armory_region(col: int, row: int) -> Rect2:
+	return Rect2(144.0 * col, 144.0 * row, 144, 144)
+
+func _armory_part(col: int, row: int, pivot: Vector2, at: Vector2, scale_xy: Vector2, angle: float, tint: Color) -> void:
+	# 192px master cells baked at 75% to bound Android texture memory.
+	var src := armory_region(col, row)
+	draw_set_transform(world_to_screen(at), angle, scale_xy * cam_zoom)
+	draw_texture_rect_region(ARMORY, Rect2(-pivot, Vector2(192, 192)), src, tint)
+	_apply_world_draw_xform()
+
+func _draw_bastion(pi: int, p: Dictionary) -> void:
+	var mythic: bool = p.mythic_id != ""
+	var kind: String = p.mythic_id if mythic else p.tower_id
+	var pos: Vector2 = p.pos
+	var sealed: bool = p.ice_seal_hp > 0
+	var row := 2 if mythic else 0
+	var col: int = CROWN_COL[kind]
+	var sc := 0.425 if mythic else 0.358 + 0.009 * (mini(5, p.level) - 1)
+	var facing := Vector2.from_angle(p.angle)
+	var tint := Color(0.60, 0.82, 1.0) if sealed else Color.WHITE
+	_armory_part(col, row, Vector2(96,132), pos, Vector2.ONE * sc, 0.0, tint)
+
+	var kick := 0.0 if sealed else _cast_left[pi] / CAST_SECONDS
+	var spring := kick * kick
+	var sway := 0.0 if sealed else sin(_forge_clock * 2.8 + pi * 2.01)
+	var tilt := 0.0
+	var mirror := 1.0
+	var crown := pos - Vector2(0, 53.0 * sc)
+	var stretch := Vector2.ONE
+	match kind:
+		"archer", "cannon", "plague_doom", "cryo_fortress":
+			# Side view: limited elevation keeps the archer upright as the lane turns.
+			mirror = -1.0 if facing.x < 0 else 1.0
+			tilt = mirror * (0.20 * facing.y - spring * 0.21)
+			if kind == "plague_doom":
+				mirror = -mirror
+			crown -= facing * (3.0 if kind == "archer" else 5.0) * spring
+			crown.y += sway * (0.75 if kind == "archer" else 0.0)
+		"aura", "poison":
+			stretch += Vector2(0.16, -0.25) * spring
+			crown.y += 3.0 * spring + sway * 0.65
+			tilt = sway * 0.045
+		_:
+			crown.y += sway * 1.45 - 3.5 * spring
+			tilt = sway * 0.055
+			stretch += Vector2(0.09, 0.10) * spring
+	var head_tint := tint.lerp(Color(1.6, 1.55, 1.40), spring)
+	_armory_part(col, crown_row(kind, p.branch), Vector2(96,79), crown, Vector2(mirror,1) * sc * stretch, tilt, head_tint)
+	if kick > 0.49 and cam_zoom > 0.54:
+		var origin := pos + Vector2(0,-14)
+		var flash := 4 if kind in ["cannon", "archer", "aura"] else 5
+		_armory_part(flash, 4, Vector2(96,96), origin + facing * 17.0, Vector2.ONE * 0.27 * kick,
+			facing.angle(), Color(1,1,1,(kick - 0.49) * 1.9))
+
+func _draw_forge_shot(shot: Dictionary, col: int) -> void:
+	var pos: Vector2 = shot.pos
+	var dir := pos.direction_to(shot.tpos)
+	var span := minf(30.0, pos.distance_to(shot.start))
+	var tail := pos - dir * span
+	var tint: Color = shot.col
+	draw_line(tail, pos, Color(tint, 0.40), 5.0)
+	draw_line(tail.lerp(pos, 0.38), pos, Color(1.0,0.98,0.89,0.78), 2.0)
+	var shot_scale := 0.274 if col == 0 else 0.23
+	_armory_part(col, 4, Vector2(96,96), pos, Vector2.ONE * shot_scale, dir.angle(), Color.WHITE)
+
+# Two banks of 3 chapter illustrations by 4 rows, at 160 px per illustration.
+# Rows 0/1: landscape; 2/3: crest/sigil; 4/5: cottage/accent; 6/7: gate/prop.
+func _relic_tile(col: int, row: int) -> Rect2:
+	return Rect2(160 * (col + (3 if row >= 4 else 0)), 160 * (row % 4), 160, 160)
+
+# At overview zoom the map exposes a large strip of unused ground. Four
+# textured quads share the lobby skyline. Use a centred crop, not a stretch;
+# blend only the inner edges so paving never shows through the clouds.
+func _draw_far_scenery(vis_tl: Vector2, vis_br: Vector2) -> void:
+	var blend := smoothstep(0.0, 0.32, 0.72 - cam_zoom)
+	if blend <= 0.0:
+		return
+	var width := vis_br.x - vis_tl.x
+	var y := 642.0 + chapter_tier * 96.0
+	if vis_tl.y < -1.0:
+		var half_w := clampf(width * 45.5 / -vis_tl.y, 132.0, 476.0)
+		var split := vis_tl.y * 0.26
+		var tint := Color(0.85,0.88,0.95,blend)
+		_horizon_band(Rect2(vis_tl.x,vis_tl.y,width,split-vis_tl.y),
+			Rect2(480-half_w,y,half_w*2,67), tint, tint)
+		_horizon_band(Rect2(vis_tl.x,split,width,-split),
+			Rect2(480-half_w,y+67,half_w*2,24), tint, Color(tint,0))
+	if vis_br.y > world_h + 1.0:
+		var half_w := clampf(width * 23.0 / (vis_br.y-world_h), 165.0, 476.0)
+		var split := lerpf(world_h, vis_br.y, 0.40)
+		var tint := Color(0.57,0.72,0.85,blend)
+		_horizon_band(Rect2(vis_tl.x,world_h,width,split-world_h),
+			Rect2(480-half_w,y+45,half_w*2,18), Color(tint,0), tint)
+		_horizon_band(Rect2(vis_tl.x,split,width,vis_br.y-split),
+			Rect2(480-half_w,y+63,half_w*2,28), tint, tint)
+
+func _horizon_band(area: Rect2, source: Rect2, top: Color, bottom: Color) -> void:
+	var a := area.position
+	var b := area.end
+	var vertices := PackedVector2Array([a, Vector2(b.x,a.y), b, Vector2(a.x,b.y)])
+	var uv0 := source.position / RELIQUARY.get_size()
+	var uv1 := source.end / RELIQUARY.get_size()
+	var uvs := PackedVector2Array([uv0, Vector2(uv1.x,uv0.y), uv1, Vector2(uv0.x,uv1.y)])
+	draw_polygon(vertices, PackedColorArray([top, top, bottom, bottom]), uvs, RELIQUARY)
+
+# Every scene has one landmark off the route. Keep the centre of the lower
+# edge quiet for the ward/forecast. No trees or marks hide build pads.
+func _draw_heraldry(cull: Rect2) -> void:
+	for ring in loop_rects:
+		if ring.size.y < 300.0 or not ring.intersects(cull):
+			continue
+		var center := ring.get_center()
+		var dest := Rect2(center - Vector2(125,94), Vector2(250,188))
+		var stamp := _relic_tile(chapter_tier, 2)
+		draw_texture_rect_region(RELIQUARY, Rect2(dest.position + Vector2(0,2), dest.size),
+			stamp, Color(STAMP_EDGE[chapter_tier], 0.26))
+		draw_texture_rect_region(RELIQUARY, dest, stamp, Color(STAMP_INK[chapter_tier], 0.38))
+		for i in 5:
+			var rnd := _det_hash(i, int(ring.position.x), 28)
+			var t := (float(i) + 0.20 + 0.64 * rnd) / 5.0
+			var x := lerpf(ring.position.x, ring.end.x, t)
+			var span := 74.0 + 55.0 * rnd
+			var above := Vector2(x, ring.position.y - 124.0 - 9.0 * rnd)
+			var below := Vector2(x + 46.0 - 73.0 * rnd, ring.end.y + 137.0)
+			_draw_grove(above, span, 5 if i % 2 == 1 else int(i == 2), cull)
+			if i != 2:
+				_draw_grove(below, 178.0 - span * 0.73, 5 if i % 2 == 0 else int(i == 1), cull)
+	for side in 2:
+		var edge := 40.0 if side == 0 else world_w - 40.0
+		for i in 6:
+			var jitter := _det_hash(i, side, 61)
+			var point := Vector2(edge + 64.0 * (jitter - 0.5), 38.0 + i * 126.0 + 26.0 * jitter)
+			if i == 2 and side == 1:
+				_draw_grove(point, 139.0, 4, cull)
+			elif (i + side) % 3 == 1:
+				_draw_grove(point, 82.0 + 20.0 * jitter, 5, cull)
+			else:
+				_draw_grove(point, 172.0 - jitter * 63.0, (side + i) % 2, cull)
+
+func _draw_grove(center: Vector2, span: float, variant: int, cull: Rect2) -> void:
+	if not cull.has_point(center):
+		return
+	var patch := Rect2(center - Vector2.ONE * span * 0.5, Vector2.ONE * span)
+	draw_texture_rect_region(RELIQUARY, patch, _relic_tile(chapter_tier, variant), Color(0.90,0.97,0.94,0.86))
+
+func _draw_boss_sigil(en: Dictionary, center: Vector2, pulse: float) -> void:
+	var ice: bool = en.id == "frost_wyrm" or en.id == "lich_lord"
+	var col := 2 if en.get("bounty_boss", false) else (1 if ice else 0)
+	var radius := 46.0 + pulse * 1.6
+	var extent := Vector2(radius, radius * PERSP_Y)
+	var stamp := _relic_tile(col, 3)
+	draw_texture_rect_region(RELIQUARY, Rect2(center - extent, extent * 2.0), stamp, Color(1,1,1,0.84))
+	# Only the Lich Lord and dual affixes can seal towers. Both strokes
+	# meet at cast time. This is a clock, not a range or interrupt window.
+	if en.id == "lich_lord" or en.get("dual_affix", false):
+		var remaining: float = en.cast_cd
+		if remaining < 2.0:
+			var angle := PI * clampf(1.0 - remaining * 0.5, 0.0, 1.0)
+			_draw_world_ellipse_arc(center, 40, 40 * PERSP_Y, Color("321e47"), 6.0, 42)
+			_draw_world_ellipse_arc(center, 40, 40 * PERSP_Y, Color("adffff"), 3.5, 42,
+				-PI * 0.5 - angle, -PI * 0.5 + angle)
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	resized.connect(_on_resized)
 
 func _on_resized() -> void:
@@ -308,6 +499,9 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 		damage_stats[k] = 0.0
 	_gem_bonuses = GemSystem.compute_bonuses()
 	_build_chapter_layout(chapter_tier)
+	_cast_left.resize(pads.size())
+	_cast_left.fill(0.0)
+	_forge_clock = 0.0
 	var econ_lv: int = GameData.get_talent_level("econ_mastery")
 	gold = int(cmeta["start_gold"]) + econ_lv * 25 + ascension_lv * 32
 	run_souls = 4
@@ -840,6 +1034,10 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _update_timers(dt: float) -> void:
+	_forge_clock += dt
+	for pi in _cast_left.size():
+		if _cast_left[pi] > 0.0:
+			_cast_left[pi] = maxf(0.0, _cast_left[pi] - dt)
 	if soul_overdrive_timer > 0.0:
 		soul_overdrive_timer = maxf(0.0, soul_overdrive_timer - dt)
 	if bounty_cd > 0.0:
@@ -1633,6 +1831,7 @@ func _fire_tower_attack(pad_idx: int, p: Dictionary, target: Dictionary, dmg: fl
 	var mid: String = str(p["mythic_id"])
 	var tid: String = str(p["tower_id"])
 	var origin: Vector2 = p["pos"] + Vector2(0.0, -14.0)
+	_cast_left[pad_idx] = CAST_SECONDS
 	_active_pad_idx_for_credit = pad_idx
 	if mid != "":
 		var p1: String = str(p["p1"])
@@ -2239,6 +2438,7 @@ func build_tower(pad_idx: int, tower_id: String) -> bool:
 	if gold < cost:
 		return false
 	gold -= cost
+	_cast_left[pad_idx] = 0.0
 	p["tower_id"] = tower_id
 	p["level"] = 1
 	p["spent"] = cost
@@ -2387,6 +2587,8 @@ func fuse_mythic(pad_idx: int, partner_idx: int, mythic_id: String) -> bool:
 	var p: Dictionary = pads[pad_idx]
 	var op: Dictionary = pads[partner_idx]
 	var m: Dictionary = GameData.MYTHIC_TOWERS[mythic_id]
+	_cast_left[pad_idx] = 0.0
+	_cast_left[partner_idx] = 0.0
 	p["mythic_id"] = mythic_id
 	p["p1"] = str(m["p1"])
 	p["p2"] = str(m["p2"])
@@ -2423,6 +2625,7 @@ func sell_tower(pad_idx: int) -> bool:
 		return false
 	var refund: int = int(round(float(p["spent"]) * get_sell_refund_ratio()))
 	gold += refund
+	_cast_left[pad_idx] = 0.0
 	pads[pad_idx] = _make_pad(p["pos"], bool(p["vip"]), bool(p["econ_zone"]))
 	pending_sell_pad = -1
 	selected_pad = -1
@@ -3538,7 +3741,7 @@ func _draw_prop_ground(pkind: String, ppos: Vector2) -> void:
 		_draw_world_ellipse(ppos + sh_off, sh_rx, sh_ry, Color(0.0, 0.0, 0.0, 0.24))
 		_draw_world_ellipse(ppos + sh_off * 0.88, sh_rx * 0.68, sh_ry * 0.68, Color(0.0, 0.0, 0.0, 0.32))
 
-func _draw_prop_upright(pkind: String, ppos: Vector2, ptex: Texture2D) -> void:
+func _draw_prop_upright(pkind: String, ppos: Vector2) -> void:
 	if pkind == "portal":
 		var p_main: Color = Color(0.28, 0.96, 0.58)
 		var p_hi: Color = Color(0.72, 1.0, 0.84)
@@ -3548,7 +3751,7 @@ func _draw_prop_upright(pkind: String, ppos: Vector2, ptex: Texture2D) -> void:
 		elif chapter_tier == 2:
 			p_main = Color(1.0, 0.38, 0.14)
 			p_hi = Color(1.0, 0.84, 0.30)
-		_draw_tex_keep_aspect(ptex, ppos, 68.0, false, Color.WHITE, 0.55)
+		draw_texture_rect_region(RELIQUARY, Rect2(ppos - Vector2(37,43), Vector2(74,74)), _relic_tile(chapter_tier, 6))
 		for mi in range(6):
 			var m_phase: float = fposmod(_pulse_t * 0.55 + float(mi) * 0.167 + ppos.y * 0.003, 1.0)
 			var m_ang: float = _pulse_t * 1.3 + float(mi) * (TAU / 6.0)
@@ -3559,7 +3762,8 @@ func _draw_prop_upright(pkind: String, ppos: Vector2, ptex: Texture2D) -> void:
 			draw_circle(m_pos, 2.0, Color(p_hi.r, p_hi.g, p_hi.b, 0.92 * m_alpha))
 	elif pkind == "torch":
 		var flk: float = 0.5 + 0.32 * sin(_pulse_t * 7.4 + ppos.x * 0.07) + 0.18 * cos(_pulse_t * 13.1 + ppos.y * 0.05)
-		_draw_tex_keep_aspect(ptex, ppos, 50.0, false, Color.WHITE, 0.55)
+		var torch := _get_tex("res://assets/maps/props/prop_torch.png")
+		_draw_tex_keep_aspect(torch, ppos, 50.0, false, Color.WHITE, 0.55)
 		var flame_c: Vector2 = ppos + Vector2(0.0, -14.5)
 		draw_circle(flame_c, 26.0 + 4.5 * flk, Color(1.0, 0.52, 0.10, 0.15 + 0.07 * flk))
 		draw_circle(flame_c, 14.5 + 2.5 * flk, Color(1.0, 0.78, 0.24, 0.24 + 0.08 * flk))
@@ -3569,7 +3773,7 @@ func _draw_prop_upright(pkind: String, ppos: Vector2, ptex: Texture2D) -> void:
 			var e_pt: Vector2 = flame_c + Vector2(sin(_pulse_t * 4.0 + float(ei) * 2.1) * 5.0, -ep * 18.0)
 			draw_circle(e_pt, 1.6, Color(1.0, 0.86, 0.34, (1.0 - ep) * 0.80))
 	else:
-		_draw_tex_keep_aspect(ptex, ppos, 50.0, false, Color.WHITE, 0.55)
+		draw_texture_rect_region(RELIQUARY, Rect2(ppos - Vector2(27,29), Vector2(54,54)), _relic_tile(chapter_tier, 7))
 
 func _draw_tactical_range_compass(spos: Vector2, rng_show: float, is_mythic_or_vip: bool) -> void:
 	# Target checks use screen-plane world distances, not sprite foreshortening.
@@ -4011,7 +4215,7 @@ func _draw() -> void:
 	var bg_tex: Texture2D = _get_tex(terrain_path)
 	if bg_tex != null:
 		var tw: float = 512.0 if cam_zoom < 0.58 else 256.0
-		var bg_tint: Color = Color.WHITE
+		var bg_tint: Color = FIELD_TINT[chapter_tier]
 		var start_tx: int = int(floor(vis_tl.x / tw)) - 1
 		var end_tx: int = int(ceil(vis_br.x / tw)) + 1
 		var start_ty: int = int(floor(vis_tl.y / tw)) - 1
@@ -4023,6 +4227,8 @@ func _draw() -> void:
 		draw_rect(Rect2(vis_tl, vis_br - vis_tl), Color(0.11, 0.18, 0.12))
 
 	_draw_terrain_biome_accents(vis_tl, vis_br)
+	_draw_far_scenery(vis_tl, vis_br)
+	_draw_heraldry(cull_rect)
 
 	# Seamless edge-to-edge storybook terrain (no dark playfield tint box)
 
@@ -4200,16 +4406,7 @@ func _draw() -> void:
 			_draw_world_ellipse(sh_gnd, gnd_rx * 0.70, gnd_rx * 0.70 * PERSP_Y, Color(0.0, 0.0, 0.0, 0.38))
 		if is_boss_e:
 			var b_aura_c: Vector2 = epos + Vector2(0.0, esz * 0.26)
-			var b_rx: float = esz * 0.39
-			var b_ry: float = b_rx * PERSP_Y
-			var bp_rx: float = b_rx + 3.0 * build_pulse
-			_draw_world_ellipse(b_aura_c, bp_rx, bp_rx * PERSP_Y, Color(0.92, 0.14, 0.14, 0.18 + 0.10 * build_pulse))
-			_draw_world_ellipse_arc(b_aura_c, b_rx, b_ry, Color(1.0, 0.24, 0.20, 0.85), 2.4, 36)
-			_draw_world_ellipse_arc(b_aura_c, b_rx * 0.80, b_ry * 0.80, Color(1.0, 0.82, 0.26, 0.72), 1.6, 28)
-			for bi in range(4):
-				var ba_ang: float = _pulse_t * 0.9 + float(bi) * (PI * 0.5)
-				var ba_pt: Vector2 = b_aura_c + Vector2(cos(ba_ang) * b_rx, sin(ba_ang) * b_ry)
-				_draw_world_diamond(ba_pt, 4.2, Color(1.0, 0.84, 0.28), Color(0.32, 0.04, 0.04, 0.95), 1.2, ba_ang)
+			_draw_boss_sigil(en, b_aura_c, build_pulse)
 		elif is_elite_e:
 			var e_aura_c: Vector2 = epos + Vector2(0.0, esz * 0.25)
 			var el_rx: float = esz * 0.30
@@ -4248,19 +4445,12 @@ func _draw() -> void:
 		if k_code == 0:
 			var pr_u: Dictionary = props[k_idx]
 			var pkind_u: String = str(pr_u["kind"])
-			var ptex_u: Texture2D = _get_tex("res://assets/maps/props/prop_" + pkind_u + ".png")
-			_draw_prop_upright(pkind_u, pr_u["pos"], ptex_u)
+			_draw_prop_upright(pkind_u, pr_u["pos"])
 		elif k_code == 1:
 			var p_u: Dictionary = pads[k_idx]
 			var spt_u: Vector2 = p_u["pos"]
-			var tid_u: String = str(p_u["tower_id"])
-			var mid_u: String = str(p_u["mythic_id"])
 			_draw_world_ellipse(spt_u + Vector2(0.0, 5.5), 21.5, 21.5 * PERSP_Y, Color(0.0, 0.0, 0.0, 0.34))
-			var sp_path: String = str(GameData.MYTHIC_TOWERS[mid_u]["sprite"]) if mid_u != "" else str(GameData.TOWERS[tid_u]["sprite"])
-			var ttex: Texture2D = _get_tex(sp_path)
-			var th_target: float = 74.0 if mid_u != "" else 60.0
-			var t_mod: Color = Color(0.68, 0.92, 1.0) if int(p_u["ice_seal_hp"]) > 0 else Color.WHITE
-			_draw_tex_keep_aspect(ttex, spt_u + Vector2(0.0, 2.0), th_target, false, t_mod, 0.68)
+			_draw_bastion(k_idx, p_u)
 			if int(p_u["ice_seal_hp"]) > 0:
 				_draw_ice_sealed_shards(spt_u)
 		elif k_code == 2:
@@ -4354,31 +4544,8 @@ func _draw() -> void:
 		var prev_s: Vector2 = prj.get("prev", prj["pos"])
 		var psrc: String = str(prj["src"])
 		var pcol: Color = prj["col"]
-		if psrc == "archer":
-			var dir_a: Vector2 = ((prj["tpos"] as Vector2) - ppos_s).normalized()
-			var perp_a: Vector2 = Vector2(-dir_a.y, dir_a.x)
-			draw_line(ppos_s - dir_a * 22.0, ppos_s - dir_a * 4.0, Color(1.0, 0.96, 0.72, 0.38), 1.8)
-			draw_line(ppos_s - dir_a * 16.0, ppos_s + dir_a * 5.0, Color(0.20, 0.11, 0.04, 0.95), 4.2)
-			draw_line(ppos_s - dir_a * 15.0, ppos_s + dir_a * 4.0, Color(0.96, 0.84, 0.48), 2.4)
-			draw_line(ppos_s - dir_a * 15.0, ppos_s - dir_a * 19.0 + perp_a * 3.5, pcol.lightened(0.35), 1.8)
-			draw_line(ppos_s - dir_a * 15.0, ppos_s - dir_a * 19.0 - perp_a * 3.5, pcol.lightened(0.35), 1.8)
-			_draw_world_diamond(ppos_s + dir_a * 5.0, 3.6, Color(0.95, 0.98, 1.0), Color(0.18, 0.12, 0.06, 0.9), 1.0, dir_a.angle())
-		elif psrc == "cannon":
-			draw_line(prev_s, ppos_s, Color(0.28, 0.24, 0.22, 0.42), 8.0)
-			draw_line(prev_s, ppos_s, Color(1.0, 0.54, 0.16, 0.62), 4.6)
-			draw_circle(ppos_s, 8.2, Color(0.08, 0.06, 0.06, 0.98))
-			draw_circle(ppos_s, 6.8, Color(0.24, 0.22, 0.24))
-			draw_circle(ppos_s + Vector2(-2.0, -2.0), 2.6, Color(0.62, 0.60, 0.64))
-			draw_circle(prev_s.lerp(ppos_s, 0.35), 3.2, Color(1.0, 0.78, 0.24, 0.92))
-		elif psrc == "frost":
-			draw_line(prev_s, ppos_s, Color(0.56, 0.92, 1.0, 0.55), 4.5)
-			_draw_world_diamond(ppos_s, 6.4, Color(0.45, 0.92, 1.0), Color(0.92, 0.99, 1.0, 0.95), 1.3, _pulse_t * 5.0)
-			draw_circle(ppos_s, 2.4, Color.WHITE)
-		elif psrc == "poison":
-			draw_line(prev_s, ppos_s, Color(0.44, 0.94, 0.22, 0.50), 4.8)
-			draw_circle(ppos_s, 6.6, Color(0.12, 0.24, 0.06, 0.95))
-			draw_circle(ppos_s, 5.2, Color(0.48, 0.98, 0.24))
-			draw_circle(ppos_s + Vector2(-1.6, -1.6), 2.0, Color(0.90, 1.0, 0.72))
+		if psrc in ["archer", "cannon", "frost", "poison"]:
+			_draw_forge_shot(prj, CROWN_COL[psrc])
 		else:
 			draw_line(prev_s, ppos_s, Color(pcol.r, pcol.g, pcol.b, 0.58), 5.2)
 			draw_circle(ppos_s, 8.0, Color(pcol.r, pcol.g, pcol.b, 0.32))
