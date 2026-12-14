@@ -302,13 +302,19 @@ class WorldMapStrip extends Control:
 				draw_colored_polygon(e_pts, Color(0.28, 0.94, 0.50, 0.14 + 0.07 * pulse))
 				draw_polyline(e_pts, Color(0.42, 0.98, 0.58, 0.94), 3.6, true)
 				draw_polyline(e_inner, Color(1.0, 0.92, 0.46, 0.82), 2.0, true)
-			# Padlock medallion on locked chapters
+			# Padlock medallion on locked chapters; golden crown medallion on cleared chapters
 			if not unlocked and font != null:
 				var lc: Vector2 = c + Vector2(0.0, 44.0)
 				draw_circle(lc + Vector2(0.0, 2.0), 21.0, Color(0.08, 0.06, 0.03, 0.48))
 				draw_circle(lc, 20.0, Color(0.98, 0.94, 0.83, 0.96))
 				draw_arc(lc, 20.0, 0.0, TAU, 32, Color(0.76, 0.57, 0.26, 0.98), 2.8, true)
 				draw_string(font, Vector2(lc.x - 16.0, lc.y + 7.0), "🔒", HORIZONTAL_ALIGNMENT_CENTER, 32.0, 18, Color(0.32, 0.20, 0.08))
+			elif GameData.is_chapter_cleared(i) and font != null:
+				var cc: Vector2 = c + Vector2(0.0, -54.0)
+				draw_circle(cc + Vector2(0.0, 2.0), 17.0, Color(0.16, 0.10, 0.02, 0.42))
+				draw_circle(cc, 16.0, Color(1.0, 0.88, 0.36, 0.96))
+				draw_arc(cc, 16.0, 0.0, TAU, 28, Color(0.58, 0.36, 0.06, 0.98), 2.4, true)
+				draw_string(font, Vector2(cc.x - 14.0, cc.y + 6.0), "★", HORIZONTAL_ALIGNMENT_CENTER, 28.0, 17, Color(0.36, 0.20, 0.02))
 
 		# Future continent floating badge ("Ch.N+1 · New Realm Soon")
 		if font != null:
@@ -363,6 +369,8 @@ var hud_boss_wrap: Control
 var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
 var hud_boss_cast_badge: Label
+var _boss_interrupt_flash_until: int = 0
+var _last_hud_gold: int = -1
 var hud_wave_banner: PanelContainer
 var hud_wave_banner_icon: TextureRect
 var hud_wave_banner_title: Label
@@ -888,6 +896,7 @@ func _build_root_layers() -> void:
 	arena.battle_ended.connect(_open_settlement_modal)
 	arena.toast_requested.connect(_show_toast)
 	arena.wave_banner_requested.connect(_show_wave_banner)
+	arena.boss_interrupted.connect(_on_boss_interrupted)
 	arena.hud_dirty.connect(_refresh_battle_hud)
 	battle_layer.add_child(arena)
 
@@ -1246,6 +1255,9 @@ func _rebuild_lobby_ui() -> void:
 	left_arrow.offset_right = float(sl + 48)
 	left_arrow.offset_top = -74.0
 	left_arrow.offset_bottom = -26.0
+	if selected_chapter <= 0:
+		left_arrow.disabled = true
+		left_arrow.modulate.a = 0.38
 	left_arrow.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -5.0)
 		var next_t: int = maxi(0, selected_chapter - 1)
@@ -1542,10 +1554,13 @@ func _rebuild_lobby_ui() -> void:
 			_rebuild_lobby_ui()
 		)
 		ch_hdr.add_child(asc_b)
+	var cur_cp_l: int = GameData.get_combat_power()
+	var rec_cp_l: int = int(sel_meta["rec_cp"])
+	var cp_ready: bool = cur_cp_l >= rec_cp_l
 	var cp_tag: Label = Label.new()
-	cp_tag.text = "%s %d · W%d" % [I18n.t("rec_cp"), int(sel_meta["rec_cp"]), sel_bw]
+	cp_tag.text = "%s %d (%s) · W%d" % [I18n.t("rec_cp"), rec_cp_l, I18n.t("lobby_cp_ready" if cp_ready else "lobby_cp_warn"), sel_bw]
 	cp_tag.add_theme_font_size_override("font_size", 12)
-	cp_tag.add_theme_color_override("font_color", INK_GREEN)
+	cp_tag.add_theme_color_override("font_color", INK_GREEN if cp_ready else Color(0.76, 0.34, 0.08))
 	lvb.add_child(cp_tag)
 
 	# Subtitle: Biome feature tag (hidden on compact_h to keep card uncluttered)
@@ -1893,11 +1908,20 @@ func _rebuild_battle_hud() -> void:
 	hud_combo_lbl.add_theme_color_override("font_color", Color(0.66, 0.34, 0.04))
 	st_vb.add_child(hud_combo_lbl)
 
+	var _st_compact: bool = get_viewport().get_visible_rect().size.y < 480.0
+	var st_br_parent: Control = st_vb
+	if _st_compact:
+		var br_hb: HBoxContainer = HBoxContainer.new()
+		br_hb.add_theme_constant_override("separation", 6)
+		br_hb.mouse_filter = Control.MOUSE_FILTER_PASS
+		st_vb.add_child(br_hb)
+		st_br_parent = br_hb
+
 	hud_bonds_btn = Button.new()
 	hud_bonds_btn.flat = true
 	hud_bonds_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hud_bonds_btn.focus_mode = Control.FOCUS_NONE
-	hud_bonds_btn.add_theme_font_size_override("font_size", 12)
+	hud_bonds_btn.add_theme_font_size_override("font_size", 11 if _st_compact else 12)
 	hud_bonds_btn.add_theme_color_override("font_color", Color(0.18, 0.44, 0.22))
 	hud_bonds_btn.add_theme_color_override("font_hover_color", Color(0.10, 0.34, 0.14))
 	hud_bonds_btn.visible = false
@@ -1905,13 +1929,13 @@ func _rebuild_battle_hud() -> void:
 		AudioManager.play_sfx("click", -4.0)
 		_open_tactical_status_modal()
 	)
-	st_vb.add_child(hud_bonds_btn)
+	st_br_parent.add_child(hud_bonds_btn)
 
 	hud_relics_btn = Button.new()
 	hud_relics_btn.flat = true
 	hud_relics_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hud_relics_btn.focus_mode = Control.FOCUS_NONE
-	hud_relics_btn.add_theme_font_size_override("font_size", 12)
+	hud_relics_btn.add_theme_font_size_override("font_size", 11 if _st_compact else 12)
 	hud_relics_btn.add_theme_color_override("font_color", Color(0.58, 0.34, 0.06))
 	hud_relics_btn.add_theme_color_override("font_hover_color", Color(0.42, 0.22, 0.02))
 	hud_relics_btn.visible = false
@@ -1919,13 +1943,16 @@ func _rebuild_battle_hud() -> void:
 		AudioManager.play_sfx("click", -4.0)
 		_open_tactical_status_modal()
 	)
-	st_vb.add_child(hud_relics_btn)
+	st_br_parent.add_child(hud_relics_btn)
 
 	hud_anomaly_lbl = Button.new()
 	hud_anomaly_lbl.flat = true
 	hud_anomaly_lbl.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hud_anomaly_lbl.focus_mode = Control.FOCUS_NONE
-	hud_anomaly_lbl.add_theme_font_size_override("font_size", 12)
+	hud_anomaly_lbl.clip_text = _st_compact
+	if _st_compact:
+		hud_anomaly_lbl.custom_minimum_size = Vector2(148.0, 0.0)
+	hud_anomaly_lbl.add_theme_font_size_override("font_size", 11 if _st_compact else 12)
 	hud_anomaly_lbl.add_theme_color_override("font_color", INK_RED)
 	hud_anomaly_lbl.visible = false
 	hud_anomaly_lbl.pressed.connect(func () -> void:
@@ -2663,6 +2690,12 @@ func _refresh_live_counters() -> void:
 		hud_gold_lbl.text = "%dG (+%d)" % [arena.gold, arena.vault_gold_earned]
 	else:
 		hud_gold_lbl.text = str(arena.gold)
+	if _last_hud_gold >= 0 and arena.gold - _last_hud_gold >= 25 and hud_gold_lbl != null and is_inside_tree():
+		hud_gold_lbl.pivot_offset = hud_gold_lbl.size * 0.5
+		var g_tw: Tween = create_tween()
+		g_tw.tween_property(hud_gold_lbl, "scale", Vector2(1.22, 1.22), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		g_tw.tween_property(hud_gold_lbl, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_last_hud_gold = arena.gold
 	if hud_soul_lbl != null:
 		hud_soul_lbl.text = "%d   ·   ⚒ %d" % [arena.run_souls, arena.hammers]
 
@@ -2738,12 +2771,21 @@ func _refresh_live_counters() -> void:
 		var cast_cd: float = float(boss.get("cast_cd", 999.0))
 		var is_wave_boss: bool = (not bool(boss.get("bounty_boss", false)) and not bool(boss.get("xp_boss", false)))
 		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.0 and is_wave_boss)
-		hud_boss_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT if casting_soon else HORIZONTAL_ALIGNMENT_CENTER
+		var interrupt_flash: bool = Time.get_ticks_msec() < _boss_interrupt_flash_until
+		hud_boss_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT if (casting_soon or interrupt_flash) else HORIZONTAL_ALIGNMENT_CENTER
 		if hud_boss_cast_badge != null:
-			hud_boss_cast_badge.visible = casting_soon
-			if casting_soon:
+			hud_boss_cast_badge.visible = casting_soon or interrupt_flash
+			if interrupt_flash:
+				hud_boss_cast_badge.text = I18n.t("boss_delay_callout")
+			elif casting_soon:
 				hud_boss_cast_badge.text = I18n.tf("boss_cast_warn_fmt", [cast_cd])
-		if casting_soon:
+		if interrupt_flash:
+			var sb_i: StyleBoxFlat = _make_ivory_ribbon_style(6, 5)
+			sb_i.border_color = Color(1.0, 0.88, 0.30)
+			sb_i.set_border_width_all(3)
+			hud_boss_wrap.add_theme_stylebox_override("panel", sb_i)
+			hud_boss_wrap.set_meta("cast_warn", true)
+		elif casting_soon:
 			var bpulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.016)
 			var warn_bd: Color = Color(1.0, 0.72, 0.16).lerp(Color(0.95, 0.22, 0.18), bpulse)
 			var sb_w: StyleBoxFlat = _make_ivory_ribbon_style(6, 5)
@@ -2886,11 +2928,24 @@ func _refresh_battle_hud() -> void:
 		hud_auto_combat_btn.text = I18n.t("auto_combat_short_on" if arena.auto_combat else "auto_combat_short_off")
 		_apply_toggle_pill_style(hud_auto_combat_btn, arena.auto_combat)
 	if arena.active_anomaly != "":
-		hud_anomaly_lbl.text = I18n.t("anom_" + arena.active_anomaly)
+		var full_anom: String = I18n.t("anom_" + arena.active_anomaly)
+		var anom_compact: bool = get_viewport().get_visible_rect().size.y < 480.0
+		hud_anomaly_lbl.text = I18n.t("anom_" + arena.active_anomaly + "_short") if anom_compact else full_anom
+		hud_anomaly_lbl.tooltip_text = full_anom
 	else:
 		hud_anomaly_lbl.text = ""
+		hud_anomaly_lbl.tooltip_text = ""
 	if dps_panel != null and dps_panel.visible:
 		_rebuild_dps_bars()
+
+func _on_boss_interrupted(_boss_id: String, _delay_sec: float) -> void:
+	_boss_interrupt_flash_until = Time.get_ticks_msec() + 650
+	if hud_boss_wrap != null and hud_boss_wrap.visible and is_inside_tree():
+		hud_boss_wrap.pivot_offset = hud_boss_wrap.size * 0.5
+		var tw: Tween = create_tween()
+		tw.tween_property(hud_boss_wrap, "scale", Vector2(1.06, 1.08), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(hud_boss_wrap, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_refresh_battle_hud()
 
 func _fmt_compact_num(v: float) -> String:
 	if v >= 1000000000.0:
@@ -3251,7 +3306,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 
 	var hdr_title: String = "%s   %s%s" % [
 		I18n.pick(tmeta, "name"),
-		"❂ Mythic" if is_mythic else ("Lv.%d / 5" % lv),
+		I18n.t("inspector_mythic_tag") if is_mythic else ("Lv.%d / 5" % lv),
 		("   ★+%d" % star_lv) if star_lv > 0 else ""
 	]
 	var vb: VBoxContainer = _create_modal_card(hdr_title, Vector2(920.0, 500.0), true)
@@ -3374,6 +3429,35 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 		vl.add_theme_color_override("font_color", sr_row[2])
 		s_grid.add_child(vl)
 
+	var matching_bonds: Array[String] = []
+	var my_tags: Array = [tid] if not is_mythic else [str(p.get("p1", "")), str(p.get("p2", ""))]
+	for b_meta in GameData.BONDS:
+		var bid: String = str(b_meta["id"])
+		if arena.active_bonds.has(bid):
+			var reqs: Array = b_meta.get("req", [])
+			for tg in my_tags:
+				if tg != "" and reqs.has(tg):
+					matching_bonds.append(I18n.pick(b_meta, "name"))
+					break
+	if not matching_bonds.is_empty():
+		var b_chips_hb: HFlowContainer = HFlowContainer.new()
+		b_chips_hb.add_theme_constant_override("h_separation", 4)
+		b_chips_hb.add_theme_constant_override("v_separation", 4)
+		lvb.add_child(b_chips_hb)
+		var b_hdr_l: Label = Label.new()
+		b_hdr_l.text = I18n.t("inspector_bonds_hdr")
+		b_hdr_l.add_theme_font_size_override("font_size", 11)
+		b_hdr_l.add_theme_color_override("font_color", INK_MID)
+		b_chips_hb.add_child(b_hdr_l)
+		for b_nm in matching_bonds:
+			var b_pc: PanelContainer = PanelContainer.new()
+			b_pc.add_theme_stylebox_override("panel", _make_style(Color(0.18, 0.50, 0.26), Color(0.54, 0.86, 0.56), 6, 1, 6, 1))
+			b_chips_hb.add_child(b_pc)
+			var b_lb: Label = Label.new()
+			b_lb.text = "✦ " + b_nm
+			_style_outlined_label(b_lb, 10, Color.WHITE, 2)
+			b_pc.add_child(b_lb)
+
 	var pd_gems: Dictionary = GemSystem.presets.get(GemSystem.active_preset, {})
 	var g_slots: Array = pd_gems.get(tid, [0, 0])
 	var slot2_open: bool = GemSystem.is_second_slot_unlocked()
@@ -3449,18 +3533,18 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 
 			var br_id_p: String = str(bd["id"])
 			var trait_map: Dictionary = {
-				"sniper": [["+35% RNG", "+35%射程", Color(0.18, 0.44, 0.72)], ["+22% Crit·Pen", "+22%暴·破甲", Color(0.66, 0.24, 0.16)]],
-				"multishot": [["×3 Volley", "×3齐射", Color(0.18, 0.54, 0.28)], ["Swarm", "群怪清线", Color(0.56, 0.36, 0.10)]],
-				"ice_lance": [["×2.1 Shatter", "×2.1碎冰", Color(0.14, 0.48, 0.76)], ["Single-Target", "单体爆发", Color(0.46, 0.22, 0.68)]],
-				"blizzard_spire": [["Wide AoE", "大范围AoE", Color(0.14, 0.48, 0.76)], ["Heavy Slow", "强力群控", Color(0.18, 0.54, 0.44)]],
-				"venom_lord": [["-15 Armor", "-15破甲", Color(0.32, 0.56, 0.14)], ["Anti-Heal", "14s禁疗", Color(0.66, 0.18, 0.24)]],
-				"plague_cloud": [["Contagion", "死后蔓延", Color(0.32, 0.56, 0.14)], ["AoE DoT", "群体毒雾", Color(0.46, 0.22, 0.68)]],
-				"siege_breaker": [["+45% DMG·Pen", "+45%伤·破甲", Color(0.68, 0.28, 0.12)], ["28% Stun", "28%眩晕", Color(0.58, 0.40, 0.10)]],
-				"cluster_bomb": [["+35% Splash", "超大溅射", Color(0.68, 0.28, 0.12)], ["Hits Air", "对空集束", Color(0.18, 0.46, 0.72)]],
-				"chain_storm": [["6 Chains", "6段连锁", Color(0.24, 0.42, 0.78)], ["Shock +20%", "感电+20%", Color(0.58, 0.40, 0.10)]],
-				"thunder_orb": [["+32% SPD", "+32%攻速", Color(0.24, 0.42, 0.78)], ["Boss/Air", "双劈Boss/空", Color(0.66, 0.22, 0.18)]],
-				"war_drum": [["+28% DMG", "+28%伤害", Color(0.72, 0.24, 0.16)], ["+22% SPD", "+22%攻速", Color(0.62, 0.40, 0.10)]],
-				"gold_totem": [["+24% Gold", "+24%赏金", Color(0.62, 0.42, 0.08)], ["+12% Crit", "+12%暴击", Color(0.18, 0.54, 0.28)]]
+				"sniper": [["+35% RNG", "+35%射程", "+35%射程", Color(0.18, 0.44, 0.72)], ["+22% Crit·Pen", "+22%暴·破甲", "+22%暴·破甲", Color(0.66, 0.24, 0.16)]],
+				"multishot": [["×3 Volley", "×3齐射", "×3齊射", Color(0.18, 0.54, 0.28)], ["Swarm", "群怪清线", "群怪清線", Color(0.56, 0.36, 0.10)]],
+				"ice_lance": [["×2.1 Shatter", "×2.1碎冰", "×2.1碎冰", Color(0.14, 0.48, 0.76)], ["+5 Pen·Burst", "+5破甲·爆发", "+5破甲·爆發", Color(0.46, 0.22, 0.68)]],
+				"blizzard_spire": [["Wide AoE", "大范围AoE", "大範圍AoE", Color(0.14, 0.48, 0.76)], ["Heavy Slow", "强力群控", "強力群控", Color(0.18, 0.54, 0.44)]],
+				"venom_lord": [["-15 Armor", "-15破甲", "-15破甲", Color(0.32, 0.56, 0.14)], ["Anti-Heal", "14s禁疗", "14s禁療", Color(0.66, 0.18, 0.24)]],
+				"plague_cloud": [["Contagion", "死后蔓延", "死後蔓延", Color(0.32, 0.56, 0.14)], ["AoE DoT", "群体毒雾", "群體毒霧", Color(0.46, 0.22, 0.68)]],
+				"siege_breaker": [["+45% DMG·Pen", "+45%伤·破甲", "+45%傷·破甲", Color(0.68, 0.28, 0.12)], ["28% Stun", "28%眩晕", "28%眩暈", Color(0.58, 0.40, 0.10)]],
+				"cluster_bomb": [["+35% Splash", "超大溅射", "超大濺射", Color(0.68, 0.28, 0.12)], ["Hits Air", "对空集束", "對空集束", Color(0.18, 0.46, 0.72)]],
+				"chain_storm": [["6 Chains", "6段连锁", "6段連鎖", Color(0.24, 0.42, 0.78)], ["Shock +20%", "感电+20%", "感電+20%", Color(0.58, 0.40, 0.10)]],
+				"thunder_orb": [["+32% SPD", "+32%攻速", "+32%攻速", Color(0.24, 0.42, 0.78)], ["Boss/Air", "双劈Boss/空", "雙劈Boss/空", Color(0.66, 0.22, 0.18)]],
+				"war_drum": [["+28% DMG", "+28%伤害", "+28%傷害", Color(0.72, 0.24, 0.16)], ["+22% SPD", "+22%攻速", "+22%攻速", Color(0.62, 0.40, 0.10)]],
+				"gold_totem": [["+24% Gold", "+24%赏金", "+24%賞金", Color(0.62, 0.42, 0.08)], ["+12% Crit", "+12%暴击", "+12%暴擊", Color(0.18, 0.54, 0.28)]]
 			}
 			if trait_map.has(br_id_p):
 				var pill_hb: HBoxContainer = HBoxContainer.new()
@@ -3469,11 +3553,11 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 				bvb.add_child(pill_hb)
 				for tp in trait_map[br_id_p]:
 					var t_pc: PanelContainer = PanelContainer.new()
-					var t_col: Color = tp[2]
+					var t_col: Color = tp[3]
 					t_pc.add_theme_stylebox_override("panel", _make_style(t_col, t_col.lightened(0.32), 6, 1, 6, 2))
 					pill_hb.add_child(t_pc)
 					var t_lb: Label = Label.new()
-					t_lb.text = str(tp[0]) if I18n.lang == "en" else str(tp[1])
+					t_lb.text = str(tp[0]) if I18n.lang == "en" else (str(tp[2]) if I18n.lang == "zh_tw" else str(tp[1]))
 					_style_outlined_label(t_lb, 10, Color.WHITE, 2)
 					t_pc.add_child(t_lb)
 			var bdl: Label = Label.new()
@@ -5425,7 +5509,7 @@ func _open_shrine_modal() -> void:
 	elif _shrine_tab == 2:
 		_build_shrine_codex_tab(vb, ready_codex)
 	else:
-		_build_shrine_honor_tab(vb)
+		_build_shrine_honor_tab(vb, ready_ach)
 
 func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 	var h_scroll: ScrollContainer = ScrollContainer.new()
@@ -6092,13 +6176,56 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	)
 	c_btns_hb.add_child(ca_btn)
 
-func _build_shrine_honor_tab(vb: VBoxContainer) -> void:
+func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
+	var vp_h: Vector2 = get_viewport().get_visible_rect().size
+	var compact_h: bool = vp_h.y < 480.0 or vp_h.x < 960.0
+	var unl_cnt: int = 0
+	for _am_c in GameData.ACHIEVEMENTS:
+		if GameData.is_achievement_unlocked(str(_am_c["id"])):
+			unl_cnt += 1
+	var h_hdr: HBoxContainer = HBoxContainer.new()
+	h_hdr.add_theme_constant_override("separation", 10)
+	vb.add_child(h_hdr)
+	var h_prog: Label = Label.new()
+	h_prog.text = I18n.tf("honor_progress_fmt", [unl_cnt, GameData.ACHIEVEMENTS.size()])
+	h_prog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_prog.add_theme_font_size_override("font_size", 13 if compact_h else 15)
+	h_prog.add_theme_color_override("font_color", INK_DARK)
+	h_hdr.add_child(h_prog)
+	if ready_ach > 0:
+		var claim_all_btn: Button = _make_btn(
+			"%s (%d)" % [I18n.t("claim_all"), ready_ach],
+			Vector2(148.0, 34.0) if compact_h else Vector2(184.0, 40.0),
+			Color(0.20, 0.56, 0.24),
+			12 if compact_h else 14
+		)
+		claim_all_btn.pressed.connect(func () -> void:
+			var claimed_n: int = 0
+			for _am_ca in GameData.ACHIEVEMENTS:
+				var _aid_ca: String = str(_am_ca["id"])
+				if GameData.is_achievement_unlocked(_aid_ca) and not bool(GameData.ach_claimed.get(_aid_ca, false)):
+					if GameData.claim_achievement(_aid_ca):
+						claimed_n += 1
+			if claimed_n > 0:
+				AudioManager.play_sfx("bond", -2.0)
+				_rebuild_lobby_ui()
+				_open_shrine_modal()
+		)
+		h_hdr.add_child(claim_all_btn)
+
+	var a_scroll: ScrollContainer = ScrollContainer.new()
+	a_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	a_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	a_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(a_scroll)
+
 	var a_grid: GridContainer = GridContainer.new()
-	a_grid.columns = 3
-	a_grid.add_theme_constant_override("h_separation", 12)
-	a_grid.add_theme_constant_override("v_separation", 12)
+	a_grid.columns = 2 if compact_h else 3
+	a_grid.add_theme_constant_override("h_separation", 8 if compact_h else 12)
+	a_grid.add_theme_constant_override("v_separation", 8 if compact_h else 12)
+	a_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	a_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(a_grid)
+	a_scroll.add_child(a_grid)
 
 	for am in GameData.ACHIEVEMENTS:
 		var aid: String = str(am["id"])

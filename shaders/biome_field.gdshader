@@ -37,7 +37,9 @@ void fragment() {
 		float lava_boost = 1.0 + 0.45 * tension;
 		ink *= mix(1.0, mix(0.95, 1.03, flow), 1.0 - molten);
 		ink += vec3(1.0, 0.53, 0.09) * molten * (0.043 + 0.084 * pulse + 0.138 * flow * flow) * lava_boost;
-		ink += vec3(1.0, 0.88, 0.45) * molten * flow * flow * 0.09 * lava_boost;
+		float core = smoothstep(0.32, 0.56, ink.r - ink.b);
+		float core_beat = 0.5 + 0.5 * sin(elapsed * 2.35 + place.y * 0.011 - place.x * 0.008);
+		ink += vec3(1.0, 0.88, 0.45) * (molten * flow * flow * 0.09 + core * core_beat * 0.12) * lava_boost;
 		ink += vec3(0.055, 0.014, 0.0) * tension;
 	} else if (chapter == 1) {
 		ink = texture(TEXTURE, uv).rgb * tint;
@@ -80,6 +82,10 @@ void fragment() {
 	if (anomaly_strength > 0.01) {
 		float a_wave = 0.5 + 0.5 * sin(dot(place, vec2(0.015, 0.019)) - elapsed * 1.15);
 		ink = mix(ink, ink + anomaly_tint * (0.09 + 0.07 * a_wave), anomaly_strength * 0.65);
+	}
+	if (high_detail) {
+		float key_slope = clamp(dot(UV - vec2(0.5), vec2(-0.55, -0.75)), -0.5, 0.5);
+		ink *= vec3(1.0 + 0.052 * key_slope, 1.0 + 0.042 * key_slope, 1.0 - 0.020 * key_slope);
 	}
 	COLOR = vec4(ink, 1.0);
 }

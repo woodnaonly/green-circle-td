@@ -83,6 +83,19 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 		_leaf_quad[2] = center + tip + rib
 		_leaf_quad[3] = center - tip + rib
 		surface.draw_polygon(_leaf_quad, _leaf_col, _leaf_uv, LEAF)
+	if quality == 2:
+		for m in 6:
+			var m_seed := float(m) * 2.39996 + 1.1
+			var m_cyc := fposmod(elapsed * (0.062 + 0.008 * float(m % 3)) + float(m) * 0.37, 1.0)
+			var m_pos := Vector2(
+				view.position.x + fposmod(float(m * 313) + 34.0 * m_cyc + 16.0 * sin(m_seed + m_cyc * TAU), span_w),
+				view.position.y + fposmod(float(m * 211) + (1.0 - m_cyc) * span_h * 0.68, span_h)
+			)
+			if not reach.has_point(m_pos):
+				continue
+			var m_fade := smoothstep(0.0, 0.22, minf(m_cyc, 1.0 - m_cyc))
+			surface.draw_circle(m_pos, 3.6, Color(1.0, 0.92, 0.52, 0.14 * m_fade))
+			surface.draw_circle(m_pos, 1.4, Color(1.0, 0.97, 0.78, 0.62 * m_fade))
 
 func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) -> void:
 	if quality <= 0:

@@ -111,7 +111,7 @@ const CHAPTERS: Array[Dictionary] = [
 const TOWERS: Dictionary = {
 	"archer": {
 		"name": "神箭塔", "name_tw": "神箭塔", "name_en": "Archer Tower",
-		"cost": 85, "up_cost": [75, 140, 280, 540],
+		"cost": 85, "up_cost": [75, 140, 280, 450],
 		"dmg": 21.0, "rate": 0.52, "range": 235.0,
 		"color": Color(0.32, 0.86, 0.42),
 		"sprite": "res://assets/sprites/towers/tower_archer.png",
@@ -123,7 +123,7 @@ const TOWERS: Dictionary = {
 	},
 	"frost": {
 		"name": "寒冰塔", "name_tw": "寒冰塔", "name_en": "Frost Tower",
-		"cost": 95, "up_cost": [80, 150, 300, 580],
+		"cost": 95, "up_cost": [80, 150, 300, 480],
 		"dmg": 17.0, "rate": 0.72, "range": 210.0,
 		"color": Color(0.35, 0.78, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
@@ -134,7 +134,7 @@ const TOWERS: Dictionary = {
 	},
 	"poison": {
 		"name": "剧毒塔", "name_tw": "劇毒塔", "name_en": "Poison Tower",
-		"cost": 95, "up_cost": [80, 150, 300, 580],
+		"cost": 95, "up_cost": [80, 150, 300, 480],
 		"dmg": 16.0, "rate": 0.66, "range": 215.0,
 		"color": Color(0.55, 0.94, 0.22),
 		"sprite": "res://assets/sprites/towers/tower_poison.png",
@@ -145,7 +145,7 @@ const TOWERS: Dictionary = {
 	},
 	"cannon": {
 		"name": "重炮塔", "name_tw": "重砲塔", "name_en": "Siege Cannon",
-		"cost": 115, "up_cost": [95, 175, 340, 650],
+		"cost": 115, "up_cost": [95, 175, 340, 540],
 		"dmg": 39.0, "rate": 1.12, "range": 225.0,
 		"color": Color(1.0, 0.56, 0.2),
 		"sprite": "res://assets/sprites/towers/tower_cannon.png",
@@ -157,7 +157,7 @@ const TOWERS: Dictionary = {
 	},
 	"lightning": {
 		"name": "雷霆塔", "name_tw": "雷霆塔", "name_en": "Lightning Spire",
-		"cost": 110, "up_cost": [90, 170, 330, 630],
+		"cost": 110, "up_cost": [90, 170, 330, 520],
 		"dmg": 29.0, "rate": 0.78, "range": 230.0,
 		"color": Color(0.62, 0.52, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_lightning.png",
@@ -168,7 +168,7 @@ const TOWERS: Dictionary = {
 	},
 	"aura": {
 		"name": "战鼓光环塔", "name_tw": "戰鼓光環塔", "name_en": "War Drum Aura",
-		"cost": 110, "up_cost": [90, 160, 330, 640],
+		"cost": 110, "up_cost": [90, 160, 330, 530],
 		"dmg": 12.0, "rate": 0.95, "range": 280.0,
 		"color": Color(1.0, 0.82, 0.28),
 		"sprite": "res://assets/sprites/towers/tower_aura.png",

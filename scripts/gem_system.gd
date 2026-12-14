@@ -32,7 +32,14 @@ const AFFIX_WEIGHTS: Dictionary = {
 	"frost_freeze": 0.96,
 	"cannon_stun": 0.94,
 	"crit_dmg": 0.90,
-	"range_pct": 0.88
+	"range_pct": 0.88,
+	"archer_crit": 0.96,
+	"archer_dmg": 0.92,
+	"frost_dmg": 0.92,
+	"poison_dmg": 0.92,
+	"cannon_dmg": 0.92,
+	"lightning_dmg": 0.92,
+	"aura_range": 0.86
 }
 
 func _affix_weight(af_id: String, crit_rate_sum: float = 0.0) -> float:
@@ -271,24 +278,24 @@ func auto_equip_best() -> int:
 	var max_s: int = max_slots_per_tower()
 	var pd: Dictionary = presets[active_preset]
 	var running_sums: Dictionary = {}
+	var used_uids: Dictionary = {}
+	var fill_idx: Dictionary = {}
 	for tid in TOWER_ORDER:
-		var pool: Array[Dictionary] = []
-		for g in inventory:
-			if str(g.get("tower", "")) == tid:
-				pool.append(g)
-		pool.sort_custom(func (a: Dictionary, b: Dictionary) -> bool:
-			var ra: int = int(a.get("rarity", 0))
-			var rb: int = int(b.get("rarity", 0))
-			if ra != rb:
-				return ra > rb
-			return float(a.get("val", 0.0)) > float(b.get("val", 0.0))
-		)
-		var slots: Array = [0, 0]
-		var used_uids: Dictionary = {}
-		for si in range(min(max_s, pool.size())):
-			var best_g: Dictionary = {}
-			var best_score: float = -1.0
-			for cand in pool:
+		pd[tid] = [0, 0]
+		fill_idx[tid] = 0
+	var total_picks: int = TOWER_ORDER.size() * max_s
+	for _step in range(total_picks):
+		var best_tid: String = ""
+		var best_g: Dictionary = {}
+		var best_score: float = -1.0
+		var base_crit: float = float(running_sums.get("crit_rate", 0.0))
+		for tid in TOWER_ORDER:
+			if int(fill_idx[tid]) >= max_s:
+				continue
+			var eff_crit: float = base_crit + (float(running_sums.get("archer_crit", 0.0)) if tid == "archer" else 0.0)
+			for cand in inventory:
+				if str(cand.get("tower", "")) != tid:
+					continue
 				var cuid: int = int(cand.get("uid", 0))
 				if used_uids.has(cuid):
 					continue
@@ -300,20 +307,23 @@ func auto_equip_best() -> int:
 					var cap_s: float = float(BONUS_CAPS[af_id])
 					var marg: float = maxf(0.0, minf(cap_s, cur_s + cval) - cur_s)
 					eff_ratio = marg / cval
-				var w_mult: float = _affix_weight(af_id, float(running_sums.get("crit_rate", 0.0)))
-				var base_score: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult
+				var w_mult: float = _affix_weight(af_id, eff_crit)
+				var base_score: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult + cval * 25.0
 				var score: float = base_score * (0.25 + 0.75 * eff_ratio) if eff_ratio >= 0.5 else base_score * 0.40 * eff_ratio
 				if score > best_score:
 					best_score = score
+					best_tid = tid
 					best_g = cand
-			if not best_g.is_empty():
-				var buid: int = int(best_g["uid"])
-				used_uids[buid] = true
-				slots[si] = buid
-				var baf: String = str(best_g.get("affix", ""))
-				running_sums[baf] = float(running_sums.get(baf, 0.0)) + float(best_g.get("val", 0.0))
-				equipped_count += 1
-		pd[tid] = slots
+		if best_g.is_empty():
+			break
+		var buid: int = int(best_g["uid"])
+		used_uids[buid] = true
+		var si: int = int(fill_idx[best_tid])
+		(pd[best_tid] as Array)[si] = buid
+		fill_idx[best_tid] = si + 1
+		var baf: String = str(best_g.get("affix", ""))
+		running_sums[baf] = float(running_sums.get(baf, 0.0)) + float(best_g.get("val", 0.0))
+		equipped_count += 1
 	gems_updated.emit()
 	GameData.save_data()
 	return equipped_count
@@ -504,11 +514,7 @@ func replace_overflow_gem(affix_id: String = "") -> Dictionary:
 		return {"replaced": false, "affix": "", "tower": "", "old_uid": 0, "new_uid": 0}
 	var pd: Dictionary = presets.get(active_preset, {})
 	var max_s: int = max_slots_per_tower()
-	var worst_tid: String = ""
-	var worst_slot: int = -1
-	var worst_uid: int = 0
-	var worst_r: int = 999
-	var worst_val: float = 999999.0
+	var cand_slots: Array[Dictionary] = []
 	for tid in TOWER_ORDER:
 		var slots: Array = pd.get(tid, [0, 0])
 		for si in range(min(max_s, slots.size())):
@@ -516,39 +522,42 @@ func replace_overflow_gem(affix_id: String = "") -> Dictionary:
 			var g: Dictionary = get_gem_by_uid(uid)
 			if g.is_empty() or str(g.get("affix", "")) != target_af:
 				continue
-			var r: int = int(g.get("rarity", 0))
-			var v: float = float(g.get("val", 0.0))
-			if r < worst_r or (r == worst_r and v < worst_val):
-				worst_r = r
-				worst_val = v
-				worst_tid = tid
-				worst_slot = si
-				worst_uid = uid
-	if worst_uid <= 0:
+			cand_slots.append({"tid": tid, "slot": si, "uid": uid, "r": int(g.get("rarity", 0)), "v": float(g.get("val", 0.0))})
+	if cand_slots.is_empty():
 		return {"replaced": false, "affix": target_af, "tower": "", "old_uid": 0, "new_uid": 0}
-	var best_uid: int = 0
-	var best_score: float = -1.0
-	for cand in inventory:
-		var cuid: int = int(cand.get("uid", 0))
-		if cuid == worst_uid or str(cand.get("tower", "")) != worst_tid or is_gem_equipped_in_preset(cuid, active_preset):
-			continue
-		var caf: String = str(cand.get("affix", ""))
-		if caf == target_af:
-			continue
-		var cval: float = float(cand.get("val", 0.0))
-		if BONUS_CAPS.has(caf):
-			var cur_raw: float = float(cap_st.get(caf, {}).get("raw", 0.0))
-			if cur_raw + cval > float(BONUS_CAPS[caf]) + 0.0005:
+	cand_slots.sort_custom(func (a: Dictionary, b: Dictionary) -> bool:
+		if int(a["r"]) != int(b["r"]):
+			return int(a["r"]) < int(b["r"])
+		return float(a["v"]) < float(b["v"])
+	)
+	for cs in cand_slots:
+		var c_tid: String = str(cs["tid"])
+		var c_slot: int = int(cs["slot"])
+		var c_uid: int = int(cs["uid"])
+		var best_uid: int = 0
+		var best_score: float = -1.0
+		for cand in inventory:
+			var cuid: int = int(cand.get("uid", 0))
+			if cuid == c_uid or str(cand.get("tower", "")) != c_tid or is_gem_equipped_in_preset(cuid, active_preset):
 				continue
-		var w_mult: float = _affix_weight(caf, float(cap_st.get("crit_rate", {}).get("raw", 0.0)))
-		var sc: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult
-		if sc > best_score:
-			best_score = sc
-			best_uid = cuid
-	if best_uid > 0:
-		equip_gem(best_uid, worst_tid, worst_slot)
-		return {"replaced": true, "affix": target_af, "tower": worst_tid, "slot": worst_slot, "old_uid": worst_uid, "new_uid": best_uid}
-	return {"replaced": false, "affix": target_af, "tower": worst_tid, "slot": worst_slot, "old_uid": worst_uid, "new_uid": 0}
+			var caf: String = str(cand.get("affix", ""))
+			if caf == target_af:
+				continue
+			var cval: float = float(cand.get("val", 0.0))
+			if BONUS_CAPS.has(caf):
+				var cur_raw: float = float(cap_st.get(caf, {}).get("raw", 0.0))
+				if cur_raw + cval > float(BONUS_CAPS[caf]) + 0.0005:
+					continue
+			var w_mult: float = _affix_weight(caf, float(cap_st.get("crit_rate", {}).get("raw", 0.0)))
+			var sc: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult
+			if sc > best_score:
+				best_score = sc
+				best_uid = cuid
+		if best_uid > 0:
+			equip_gem(best_uid, c_tid, c_slot)
+			return {"replaced": true, "affix": target_af, "tower": c_tid, "slot": c_slot, "old_uid": c_uid, "new_uid": best_uid}
+	var first_cs: Dictionary = cand_slots[0]
+	return {"replaced": false, "affix": target_af, "tower": str(first_cs["tid"]), "slot": int(first_cs["slot"]), "old_uid": int(first_cs["uid"]), "new_uid": 0}
 
 func get_gem_combat_power() -> int:
 	var cp: float = 0.0

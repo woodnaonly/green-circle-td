@@ -365,7 +365,16 @@ const DICT: Dictionary = {
 	"early_call_tip_fmt": {"zh_cn": "提前召唤下一波，立即获得 +%dG 赏金（随倒计时递减）", "zh_tw": "提前召喚下一波，立即獲得 +%dG 賞金（隨倒數遞減）", "en": "Call next wave early for +%dG bonus gold (decays over time)"},
 	"bounty_tip": {"zh_cn": "每波限召1次（45秒冷却）：击杀赏金首领获大量金币、魂晶与遗物", "zh_tw": "每波限召1次（45秒冷卻）：擊殺賞金首領獲大量金幣、魂晶與遺物", "en": "1/wave (45s CD): Defeat Bounty Boss for Gold, Souls & a Relic"},
 	"xp_boss_tip": {"zh_cn": "每波限召1次（40秒冷却）：击杀获巨额英雄经验；满级触发溢流增伤", "zh_tw": "每波限召1次（40秒冷卻）：擊殺獲巨額英雄經驗；滿級觸發溢流增傷", "en": "1/wave (40s CD): Massive Hero XP; Max-Lv triggers Overload DMG"},
-	"scout_boss_tip_fmt": {"zh_cn": "♛ 下波首领：%s — %s", "zh_tw": "♛ 下波首領：%s — %s", "en": "♛ Incoming Boss: %s — %s"}
+	"scout_boss_tip_fmt": {"zh_cn": "♛ 下波首领：%s — %s", "zh_tw": "♛ 下波首領：%s — %s", "en": "♛ Incoming Boss: %s — %s"},
+	"anom_blood_short": {"zh_cn": "❂血月狂潮 ▸", "zh_tw": "❂血月狂潮 ▸", "en": "❂Blood Moon ▸"},
+	"anom_rift_short": {"zh_cn": "⚡时空裂隙 ▸", "zh_tw": "⚡時空裂隙 ▸", "en": "⚡Time Rift ▸"},
+	"anom_soul_short": {"zh_cn": "◈灵魂井喷 ▸", "zh_tw": "◈靈魂井噴 ▸", "en": "◈Soul Surge ▸"},
+	"inspector_mythic_tag": {"zh_cn": "❂ 神话", "zh_tw": "❂ 神話", "en": "❂ Mythic"},
+	"inspector_bonds_hdr": {"zh_cn": "✦ 参与羁绊:", "zh_tw": "✦ 參與羈絆:", "en": "✦ Active Bonds:"},
+	"honor_progress_fmt": {"zh_cn": "★ 已达成荣耀勋章: %d / %d", "zh_tw": "★ 已達成榮耀勳章: %d / %d", "en": "★ Honor Medals Unlocked: %d / %d"},
+	"lobby_cp_ready": {"zh_cn": "✓ 战力达标", "zh_tw": "✓ 戰力達標", "en": "✓ Ready"},
+	"lobby_cp_warn": {"zh_cn": "⚠ 建议强化", "zh_tw": "⚠ 建議強化", "en": "⚠ Underpowered"},
+	"wave_clear_gold_fmt": {"zh_cn": "✦ 第 %d 波清场 +%dG (含利息 +%dG)", "zh_tw": "✦ 第 %d 波清場 +%dG (含利息 +%dG)", "en": "✦ Wave %d Cleared +%dG (+%dG Interest)"}
 }
 
 func _ready() -> void:
