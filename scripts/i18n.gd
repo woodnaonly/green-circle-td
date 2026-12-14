@@ -178,7 +178,7 @@ const DICT: Dictionary = {
 	"preset_b": {"zh_cn": "预设 B", "zh_tw": "預設 B", "en": "Preset B"},
 	"auto_equip": {"zh_cn": "⚡ 一键镶嵌", "zh_tw": "⚡ 一鍵鑲嵌", "en": "⚡ Auto Equip"},
 	"merge_3": {"zh_cn": "✦ 三合一升阶", "zh_tw": "✦ 三合一升階", "en": "✦ 3-in-1 Merge"},
-	"reforge_gem": {"zh_cn": "★40 星尘洗练", "zh_tw": "★40 星塵洗煉", "en": "★40 Reforge"},
+	"reforge_gem": {"zh_cn": "★ 星尘洗练", "zh_tw": "★ 星塵洗煉", "en": "★ Reforge"},
 	"open_silver": {"zh_cn": "银箱 ×1", "zh_tw": "銀箱 ×1", "en": "Silver ×1"},
 	"open_gold": {"zh_cn": "金箱 ×1", "zh_tw": "金箱 ×1", "en": "Gold ×1"},
 	"open_gold_10": {"zh_cn": "十连金箱", "zh_tw": "十連金箱", "en": "Gold ×10"},
@@ -335,7 +335,22 @@ const DICT: Dictionary = {
 	"pause_relics_lbl": {"zh_cn": "已获圣物", "zh_tw": "已獲聖物", "en": "Relics"},
 	"pause_mutators_lbl": {"zh_cn": "生效契约", "zh_tw": "生效契約", "en": "Contracts"},
 	"auto_combat_toggle": {"zh_cn": "⚔ 自动战斗", "zh_tw": "⚔ 自動戰鬥", "en": "⚔ Auto-Combat"},
-	"dps_scroll_title": {"zh_cn": "📊 实时伤害卷轴", "zh_tw": "📊 實時傷害卷軸", "en": "📊 Damage Scroll"}
+	"dps_scroll_title": {"zh_cn": "📊 实时伤害卷轴", "zh_tw": "📊 實時傷害卷軸", "en": "📊 Damage Scroll"},
+	"auto_combat_short_on": {"zh_cn": "托管 ●", "zh_tw": "託管 ●", "en": "AUTO ●"},
+	"auto_combat_short_off": {"zh_cn": "托管 ○", "zh_tw": "託管 ○", "en": "AUTO ○"},
+	"hud_relics_pill_fmt": {"zh_cn": "✦ 圣物 ×%d ▸", "zh_tw": "✦ 聖物 ×%d ▸", "en": "✦ Relics ×%d ▸"},
+	"tactical_relics_hdr": {"zh_cn": "✦ 已获圣物与深渊契约", "zh_tw": "✦ 已獲聖物與深淵契約", "en": "✦ Active Relics & Abyss Pacts"},
+	"tactical_bonds_hdr": {"zh_cn": "⚜ 战场羁绊总览", "zh_tw": "⚜ 戰場羈絆總覽", "en": "⚜ Battlefield Bonds"},
+	"relic_stack_next_fmt": {"zh_cn": "当前 ×%d → ×%d", "zh_tw": "當前 ×%d → ×%d", "en": "Stack ×%d → ×%d"},
+	"relic_match_towers_fmt": {"zh_cn": "✦ 匹配场上 %d 座塔", "zh_tw": "✦ 匹配場上 %d 座塔", "en": "✦ Matches %d towers"},
+	"gem_cap_fix_btn": {"zh_cn": "⚡ 定位溢出", "zh_tw": "⚡ 定位溢出", "en": "⚡ Locate Cap"},
+	"gem_salvage_fmt": {"zh_cn": "♻ 分解 +%d★", "zh_tw": "♻ 分解 +%d★", "en": "♻ Salvage +%d★"},
+	"gem_salvaged_toast_fmt": {"zh_cn": "♻ 分解获得 +%d 星尘", "zh_tw": "♻ 分解獲得 +%d 星塵", "en": "♻ Salvaged for +%d Stardust"},
+	"holy_ready_tip": {"zh_cn": "圣光救赎就绪：防线即将溢出时自动清场并冻结敌军", "zh_tw": "聖光救贖就緒：防線即將溢出時自動清場並凍結敵軍", "en": "Holy Redemption Ready: purges & freezes on cap overflow"},
+	"holy_used_tip": {"zh_cn": "圣光救赎已消耗", "zh_tw": "聖光救贖已消耗", "en": "Holy Redemption Consumed"},
+	"holy_recharge_fmt": {"zh_cn": "圣光救赎已消耗（无尽 W%d 充能）", "zh_tw": "聖光救贖已消耗（無盡 W%d 充能）", "en": "Consumed (recharges at Endless W%d)"},
+	"settle_mod_asc_fmt": {"zh_cn": "❂ 飞升 T%d (+%d%%)", "zh_tw": "❂ 飛升 T%d (+%d%%)", "en": "❂ Ascension T%d (+%d%%)"},
+	"settle_mod_mut_fmt": {"zh_cn": "☠ 契约 ×%d (魂晶+%d%% · 星尘/钥匙+%d%%)", "zh_tw": "☠ 契約 ×%d (魂晶+%d%% · 星塵/鑰匙+%d%%)", "en": "☠ Pacts ×%d (Souls+%d%% · Dust/Keys+%d%%)"}
 }
 
 func _ready() -> void:

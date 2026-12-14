@@ -226,9 +226,9 @@ const MYTHIC_TOWERS: Dictionary = {
 		"dmg": 345.0, "rate": 0.78, "range": 290.0,
 		"color": Color(0.45, 0.84, 0.98),
 		"sprite": "res://assets/sprites/towers/tower_cryo_fortress.png",
-		"desc": "重炮+寒冰合体：绝对零度重炮轰击，范围冰封与双倍碎冰",
-		"desc_tw": "重砲+寒冰合體：絕對零度重砲轟擊，範圍冰封與雙倍碎冰",
-		"desc_en": "Cannon+Frost: Subzero siege blast freezing packs for 2x shatter"
+		"desc": "重炮+寒冰合体：绝对零度重炮轰击，范围冰封与1.55倍碎冰",
+		"desc_tw": "重砲+寒冰合體：絕對零度重砲轟擊，範圍冰封與1.55倍碎冰",
+		"desc_en": "Cannon+Frost: Subzero siege blast freezing packs for 1.55x shatter"
 	},
 	"wither_altar": {
 		"p1": "poison", "p2": "aura", "cost": 880,
@@ -236,9 +236,9 @@ const MYTHIC_TOWERS: Dictionary = {
 		"dmg": 290.0, "rate": 0.56, "range": 300.0,
 		"color": Color(0.72, 0.42, 0.95),
 		"sprite": "res://assets/sprites/towers/tower_wither_altar.png",
-		"desc": "剧毒+光环合体：330基础+2.8%最大生命真伤光环+全域禁疗增幅",
-		"desc_tw": "劇毒+光環合體：330基礎+2.8%最大生命真傷光環+全域禁療增幅",
-		"desc_en": "Poison+Aura: 330 DMG + 2.8% Max-HP true burn + anti-heal aura"
+		"desc": "剧毒+光环合体：290基础+1.6%最大生命真伤光环+全域禁疗增幅",
+		"desc_tw": "劇毒+光環合體：290基礎+1.6%最大生命真傷光環+全域禁療增幅",
+		"desc_en": "Poison+Aura: 290 DMG + 1.6% Max-HP true burn + anti-heal aura"
 	}
 }
 

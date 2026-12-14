@@ -67,7 +67,8 @@ void fragment() {
 		ink += vec3(0.118, 0.090, 0.022) * sun - vec3(0.014, 0.017, 0.003);
 		if (high_detail) {
 			float breeze = smoothstep(0.35, 0.95, sin(dot(place, vec2(0.018, 0.031)) - elapsed * 1.15 + 0.5 * wind));
-			ink += vec3(0.042, 0.048, 0.012) * breeze;
+			float paper_glint = pow(smoothstep(0.72, 1.0, sin(place.x * 0.095 - place.y * 0.082 + elapsed * 0.85)), 2.0);
+			ink += vec3(0.042, 0.048, 0.012) * breeze + vec3(0.055, 0.046, 0.022) * paper_glint;
 		}
 		ink = mix(ink, ink * vec3(1.03, 0.94, 0.86), 0.26 * tension);
 	}

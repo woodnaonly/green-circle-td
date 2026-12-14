@@ -58,12 +58,16 @@ func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "") 
 # pedestals or actors. A fixed sequence means no use of the battle RNG.
 func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 	var reach := view.grow(15.0)
+	var span_w: float = maxf(640.0, view.size.x)
+	var span_h: float = maxf(360.0, view.size.y)
 	for i in (17 if quality == 2 else 8):
 		var seed_angle := float(i) * 2.39996
 		var cycle := fposmod(elapsed * (0.097 + 0.009 * (i % 4)) + i * 0.618, 1.0)
 		var sway := sin(seed_angle + cycle * TAU * 1.6)
-		var center := Vector2(68 + i * 439 % 1125, 35 + i * 169 % 470)
-		center += Vector2(72.0 * cycle + 23.0 * sway, cycle * 174.0 + 6.0 * sway)
+		var center := Vector2(
+			view.position.x + fposmod(float(i * 439) + 72.0 * cycle + 23.0 * sway, span_w),
+			view.position.y + fposmod(float(i * 169) + cycle * span_h * 0.72 + 6.0 * sway, span_h)
+		)
 		if not reach.has_point(center):
 			continue
 		var tip := Vector2.from_angle(sway * 0.88 + 0.45) * (8.0 + i % 4)
@@ -94,6 +98,10 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			var fade := smoothstep(0.0, 0.18, minf(cycle, 1.0 - cycle))
 			var r := 2.2 + float(i % 3) * 0.75
 			surface.draw_circle(p, r, Color(0.86, 0.96, 1.0, 0.56 * fade))
+			if quality == 2 and (i % 3 == 0):
+				var sr := r * 1.65
+				var glint := PackedVector2Array([p + Vector2(0, -sr), p + Vector2(sr * 0.65, 0), p + Vector2(0, sr), p + Vector2(-sr * 0.65, 0)])
+				surface.draw_colored_polygon(glint, Color(0.96, 1.0, 1.0, 0.48 * fade))
 	else:
 		for i in (14 if quality == 2 else 7):
 			var seed_a := float(i) * 2.39996

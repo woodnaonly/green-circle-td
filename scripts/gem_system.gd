@@ -353,6 +353,38 @@ func reforge_gem(uid: int) -> bool:
 	GameData.save_data()
 	return true
 
+func get_salvage_value(rarity: int) -> int:
+	var vals: Array[int] = [8, 18, 36, 75, 150]
+	return vals[clampi(rarity, 0, vals.size() - 1)]
+
+func salvage_gem(uid: int) -> int:
+	var g: Dictionary = get_gem_by_uid(uid)
+	if g.is_empty():
+		return 0
+	if bool(g.get("locked", false)):
+		return 0
+	var act_pd: Dictionary = presets.get(active_preset, {})
+	for tk_chk in act_pd.keys():
+		for suid in act_pd[tk_chk]:
+			if int(suid) == uid:
+				return 0
+	var dust: int = get_salvage_value(int(g.get("rarity", 0)))
+	for i in range(inventory.size()):
+		if int(inventory[i].get("uid", 0)) == uid:
+			inventory.remove_at(i)
+			break
+	for pk in presets.keys():
+		var pd: Dictionary = presets[pk]
+		for tk in pd.keys():
+			var slots: Array = pd[tk]
+			for si in range(slots.size()):
+				if int(slots[si]) == uid:
+					slots[si] = 0
+	GameData.stardust += dust
+	gems_updated.emit()
+	GameData.save_data()
+	return dust
+
 func get_affix_meta(affix_id: String) -> Dictionary:
 	for af in AFFIX_POOL:
 		if str(af["id"]) == affix_id:
@@ -401,12 +433,14 @@ func compute_bonuses() -> Dictionary:
 func get_cap_status() -> Dictionary:
 	var raw: Dictionary = {}
 	var pd: Dictionary = presets.get(active_preset, {})
+	var max_s: int = max_slots_per_tower()
 	for tid in TOWER_ORDER:
 		var slots: Array = pd.get(tid, [0, 0])
-		for uid in slots:
-			if int(uid) <= 0:
+		for si in range(min(max_s, slots.size())):
+			var uid: int = int(slots[si])
+			if uid <= 0:
 				continue
-			var g: Dictionary = get_gem_by_uid(int(uid))
+			var g: Dictionary = get_gem_by_uid(uid)
 			if g.is_empty():
 				continue
 			var af_id: String = str(g.get("affix", ""))
@@ -420,18 +454,29 @@ func get_cap_status() -> Dictionary:
 	return res
 
 func get_gem_combat_power() -> int:
-	var cp: int = 0
+	var cp: float = 0.0
 	var pd: Dictionary = presets.get(active_preset, {})
 	var max_s: int = max_slots_per_tower()
 	var rarity_cp: Array[int] = [95, 190, 340, 560, 880]
+	var running_sums: Dictionary = {}
 	for tid in TOWER_ORDER:
 		var slots: Array = pd.get(tid, [0, 0])
 		for si in range(min(max_s, slots.size())):
 			var g: Dictionary = get_gem_by_uid(int(slots[si]))
 			if not g.is_empty():
 				var r: int = clampi(int(g.get("rarity", 0)), 0, 4)
-				cp += rarity_cp[r]
-	return cp
+				var base_cp: float = float(rarity_cp[r])
+				var af_id: String = str(g.get("affix", ""))
+				var cval: float = maxf(0.0001, float(g.get("val", 0.0)))
+				if BONUS_CAPS.has(af_id):
+					var cur_s: float = float(running_sums.get(af_id, 0.0))
+					var cap_v: float = float(BONUS_CAPS[af_id])
+					var marg: float = clampf(cap_v - cur_s, 0.0, cval)
+					running_sums[af_id] = cur_s + cval
+					cp += base_cp * (marg / cval)
+				else:
+					cp += base_cp
+	return int(round(cp))
 
 func serialize() -> Dictionary:
 	return {
