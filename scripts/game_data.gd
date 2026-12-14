@@ -223,22 +223,22 @@ const MYTHIC_TOWERS: Dictionary = {
 	"cryo_fortress": {
 		"p1": "cannon", "p2": "frost", "cost": 900,
 		"name": "极寒冰爆要塞", "name_tw": "極寒冰爆要塞", "name_en": "Absolute Zero Fortress",
-		"dmg": 345.0, "rate": 0.78, "range": 290.0,
+		"dmg": 415.0, "rate": 0.72, "range": 290.0,
 		"color": Color(0.45, 0.84, 0.98),
 		"sprite": "res://assets/sprites/towers/tower_cryo_fortress.png",
-		"desc": "重炮+寒冰合体：绝对零度重炮轰击，范围冰封与1.55倍碎冰",
-		"desc_tw": "重砲+寒冰合體：絕對零度重砲轟擊，範圍冰封與1.55倍碎冰",
-		"desc_en": "Cannon+Frost: Subzero siege blast freezing packs for 1.55x shatter"
+		"desc": "重炮+寒冰合体：绝对零度重炮轰击，范围冰封、破甲与1.55倍碎冰",
+		"desc_tw": "重砲+寒冰合體：絕對零度重砲轟擊，範圍冰封、破甲與1.55倍碎冰",
+		"desc_en": "Cannon+Frost: Subzero siege blast freezing & shredding packs for 1.55x shatter"
 	},
 	"wither_altar": {
 		"p1": "poison", "p2": "aura", "cost": 880,
 		"name": "凋零巫毒祭坛", "name_tw": "凋零巫毒祭壇", "name_en": "Wither Voodoo Altar",
-		"dmg": 290.0, "rate": 0.56, "range": 300.0,
+		"dmg": 240.0, "rate": 0.56, "range": 300.0,
 		"color": Color(0.72, 0.42, 0.95),
 		"sprite": "res://assets/sprites/towers/tower_wither_altar.png",
-		"desc": "剧毒+光环合体：290基础+1.6%最大生命真伤光环+全域禁疗增幅",
-		"desc_tw": "劇毒+光環合體：290基礎+1.6%最大生命真傷光環+全域禁療增幅",
-		"desc_en": "Poison+Aura: 290 DMG + 1.6% Max-HP true burn + anti-heal aura"
+		"desc": "剧毒+光环合体：240基础+1.6%最大生命真伤光环+全域禁疗增幅",
+		"desc_tw": "劇毒+光環合體：240基礎+1.6%最大生命真傷光環+全域禁療增幅",
+		"desc_en": "Poison+Aura: 240 DMG + 1.6% Max-HP true burn + anti-heal aura"
 	}
 }
 
@@ -315,8 +315,8 @@ const ABYSS_BLESSINGS: Array[Dictionary] = [
 ]
 
 const MUTATORS: Array[Dictionary] = [
-	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -6，但击杀赏金 +25% 且灵魂收益 +30%", "desc_tw": "怪物上限 -6，但擊殺賞金 +25% 且靈魂收益 +30%", "desc_en": "-6 Monster Cap, +25% Bounty & +30% Souls"},
-	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +5，结算星尘与钥匙收益 +35%", "desc_tw": "敵軍護甲 +5，結算星塵與鑰匙收益 +35%", "desc_en": "+5 Enemy Armor, +35% Stardust & Key Rewards"},
+	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -8，但击杀赏金 +18% 且灵魂收益 +30%", "desc_tw": "怪物上限 -8，但擊殺賞金 +18% 且靈魂收益 +30%", "desc_en": "-8 Monster Cap, +18% Bounty & +30% Souls"},
+	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +5，结算灵魂 +20% 且星尘与钥匙 +35%", "desc_tw": "敵軍護甲 +5，結算靈魂 +20% 且星塵與鑰匙 +35%", "desc_en": "+5 Enemy Armor, +20% Souls & +35% Stardust/Keys"},
 	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20%，结算灵魂 +50% 且无尽首领灵魂 +1", "desc_tw": "敵軍移速 +20%，結算靈魂 +50% 且無盡首領靈魂 +1", "desc_en": "+20% Enemy Speed, +50% Souls & +1 Endless Boss Soul"}
 ]
 
@@ -324,7 +324,7 @@ const TALENTS: Array[Dictionary] = [
 	{"id": "atk_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "火力专精", "name_tw": "火力專精", "name_en": "Firepower Mastery", "desc": "每级全塔伤害 +7.5% 且护甲穿透 +0.4", "desc_tw": "每級全塔傷害 +7.5% 且護甲穿透 +0.4", "desc_en": "+7.5% Tower DMG & +0.4 Pierce/lv"},
 	{"id": "econ_mastery", "max": 10, "base_cost": 16, "step_cost": 12, "name": "黄金储备", "name_tw": "黃金儲備", "name_en": "War Chest", "desc": "每级开局金币 +25G 且利息上限 +6G", "desc_tw": "每級開局金幣 +25G 且利息上限 +6G", "desc_en": "+25 Start Gold & +6 Interest Cap/lv"},
 	{"id": "mythic_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "神话共鸣", "name_tw": "神話共鳴", "name_en": "Mythic Resonance", "desc": "每级神话神塔伤害 +9% 且暴击 +2%", "desc_tw": "每級神話神塔傷害 +9% 且暴擊 +2%", "desc_en": "+9% Mythic DMG & +2% Crit/lv"},
-	{"id": "cap_mastery", "max": 8, "base_cost": 16, "step_cost": 12, "name": "环阵扩容", "name_tw": "環陣擴容", "name_en": "Ring Capacity", "desc": "每级场上怪物溢出上限 +2", "desc_tw": "每級場上怪物溢出上限 +2", "desc_en": "+2 Monster Overflow Cap per level"}
+	{"id": "cap_mastery", "max": 8, "base_cost": 12, "step_cost": 8, "name": "环阵扩容", "name_tw": "環陣擴容", "name_en": "Ring Capacity", "desc": "每级怪物上限 +2 且全塔攻速 +1.5%", "desc_tw": "每級怪物上限 +2 且全塔攻速 +1.5%", "desc_en": "+2 Monster Cap & +1.5% Tower SPD/lv"}
 ]
 
 const ACHIEVEMENTS: Array[Dictionary] = [

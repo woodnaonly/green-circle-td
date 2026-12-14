@@ -16,11 +16,17 @@ class SpellOrbWidget extends Control:
 		var sz: Vector2 = size
 		var center: Vector2 = sz * 0.5
 		var rad: float = minf(sz.x, sz.y) * 0.45
-		# Soft warm golden halo when skill is ready
+		# Breathing cyan overdrive / warm golden ready halo
+		var halo_p: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.007)
 		if active_rem > 0.0:
-			draw_circle(center, rad + 5.5, Color(0.36, 0.92, 1.0, 0.34))
+			draw_circle(center, rad + 5.0 + halo_p * 2.2, Color(0.36, 0.92, 1.0, 0.26 + halo_p * 0.18))
+			draw_arc(center, rad + 4.6 + halo_p * 1.4, 0.0, TAU, 32, Color(0.56, 0.96, 1.0, 0.44 + halo_p * 0.28), 1.8)
+		elif charge_ratio >= 0.999 and cd_rem <= 0.0 and not dimmed:
+			draw_circle(center, rad + 4.4 + halo_p * 2.0, Color(0.38, 0.92, 1.0, 0.24 + halo_p * 0.18))
+			draw_arc(center, rad + 4.2 + halo_p * 1.2, 0.0, TAU, 32, Color(0.62, 0.96, 1.0, 0.38 + halo_p * 0.26), 1.6)
 		elif pulse_ready and cd_rem <= 0.0 and not dimmed:
-			draw_circle(center, rad + 4.0, Color(0.98, 0.88, 0.42, 0.28))
+			draw_circle(center, rad + 3.6 + halo_p * 1.8, Color(0.98, 0.88, 0.42, 0.20 + halo_p * 0.16))
+			draw_arc(center, rad + 3.6 + halo_p * 1.1, 0.0, TAU, 32, Color(1.0, 0.92, 0.54, 0.32 + halo_p * 0.22), 1.4)
 		# Subtle grounded drop shadow + antique gold bezel ring
 		draw_circle(center + Vector2(0.0, 2.0), rad + 1.5, Color(0.18, 0.12, 0.05, 0.28))
 		draw_circle(center, rad + 1.5, Color(0.76, 0.56, 0.24, 0.95))
@@ -1198,10 +1204,10 @@ func _rebuild_lobby_ui() -> void:
 		sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sub_pill.add_child(sub_l)
 
-		# Generous tap zone over each citadel landmark
+		# Generous tap zone over each citadel landmark (clamped on compact viewports)
 		var node_btn: Button = Button.new()
-		node_btn.position = Vector2(node_c.x - 115.0, node_c.y - 88.0)
-		node_btn.size = Vector2(230.0, 232.0)
+		node_btn.position = Vector2(node_c.x - 95.0, node_c.y - 44.0) if compact_h else Vector2(node_c.x - 115.0, node_c.y - 88.0)
+		node_btn.size = Vector2(190.0, 146.0) if compact_h else Vector2(230.0, 232.0)
 		node_btn.flat = true
 		node_btn.set_meta("chapter_node", tier)
 		node_btn.add_theme_stylebox_override("hover", _make_style(Color(0.98, 0.94, 0.80, 0.10), Color(0.92, 0.78, 0.36, 0.45), 28, 2, 0, 0))
@@ -1561,6 +1567,9 @@ func _rebuild_lobby_ui() -> void:
 	launch_card.offset_bottom = -float(sb_bot + 4)
 	launch_card.add_theme_stylebox_override("panel", _make_storybook_panel(IVORY_BG, GOLD_TRIM, 22, 3, 14, 8 if compact_h else 10, 8 if compact_h else 10))
 	lobby_layer.add_child(launch_card)
+	launch_card.modulate.a = 0.82
+	var lc_tw: Tween = launch_card.create_tween()
+	lc_tw.tween_property(launch_card, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 	var lvb: VBoxContainer = VBoxContainer.new()
 	lvb.add_theme_constant_override("separation", 4 if compact_h else 6)
@@ -2165,10 +2174,13 @@ func _rebuild_battle_hud() -> void:
 	# Top-Right Collapsible Storybook DPS Card
 	dps_panel = PanelContainer.new()
 	dps_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	dps_panel.offset_left = -float(sr + 296)
+	var dps_w: int = 244 if hud_vp.x < 1060.0 else 296
+	dps_panel.offset_left = -float(sr + dps_w)
 	dps_panel.offset_right = -float(sr)
 	dps_panel.offset_top = float(st_top + 60)
 	dps_panel.offset_bottom = minf(float(st_top + 332), get_viewport_rect().size.y - float(sb_bot + 64))
+	dps_panel.set_meta("st_top", st_top)
+	dps_panel.set_meta("sb_bot", sb_bot)
 	dps_panel.visible = dps_panel_open
 	dps_panel.add_theme_stylebox_override("panel", _make_storybook_panel(IVORY_BG, GOLD_TRIM, 18, 3, 10, 8, 8))
 	battle_layer.add_child(dps_panel)
@@ -2732,12 +2744,14 @@ func _refresh_gates() -> void:
 	gate_row.visible = arena.can_plan_gate() and scout_panel.visible
 	if not gate_row.visible:
 		return
+	var gp: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
+	var armed_col: Color = Color(0.84, 1.24, 1.48).lerp(Color(1.06, 1.42, 1.58), gp)
 	for button in gate_row.get_children():
 		if button is Button:
 			var selected: bool = button.get_meta("gate") == arena.frost_gate
 			button.disabled = arena.run_souls < 1
 			button.text = ("✓ " if selected else "") + str(button.get_meta("name"))
-			button.modulate = Color(1.35, 1.5, 1.0) if selected else Color.WHITE
+			button.modulate = armed_col if selected else Color.WHITE
 
 func _refresh_scout() -> void:
 	if scout_wave == arena.wave and scout_endless == arena.endless_mode:
@@ -2957,6 +2971,13 @@ func _refresh_live_counters() -> void:
 		hud_boss_wrap.visible = false
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = false
+	if dps_panel != null and is_instance_valid(dps_panel):
+		var dps_st: int = int(dps_panel.get_meta("st_top", 8))
+		var dps_sb: int = int(dps_panel.get_meta("sb_bot", 8))
+		var dps_vp: Vector2 = get_viewport_rect().size
+		var dps_top_y: float = float(dps_st + (100 if (hud_boss_wrap.visible and dps_vp.x < 1060.0) else 60))
+		dps_panel.offset_top = dps_top_y
+		dps_panel.offset_bottom = maxf(dps_top_y + 110.0, minf(dps_top_y + 272.0, dps_vp.y - float(dps_sb + 64)))
 
 	var ucd: float = float(arena.hero["ult_cd"])
 	var umax: float = maxf(1.0, float(arena.hero["ult_max_cd"]))
@@ -3244,7 +3265,7 @@ func _rebuild_dps_bars() -> void:
 			r_hb.add_child(_make_icon_rect(ico_tex, Vector2(20.0, 20.0)))
 
 		var row: Control = Control.new()
-		row.custom_minimum_size = Vector2(216.0, 21.0)
+		row.custom_minimum_size = Vector2(168.0 if get_viewport_rect().size.x < 1060.0 else 216.0, 21.0)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r_hb.add_child(row)
 
@@ -3262,6 +3283,8 @@ func _rebuild_dps_bars() -> void:
 		l.offset_left = 6.0
 		l.offset_right = -6.0
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.clip_text = true
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		l.text = "%s%s  %s (%d%%)" % ["♛ " if is_mvp else "", nm, _fmt_compact_num(val), int(round(pct))]
 		_style_outlined_label(l, 11, GOLD_TEXT if is_mvp else Color.WHITE, 3)
 		row.add_child(l)
@@ -3539,21 +3562,22 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	body_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_sc.add_child(body_hb)
 
+	var compact_insp: bool = get_viewport_rect().size.y < 480.0
 	# Left Parchment Scroll: Tower Art & Live Tactical Stats
 	var left_card: PanelContainer = PanelContainer.new()
-	left_card.custom_minimum_size = Vector2(344.0, 0.0)
-	left_card.add_theme_stylebox_override("panel", _make_parchment_style(is_mythic, 14, 12))
+	left_card.custom_minimum_size = Vector2(268.0 if compact_insp else 344.0, 0.0)
+	left_card.add_theme_stylebox_override("panel", _make_parchment_style(is_mythic, 10 if compact_insp else 14, 8 if compact_insp else 12))
 	body_hb.add_child(left_card)
 
 	var lvb: VBoxContainer = VBoxContainer.new()
-	lvb.add_theme_constant_override("separation", 8)
+	lvb.add_theme_constant_override("separation", 6 if compact_insp else 8)
 	left_card.add_child(lvb)
 
 	var top_profile: HBoxContainer = HBoxContainer.new()
-	top_profile.add_theme_constant_override("separation", 12)
+	top_profile.add_theme_constant_override("separation", 8 if compact_insp else 12)
 	lvb.add_child(top_profile)
 
-	top_profile.add_child(_armory_icon(mid if is_mythic else tid, p.branch, 84.0))
+	top_profile.add_child(_armory_icon(mid if is_mythic else tid, p.branch, 58.0 if compact_insp else 84.0))
 
 	var p_meta_vb: VBoxContainer = VBoxContainer.new()
 	p_meta_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3751,9 +3775,10 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 				"gold_totem": [["+24% Gold", "+24%赏金", "+24%賞金", Color(0.62, 0.42, 0.08)], ["+12% Crit", "+12%暴击", "+12%暴擊", Color(0.18, 0.54, 0.28)]]
 			}
 			if trait_map.has(br_id_p):
-				var pill_hb: HBoxContainer = HBoxContainer.new()
-				pill_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-				pill_hb.add_theme_constant_override("separation", 4)
+				var pill_hb: HFlowContainer = HFlowContainer.new()
+				pill_hb.alignment = FlowContainer.ALIGNMENT_CENTER
+				pill_hb.add_theme_constant_override("h_separation", 4)
+				pill_hb.add_theme_constant_override("v_separation", 3)
 				bvb.add_child(pill_hb)
 				for tp in trait_map[br_id_p]:
 					var t_pc: PanelContainer = PanelContainer.new()
@@ -4026,32 +4051,43 @@ func _create_modal_card(title_txt: String, card_sz: Vector2 = Vector2(980.0, 560
 	var max_w: float = maxf(480.0, vp_sz.x - float(int(sm["left"]) + int(sm["right"]) + 20))
 	var max_h: float = maxf(320.0, vp_sz.y - float(int(sm["top"]) + int(sm["bottom"]) + 20))
 
+	var compact_card: bool = vp_sz.y < 480.0
 	# Heavy Iron-Riveted Oak Wood Modal Board
 	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(minf(card_sz.x, max_w), minf(card_sz.y, max_h))
+	var fin_sz: Vector2 = Vector2(minf(card_sz.x, max_w), minf(card_sz.y, max_h))
+	card.custom_minimum_size = fin_sz
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.add_theme_stylebox_override("panel", _make_wood_panel_style(22, 18))
+	card.add_theme_stylebox_override("panel", _make_wood_panel_style(14 if compact_card else 22, 10 if compact_card else 18))
 	center.add_child(card)
+	dim.color.a = 0.0
+	var dim_tw: Tween = dim.create_tween()
+	dim_tw.tween_property(dim, "color:a", 0.52, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	card.pivot_offset = fin_sz * 0.5
+	card.scale = Vector2(0.95, 0.95)
+	var card_tw: Tween = card.create_tween()
+	card_tw.tween_property(card, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	var vb: VBoxContainer = VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 6 if compact_card else 10)
 	card.add_child(vb)
 
 	var hdr: HBoxContainer = HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 12)
+	hdr.add_theme_constant_override("separation", 8 if compact_card else 12)
 	vb.add_child(hdr)
 
 	var rib: PanelContainer = PanelContainer.new()
-	rib.custom_minimum_size = Vector2(0.0, 52.0)
+	rib.custom_minimum_size = Vector2(0.0, 48.0 if compact_card else 52.0)
 	rib.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rib.add_theme_stylebox_override("panel", _make_ribbon_style(26, 7))
+	rib.add_theme_stylebox_override("panel", _make_ribbon_style(18 if compact_card else 26, 6 if compact_card else 7))
 	hdr.add_child(rib)
 
 	var tl: Label = Label.new()
 	tl.text = title_txt
 	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tl.add_theme_font_size_override("font_size", 18)
+	tl.clip_text = true
+	tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	tl.add_theme_font_size_override("font_size", 16 if compact_card else 18)
 	tl.add_theme_color_override("font_color", INK_DARK)
 	rib.add_child(tl)
 
@@ -4801,7 +4837,10 @@ func _open_gem_workshop_modal() -> void:
 			return ra > rb_r
 		return int(a.get("uid", 0)) < int(b.get("uid", 0))
 	)
-	var per_page: int = 9
+	var vp_gem: Vector2 = get_viewport_rect().size
+	var vp_w_gem: float = vp_gem.x
+	var compact_gw: bool = vp_w_gem < 960.0 or vp_gem.y < 480.0
+	var per_page: int = 6 if compact_gw else 9
 	var total_pages: int = maxi(1, int(ceil(float(filtered.size()) / float(per_page))))
 	_gem_page = clampi(_gem_page, 0, total_pages - 1)
 
@@ -4883,9 +4922,6 @@ func _open_gem_workshop_modal() -> void:
 	# LEFT WING (responsive ~310-436px): Preset Bar + 2x3 Tower Socket Altar + Treasure Chests
 	# -------------------------------------------------------------------------
 	var left_vb: VBoxContainer = VBoxContainer.new()
-	var vp_gem: Vector2 = get_viewport_rect().size
-	var vp_w_gem: float = vp_gem.x
-	var compact_gw: bool = vp_w_gem < 960.0 or vp_gem.y < 480.0
 	left_vb.custom_minimum_size = Vector2(clampf(vp_w_gem * (0.37 if compact_gw else 0.40), 270.0 if compact_gw else 300.0, 436.0), 0.0)
 	left_vb.add_theme_constant_override("separation", 6 if compact_gw else 8)
 	wings_hb.add_child(left_vb)
@@ -5140,11 +5176,11 @@ func _open_gem_workshop_modal() -> void:
 	)
 	filter_hb.add_child(next_b)
 
-	# 3x3 Bespoke Parchment Gem Cards
+	# Responsive Bespoke Parchment Gem Cards (2x3 on compact, 3x3 on desktop)
 	var vault_grid: GridContainer = GridContainer.new()
-	vault_grid.columns = 3
-	vault_grid.add_theme_constant_override("h_separation", 8)
-	vault_grid.add_theme_constant_override("v_separation", 8)
+	vault_grid.columns = 2 if compact_gw else 3
+	vault_grid.add_theme_constant_override("h_separation", 6 if compact_gw else 8)
+	vault_grid.add_theme_constant_override("v_separation", 6 if compact_gw else 8)
 	vault_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vault_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_vb.add_child(vault_grid)
@@ -5180,6 +5216,14 @@ func _open_gem_workshop_modal() -> void:
 			g_stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			g_card.add_child(g_stack)
 
+			if r >= 3:
+				var rare_rim: PanelContainer = PanelContainer.new()
+				rare_rim.set_anchors_preset(Control.PRESET_FULL_RECT)
+				rare_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var rcol_rim: Color = GemSystem.RARITY_COLORS[r]
+				rare_rim.add_theme_stylebox_override("panel", _make_style(Color(rcol_rim.r, rcol_rim.g, rcol_rim.b, 0.06), Color(rcol_rim.r, rcol_rim.g, rcol_rim.b, 0.78), 10, 2, 0, 0))
+				g_stack.add_child(rare_rim)
+
 			if is_sel_g:
 				var sel_ring: PanelContainer = PanelContainer.new()
 				sel_ring.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -5189,25 +5233,25 @@ func _open_gem_workshop_modal() -> void:
 
 			var g_mc: MarginContainer = MarginContainer.new()
 			g_mc.set_anchors_preset(Control.PRESET_FULL_RECT)
-			g_mc.add_theme_constant_override("margin_left", 15)
-			g_mc.add_theme_constant_override("margin_right", 16)
-			g_mc.add_theme_constant_override("margin_top", 12)
-			g_mc.add_theme_constant_override("margin_bottom", 12)
+			g_mc.add_theme_constant_override("margin_left", 8 if compact_gw else 15)
+			g_mc.add_theme_constant_override("margin_right", 8 if compact_gw else 16)
+			g_mc.add_theme_constant_override("margin_top", 6 if compact_gw else 12)
+			g_mc.add_theme_constant_override("margin_bottom", 6 if compact_gw else 12)
 			g_mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			g_stack.add_child(g_mc)
 
 			var card_vb: VBoxContainer = VBoxContainer.new()
-			card_vb.add_theme_constant_override("separation", 4)
+			card_vb.add_theme_constant_override("separation", 3 if compact_gw else 4)
 			card_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			g_mc.add_child(card_vb)
 
-			# Top Row: Faceted 3D Gem (44x44 inside socket) + Rarity/Tower/Seal
+			# Top Row: Faceted 3D Gem + Rarity/Tower/Seal
 			var top_g_hb: HBoxContainer = HBoxContainer.new()
-			top_g_hb.add_theme_constant_override("separation", 8)
+			top_g_hb.add_theme_constant_override("separation", 6 if compact_gw else 8)
 			top_g_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card_vb.add_child(top_g_hb)
 
-			top_g_hb.add_child(_make_gem_socket_badge(g, false, 48.0))
+			top_g_hb.add_child(_make_gem_socket_badge(g, false, 36.0 if compact_gw else 48.0))
 
 			var meta_vb: VBoxContainer = VBoxContainer.new()
 			meta_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5272,7 +5316,7 @@ func _open_gem_workshop_modal() -> void:
 			af_l.text = GemSystem.format_gem_desc(g)
 			af_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			af_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			af_l.add_theme_font_size_override("font_size", 12)
+			af_l.add_theme_font_size_override("font_size", 10 if compact_gw else 12)
 			af_l.add_theme_color_override("font_color", r_cols[r] if r >= 1 else INK_DARK)
 			af_box.add_child(af_l)
 
@@ -5495,21 +5539,30 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 	]
 	var r_text_cols: Array[Color] = [INK_DARK, INK_BLUE, INK_PURPLE, Color(0.68, 0.34, 0.04), INK_RED]
 
+	var compact_g: bool = get_viewport_rect().size.y < 480.0
+	var gacha_sc: ScrollContainer = ScrollContainer.new()
+	gacha_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gacha_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gacha_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(gacha_sc)
+
 	if items.size() <= 1:
 		# Single-Pull Centered Grand Showcase Stage
 		var stage_c: CenterContainer = CenterContainer.new()
+		stage_c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		stage_c.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		vb.add_child(stage_c)
+		gacha_sc.add_child(stage_c)
 
 		var showcase_hb: HBoxContainer = HBoxContainer.new()
 		showcase_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-		showcase_hb.add_theme_constant_override("separation", 26)
+		showcase_hb.add_theme_constant_override("separation", 14 if compact_g else 26)
 		stage_c.add_child(showcase_hb)
 
 		var open_tex: Texture2D = _get_tex("res://assets/ui/chest_open.png")
 		if open_tex != null:
 			var left_ch: CenterContainer = CenterContainer.new()
-			left_ch.add_child(_make_icon_rect(open_tex, Vector2(96.0, 96.0)))
+			var ch_sz: float = 64.0 if compact_g else 96.0
+			left_ch.add_child(_make_icon_rect(open_tex, Vector2(ch_sz, ch_sz)))
 			showcase_hb.add_child(left_ch)
 
 		if not items.is_empty():
@@ -5519,37 +5572,43 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 			var gcol1: Color = GemSystem.RARITY_COLORS[r1]
 
 			var ped: PanelContainer = PanelContainer.new()
-			ped.custom_minimum_size = Vector2(330.0, 336.0)
-			ped.add_theme_stylebox_override("panel", _make_parchment_style(r1 >= 2, 20, 16))
+			ped.custom_minimum_size = Vector2(280.0, 178.0) if compact_g else Vector2(330.0, 336.0)
+			ped.add_theme_stylebox_override("panel", _make_parchment_style(r1 >= 2, 12 if compact_g else 20, 8 if compact_g else 16))
 			showcase_hb.add_child(ped)
 
 			var pvb: VBoxContainer = VBoxContainer.new()
 			pvb.alignment = BoxContainer.ALIGNMENT_CENTER
-			pvb.add_theme_constant_override("separation", 10)
+			pvb.add_theme_constant_override("separation", 4 if compact_g else 10)
 			ped.add_child(pvb)
 
 			var rp1: PanelContainer = PanelContainer.new()
-			rp1.add_theme_stylebox_override("panel", _make_style(r_pill_bg[r1], gcol1, 8, 2, 14, 4))
+			rp1.add_theme_stylebox_override("panel", _make_style(r_pill_bg[r1], gcol1, 8, 2, 10 if compact_g else 14, 3 if compact_g else 4))
 			pvb.add_child(rp1)
 
 			var rl1: Label = Label.new()
 			rl1.text = "✦ %s ✦" % GemSystem.get_rarity_name(r1)
 			rl1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			_style_outlined_label(rl1, 16, GOLD_TEXT if r1 >= 3 else CREAM_TEXT, 3)
+			_style_outlined_label(rl1, 13 if compact_g else 16, GOLD_TEXT if r1 >= 3 else CREAM_TEXT, 3)
 			rp1.add_child(rl1)
 
 			var glow_c: CenterContainer = CenterContainer.new()
 			pvb.add_child(glow_c)
 
+			var gd_sz: float = 64.0 if compact_g else 96.0
 			var glow_disc: PanelContainer = PanelContainer.new()
-			glow_disc.custom_minimum_size = Vector2(96.0, 96.0)
-			glow_disc.add_theme_stylebox_override("panel", _make_style(Color(gcol1.r, gcol1.g, gcol1.b, 0.28), gcol1, 48, 2, 12, 12))
+			glow_disc.custom_minimum_size = Vector2(gd_sz, gd_sz)
+			glow_disc.add_theme_stylebox_override("panel", _make_style(Color(gcol1.r, gcol1.g, gcol1.b, 0.28), gcol1, int(gd_sz * 0.5), 2, 6 if compact_g else 12, 6 if compact_g else 12))
 			glow_c.add_child(glow_disc)
+			if r1 >= 3:
+				var g1_tw: Tween = glow_disc.create_tween().set_loops()
+				g1_tw.tween_property(glow_disc, "modulate", Color(1.22, 1.18, 1.05), 0.75).set_trans(Tween.TRANS_SINE)
+				g1_tw.tween_property(glow_disc, "modulate", Color.WHITE, 0.75).set_trans(Tween.TRANS_SINE)
 
 			var gt1: Texture2D = _get_gem_tex(r1)
 			if gt1 != null:
 				var gic: CenterContainer = CenterContainer.new()
-				gic.add_child(_make_icon_rect(gt1, Vector2(72.0, 72.0)))
+				var gi_sz: float = 50.0 if compact_g else 72.0
+				gic.add_child(_make_icon_rect(gt1, Vector2(gi_sz, gi_sz)))
 				glow_disc.add_child(gic)
 
 			var tw_row1: HBoxContainer = HBoxContainer.new()
@@ -5582,10 +5641,11 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 		# 10-Pull 5x2 Grid of Vertical Parchment Gem Pedestal Cards
 		var grid: GridContainer = GridContainer.new()
 		grid.columns = 5
-		grid.add_theme_constant_override("h_separation", 10)
-		grid.add_theme_constant_override("v_separation", 10)
+		grid.add_theme_constant_override("h_separation", 6 if compact_g else 10)
+		grid.add_theme_constant_override("v_separation", 6 if compact_g else 10)
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		vb.add_child(grid)
+		gacha_sc.add_child(grid)
 
 		for g in items:
 			var r: int = clampi(int(g.get("rarity", 0)), 0, 4)
@@ -5616,15 +5676,21 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 			var g_center: CenterContainer = CenterContainer.new()
 			cvb.add_child(g_center)
 
+			var d10_sz: float = 44.0 if compact_g else 68.0
 			var disc: PanelContainer = PanelContainer.new()
-			disc.custom_minimum_size = Vector2(68.0, 68.0)
-			disc.add_theme_stylebox_override("panel", _make_style(Color(gcol.r, gcol.g, gcol.b, 0.26), gcol, 34, 2, 6, 6))
+			disc.custom_minimum_size = Vector2(d10_sz, d10_sz)
+			disc.add_theme_stylebox_override("panel", _make_style(Color(gcol.r, gcol.g, gcol.b, 0.26), gcol, int(d10_sz * 0.5), 2, 4 if compact_g else 6, 4 if compact_g else 6))
 			g_center.add_child(disc)
+			if r >= 3:
+				var d_tw: Tween = disc.create_tween().set_loops()
+				d_tw.tween_property(disc, "modulate", Color(1.22, 1.18, 1.05), 0.75).set_trans(Tween.TRANS_SINE)
+				d_tw.tween_property(disc, "modulate", Color.WHITE, 0.75).set_trans(Tween.TRANS_SINE)
 
 			var g_tex: Texture2D = _get_gem_tex(r)
 			if g_tex != null:
 				var gc_in: CenterContainer = CenterContainer.new()
-				gc_in.add_child(_make_icon_rect(g_tex, Vector2(56.0, 56.0)))
+				var gt10_sz: float = 36.0 if compact_g else 56.0
+				gc_in.add_child(_make_icon_rect(g_tex, Vector2(gt10_sz, gt10_sz)))
 				disc.add_child(gc_in)
 
 			var tw_hb: HBoxContainer = HBoxContainer.new()
@@ -5634,12 +5700,12 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 
 			var t_tex: Texture2D = _get_tex(str(GameData.TOWERS[t_id]["sprite"]))
 			if t_tex != null:
-				tw_hb.add_child(_make_icon_rect(t_tex, Vector2(20.0, 22.0)))
+				tw_hb.add_child(_make_icon_rect(t_tex, Vector2(16.0, 18.0) if compact_g else Vector2(20.0, 22.0)))
 
 			var tnl: Label = Label.new()
 			tnl.text = I18n.pick(GameData.TOWERS[t_id], "name")
 			tnl.clip_text = true
-			tnl.add_theme_font_size_override("font_size", 12)
+			tnl.add_theme_font_size_override("font_size", 10 if compact_g else 12)
 			tnl.add_theme_color_override("font_color", INK_DARK)
 			tw_hb.add_child(tnl)
 
@@ -5649,7 +5715,7 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 			afl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			afl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			afl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			afl.add_theme_font_size_override("font_size", 12)
+			afl.add_theme_font_size_override("font_size", 10 if compact_g else 12)
 			afl.add_theme_color_override("font_color", r_text_cols[r])
 			cvb.add_child(afl)
 
@@ -5659,7 +5725,8 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 	bot_hb.add_theme_constant_override("separation", 16)
 	vb.add_child(bot_hb)
 
-	var ok_b: Button = _make_btn(I18n.t("gacha_collect"), Vector2(210.0, 52.0), Color(0.22, 0.58, 0.28), 16)
+	var g_btn_h: float = 38.0 if compact_g else 52.0
+	var ok_b: Button = _make_btn(I18n.t("gacha_collect"), Vector2(180.0 if compact_g else 210.0, g_btn_h), Color(0.22, 0.58, 0.28), 14 if compact_g else 16)
 	ok_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		if not items.is_empty():
@@ -5670,7 +5737,7 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 
 	if items.size() == 1:
 		if is_gold_pull and GameData.gold_keys >= 1:
-			var ag1_b: Button = _make_btn(I18n.t("gacha_again_1"), Vector2(190.0, 52.0), Color(0.62, 0.42, 0.12), 15, _get_tex("res://assets/ui/chest_gold.png"))
+			var ag1_b: Button = _make_btn(I18n.t("gacha_again_1"), Vector2(170.0 if compact_g else 190.0, g_btn_h), Color(0.62, 0.42, 0.12), 13 if compact_g else 15, _get_tex("res://assets/ui/chest_gold.png"))
 			ag1_b.pressed.connect(func () -> void:
 				if GameData.gold_keys > 0:
 					GameData.gold_keys -= 1
@@ -5680,7 +5747,7 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 			)
 			bot_hb.add_child(ag1_b)
 		elif (not is_gold_pull) and GameData.silver_keys >= 1:
-			var ags_b: Button = _make_btn(I18n.t("gacha_again_1"), Vector2(190.0, 52.0), Color(0.22, 0.46, 0.72), 15, _get_tex("res://assets/ui/chest_silver.png"))
+			var ags_b: Button = _make_btn(I18n.t("gacha_again_1"), Vector2(170.0 if compact_g else 190.0, g_btn_h), Color(0.22, 0.46, 0.72), 13 if compact_g else 15, _get_tex("res://assets/ui/chest_silver.png"))
 			ags_b.pressed.connect(func () -> void:
 				if GameData.silver_keys > 0:
 					GameData.silver_keys -= 1
@@ -5691,7 +5758,7 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 			bot_hb.add_child(ags_b)
 
 	if GameData.gold_keys >= 10:
-		var ag10_b: Button = _make_btn(I18n.t("gacha_again_10"), Vector2(220.0, 52.0), Color(0.68, 0.22, 0.18), 16, _get_tex("res://assets/ui/chest_gold.png"))
+		var ag10_b: Button = _make_btn(I18n.t("gacha_again_10"), Vector2(190.0 if compact_g else 220.0, g_btn_h), Color(0.68, 0.22, 0.18), 14 if compact_g else 16, _get_tex("res://assets/ui/chest_gold.png"))
 		ag10_b.pressed.connect(func () -> void:
 			if GameData.gold_keys >= 10:
 				GameData.gold_keys -= 10
@@ -6647,7 +6714,7 @@ func _open_patrol_modal() -> void:
 
 	var cap_title: Label = Label.new()
 	cap_title.text = I18n.t("patrol_banner_caption")
-	_style_outlined_label(cap_title, 19, GOLD_TEXT, 4)
+	_style_outlined_label(cap_title, 15 if is_short_p else 19, GOLD_TEXT, 4)
 	cap_vb.add_child(cap_title)
 
 	var cap_sub: Label = Label.new()
@@ -6683,7 +6750,8 @@ func _open_patrol_modal() -> void:
 
 	var hg_tex: Texture2D = _get_tex("res://assets/ui/kr2_hourglass.png")
 	if hg_tex != null:
-		hg_top.add_child(_make_icon_rect(hg_tex, Vector2(54.0, 54.0)))
+		var hg_sz: float = 38.0 if is_short_p else 54.0
+		hg_top.add_child(_make_icon_rect(hg_tex, Vector2(hg_sz, hg_sz)))
 
 	var hg_txt_vb: VBoxContainer = VBoxContainer.new()
 	hg_txt_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -6698,7 +6766,7 @@ func _open_patrol_modal() -> void:
 
 	var h_vl: Label = Label.new()
 	h_vl.text = I18n.tf("patrol_mins_fmt", [mins])
-	h_vl.add_theme_font_size_override("font_size", 22)
+	h_vl.add_theme_font_size_override("font_size", 17 if is_short_p else 22)
 	h_vl.add_theme_color_override("font_color", INK_DARK)
 	hg_txt_vb.add_child(h_vl)
 
@@ -6749,7 +6817,8 @@ func _open_patrol_modal() -> void:
 		var c_tex: Texture2D = _get_tex(str(cs[0]))
 		if c_tex != null:
 			var ic_c: CenterContainer = CenterContainer.new()
-			ic_c.add_child(_make_icon_rect(c_tex, Vector2(48.0, 48.0)))
+			var cr_sz: float = 34.0 if is_short_p else 48.0
+			ic_c.add_child(_make_icon_rect(c_tex, Vector2(cr_sz, cr_sz)))
 			cvb.add_child(ic_c)
 
 		var c_nm: Label = Label.new()
@@ -6770,7 +6839,7 @@ func _open_patrol_modal() -> void:
 	var bot_c: CenterContainer = CenterContainer.new()
 	vb.add_child(bot_c)
 
-	var cb: Button = _make_btn(I18n.t("patrol_claim_btn"), Vector2(280.0, 52.0), Color(0.22, 0.58, 0.28), 16)
+	var cb: Button = _make_btn(I18n.t("patrol_claim_btn"), Vector2(240.0, 42.0) if is_short_p else Vector2(280.0, 52.0), Color(0.22, 0.58, 0.28), 14 if is_short_p else 16)
 	cb.disabled = mins < 1
 	cb.pressed.connect(func () -> void:
 		var r: Dictionary = GameData.claim_patrol_rewards()

@@ -45,6 +45,16 @@ void fragment() {
 			ink *= mix(1.0, 0.90, ash_veil * (1.0 - molten) * 0.72);
 			float rim_seam = molten * (1.0 - molten) * 4.0;
 			ink += vec3(0.42, 0.14, 0.06) * rim_seam * (0.28 + 0.22 * pulse) * lava_boost;
+			// World-anchored warm reliquary hearth-pools on cooled obsidian plates
+			float hearth_a = sin(dot(place, vec2(0.011, 0.016)) - elapsed * 0.42);
+			float hearth_b = sin(dot(place, vec2(-0.014, 0.009)) + elapsed * 0.31);
+			float hearth = smoothstep(0.45, 1.0, hearth_a * hearth_b) * (1.0 - molten);
+			ink += vec3(0.20, 0.08, 0.14) * hearth * (0.42 + 0.35 * tension);
+			// Orthogonal amber-gold obsidian crystal micro-glints
+			float og1 = sin(place.x * 0.16 + place.y * 0.12 + elapsed * 1.15);
+			float og2 = sin(place.x * 0.13 - place.y * 0.18 - elapsed * 0.85);
+			float o_glint = pow(smoothstep(0.64, 1.0, og1 * og2), 2.0) * (1.0 - molten);
+			ink += vec3(1.0, 0.78, 0.36) * o_glint * 0.18 * (1.0 + 0.30 * tension);
 		}
 		ink += vec3(0.055, 0.014, 0.0) * tension;
 	} else if (chapter == 1) {
