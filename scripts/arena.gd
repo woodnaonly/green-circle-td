@@ -861,7 +861,7 @@ func _overtime_duration(w: int) -> float:
 	return (46.0 if w % 5 == 0 else 30.0) + float(chapter_tier) * 8.0
 
 func _clear_bonus() -> int:
-	return 32 + wave * 4 + maxi(0, wave - 30) * 14
+	return 22 + wave * 3 + maxi(0, wave - 30) * 12
 
 func overlap_gold(forced: bool = false) -> int:
 	if not in_wave or not can_call_next_wave():
@@ -1026,7 +1026,7 @@ func summon_bounty_boss() -> bool:
 	if not can_summon_bounty():
 		return false
 	bounty_used_this_wave = true
-	bounty_cd = 22.0
+	bounty_cd = 14.0
 	_spawn_enemy({"id": "goblin_bounty", "boss": true, "loop": 0, "bounty": true})
 	AudioManager.play_sfx("bounty", -2.5)
 	hud_dirty.emit()
@@ -1036,7 +1036,7 @@ func summon_xp_boss() -> bool:
 	if not can_summon_xp_boss():
 		return false
 	xp_boss_used_this_wave = true
-	xp_boss_cd = 18.0
+	xp_boss_cd = 14.0
 	_spawn_enemy({"id": "xp_sage", "boss": true, "loop": 0, "xp_boss": true})
 	AudioManager.play_sfx("aura", -2.0)
 	toast_requested.emit(I18n.t("xp_boss_summon_toast"), Color(0.45, 0.94, 1.0))
@@ -1054,7 +1054,7 @@ func _spawn_enemy(spec: Dictionary) -> void:
 	if w_eff > 30:
 		base_ch_hp = lerpf(base_ch_hp, 5.15, clampf(float(w_eff - 30) / 10.0, 0.0, 0.94))
 	var hp_mul: float = base_ch_hp * (1.0 + float(ascension_lv) * 0.125 * asc_prog)
-	var wave_scale: float = pow(1.136, float(mini(30, w_eff) - 1))
+	var wave_scale: float = pow(1.192, float(mini(30, w_eff) - 1))
 	if w_eff > 30:
 		wave_scale *= pow(1.202, float(mini(52, w_eff) - 30))
 	if w_eff > 52:
@@ -1069,7 +1069,11 @@ func _spawn_enemy(spec: Dictionary) -> void:
 	var is_boss: bool = (bool(spec.get("boss", false)) or bool(meta.get("boss", false))) and not is_vault_mob
 	var dual_affix: bool = bool(spec.get("dual_affix", false))
 	if is_elite:
-		max_hp *= 1.85
+		max_hp *= 2.05
+	if not is_vault_mob and (eid == "goblin_bounty" or bool(spec.get("bounty", false))):
+		max_hp *= 0.84
+	elif not is_vault_mob and (eid == "xp_sage" or bool(spec.get("xp_boss", false))):
+		max_hp *= 0.82
 	if dual_affix:
 		max_hp *= 1.32
 	var ring_pace: float = 1.28 if chapter_tier == 2 else (1.15 if chapter_tier == 1 else 1.0)
@@ -1079,7 +1083,7 @@ func _spawn_enemy(spec: Dictionary) -> void:
 	if active_anomaly == "blood":
 		spd *= 1.18
 	var tier_armor: float = float(chapter_tier) * 1.6
-	var armor: float = float(meta["armor"]) + tier_armor + float(ascension_lv) * 0.48 * asc_prog
+	var armor: float = float(meta["armor"]) + tier_armor + floorf(float(w_eff) / 6.0) * 0.6 + float(ascension_lv) * 0.48 * asc_prog
 	if GameData.active_mutators.has("ironclad"):
 		armor += 5.0
 	if dual_affix:
@@ -1088,8 +1092,13 @@ func _spawn_enemy(spec: Dictionary) -> void:
 	var base_gold: int = int(meta["gold"])
 	if vault_mode:
 		base_gold = 125 if eid == "goblin_bounty" else 26
-	elif w_eff > 30:
-		base_gold = int(round(float(base_gold) * (1.0 + float(w_eff - 30) * 0.14)))
+	else:
+		if eid == "goblin_bounty":
+			base_gold = int(round(135.0 + float(w_eff) * 10.0))
+		elif eid == "xp_sage":
+			base_gold = int(round(50.0 + float(w_eff) * 4.0))
+		if w_eff > 30:
+			base_gold = int(round(float(base_gold) * (1.0 + float(w_eff - 30) * 0.14)))
 	var lp_idx: int = clampi(int(spec.get("loop", 0)), 0, loops.size() - 1)
 	var start_pt: Vector2 = loops[lp_idx][0]
 	var en: Dictionary = {
@@ -1303,7 +1312,7 @@ func _boss_cast_mechanic(en: Dictionary) -> void:
 
 func _get_hero_wave_resonance() -> float:
 	var w_over: int = maxi(0, wave - 13)
-	return 0.56 * pow(1.098, float(w_over))
+	return 0.44 * pow(1.098, float(w_over))
 
 func _pick_hero_auto_target(origin: Vector2, atk_rng: float) -> Dictionary:
 	var locked_uid: int = int(hero.get("lock_uid", -1))
@@ -1460,7 +1469,7 @@ func _update_hero(dt: float) -> void:
 				hero["ult_tick_cd"] = 0.34
 				var lv_u: int = int(hero["lv"])
 				var star_u: int = int(GameData.hero_stars.get(hid, 1))
-				var spin_dmg: float = (34.0 + float(lv_u) * 8.5) * (1.0 + float(star_u - 1) * 0.2) * _get_hero_wave_resonance()
+				var spin_dmg: float = (32.0 + float(lv_u) * 12.5) * (1.0 + float(star_u - 1) * 0.2) * _get_hero_wave_resonance()
 				_spawn_ring_fx(hero["pos"], 175.0, Color(1.0, 0.38, 0.18, 0.72), 0.22)
 				for en_s in enemies:
 					if (en_s["pos"] as Vector2).distance_to(hero["pos"]) <= 185.0:
@@ -1552,7 +1561,7 @@ func _update_hero(dt: float) -> void:
 				hero["facing"] = -1.0 if dx_t < 0.0 else 1.0
 			var h_star: int = int(GameData.hero_stars.get(hid, 1))
 			var lv: int = int(hero["lv"])
-			var dmg: float = float(hmeta["dmg"]) * (1.0 + float(lv - 1) * 0.15) * (1.0 + float(h_star - 1) * 0.18) * (1.0 + float(aura_h["dmg"])) * _get_hero_wave_resonance()
+			var dmg: float = float(hmeta["dmg"]) * (1.0 + float(lv - 1) * 0.24) * (1.0 + float(h_star - 1) * 0.18) * (1.0 + float(aura_h["dmg"])) * _get_hero_wave_resonance()
 			var hero_pen: float = float(lv) * 0.75
 			hero["atk_cd"] = float(hmeta["rate"]) / maxf(0.4, h_spd_mul)
 			hero["atk_anim_timer"] = 0.24
@@ -1609,7 +1618,7 @@ func _update_hero(dt: float) -> void:
 func _hero_dash_landing(pos: Vector2) -> void:
 	_spawn_ring_fx(pos, 135.0, Color(1.0, 0.85, 0.32, 0.82), 0.36)
 	var lv: int = int(hero["lv"])
-	var shock_dmg: float = (75.0 + float(lv) * 24.0) * _get_hero_wave_resonance()
+	var shock_dmg: float = (70.0 + float(lv) * 34.0) * _get_hero_wave_resonance()
 	for en in enemies:
 		if (en["pos"] as Vector2).distance_to(pos) <= 135.0:
 			en["stun_timer"] = maxf(float(en["stun_timer"]), 1.0)
@@ -1643,7 +1652,7 @@ func cast_hero_ultimate_at(cast_pos: Vector2) -> bool:
 	var center: Vector2 = hero["pos"] if hid == "blademaster" else cast_pos
 	var lv: int = int(hero["lv"])
 	var h_star: int = int(GameData.hero_stars.get(hid, 1))
-	var base_ult: float = (220.0 + float(lv) * 52.0) * (1.0 + float(h_star - 1) * 0.2) * 1.25 * _get_hero_wave_resonance()
+	var base_ult: float = (200.0 + float(lv) * 78.0) * (1.0 + float(h_star - 1) * 0.2) * 1.25 * _get_hero_wave_resonance()
 	if hid == "blademaster":
 		base_ult *= 0.78
 	var rad: float = 290.0
@@ -1663,7 +1672,7 @@ func cast_hero_ultimate_at(cast_pos: Vector2) -> bool:
 			elif hid == "blademaster":
 				en["stun_timer"] = maxf(float(en["stun_timer"]), 1.2)
 	if hid == "shadow_hunter":
-		var ward_dmg: float = (26.0 + float(lv) * 6.5) * (1.0 + float(h_star - 1) * 0.18) * _get_hero_wave_resonance()
+		var ward_dmg: float = (24.0 + float(lv) * 9.5) * (1.0 + float(h_star - 1) * 0.18) * _get_hero_wave_resonance()
 		for wi in range(3):
 			var ang: float = float(wi) * (TAU / 3.0) - PI * 0.5
 			var w_pt: Vector2 = center + Vector2(cos(ang), sin(ang)) * 64.0
@@ -1758,7 +1767,11 @@ func get_pad_tower_stats(pad_idx: int) -> Dictionary:
 	var star_lv: int = int(p["star_lv"])
 	var abyss_wrath_stacks: int = int(relics_owned.get("abyss_wrath", 0))
 	var abyss_chrono_stacks: int = int(relics_owned.get("abyss_chrono", 0))
-	var spd_mul: float = 1.0 + float(_gem_bonuses.get("spd_pct", 0.0)) + float(aura_b["spd"]) + float(star_lv) * 0.04
+	var hero_lv_s: int = maxi(1, int(hero.get("lv", 1)))
+	var xp_overdrive_stacks: int = int(relics_owned.get("xp_overdrive", 0))
+	var hero_cmd_dmg: float = 1.0 + float(hero_lv_s - 1) * 0.048 + float(xp_overdrive_stacks) * 0.05
+	var hero_cmd_spd: float = float(hero_lv_s - 1) * 0.015
+	var spd_mul: float = 1.0 + float(_gem_bonuses.get("spd_pct", 0.0)) + float(aura_b["spd"]) + float(star_lv) * 0.04 + hero_cmd_spd
 	if bool(p["vip"]):
 		spd_mul += 0.15
 	if str(p["branch"]) == "thunder_orb":
@@ -1777,10 +1790,10 @@ func get_pad_tower_stats(pad_idx: int) -> Dictionary:
 	var h_star_s: int = int(GameData.hero_stars.get(str(hero.get("id", GameData.selected_hero)), 1))
 	var atk_tal: float = (1.0 + float(atk_lv_s) * 0.075) * (1.0 + float(h_star_s - 1) * 0.08)
 	var mythic_tal: float = 1.0 + float(GameData.get_talent_level("mythic_mastery")) * 0.07
-	var dmg: float = float(tmeta["dmg"]) * atk_tal * (1.0 + float(_gem_bonuses.get("dmg_pct", 0.0)) + float(aura_b["dmg"]))
+	var dmg: float = float(tmeta["dmg"]) * atk_tal * hero_cmd_dmg * (1.0 + float(_gem_bonuses.get("dmg_pct", 0.0)) + float(aura_b["dmg"]))
 	if not is_mythic:
 		var lv: int = int(p["level"])
-		dmg *= pow(1.42, float(lv - 1))
+		dmg *= pow(1.38, float(lv - 1))
 		dmg *= (1.0 + float(_gem_bonuses.get(tid + "_dmg", 0.0)))
 		dmg *= (1.0 + float(star_lv) * 0.3)
 		if str(p["branch"]) == "thunder_orb":
@@ -2296,20 +2309,21 @@ func _on_enemy_killed(en: Dictionary) -> void:
 		AudioManager.play_combo_sfx(combo_count)
 	if bool(en.get("xp_boss", false)):
 		var max_lv: int = 25 if endless_mode else 15
-		var xp_gain: float = 140.0 + float(maxi(1, wave)) * 18.0
+		var xp_gain: float = 180.0 + float(maxi(1, wave)) * 20.0
 		_spawn_ring_fx(pos, 58.0, Color(0.36, 0.92, 1.0, 0.80), 0.28)
 		_spawn_beam(pos, hero["pos"], Color(0.42, 0.94, 1.0, 0.92))
 		if int(hero["lv"]) < max_lv:
 			_gain_hero_xp(xp_gain)
 			_spawn_float_text(pos + Vector2(0.0, -14.0), "+%d XP!" % int(round(xp_gain)), Color(0.45, 0.96, 1.0))
 		else:
-			gold += 80
+			gold += 110
 			run_souls += 1
+			relics_owned["xp_overdrive"] = int(relics_owned.get("xp_overdrive", 0)) + 1
 			_spawn_float_text(pos + Vector2(0.0, -14.0), I18n.t("xp_boss_max_bonus"), Color(0.45, 0.96, 1.0))
 		run_souls += (2 if active_anomaly == "soul" else 1)
 		AudioManager.play_sfx("upgrade", -3.0)
 	else:
-		_gain_hero_xp(35.0 if bool(en["boss"]) else 6.0)
+		_gain_hero_xp(35.0 if bool(en["boss"]) else 2.5)
 		_spawn_ring_fx(pos, 48.0 if bool(en["boss"]) else 24.0, Color(1.0, 0.82, 0.28, 0.65), 0.2)
 		if bool(en["boss"]):
 			var s_gain: int = 4 if active_anomaly == "soul" else 2
@@ -2334,11 +2348,11 @@ func _gain_hero_xp(amount: float) -> void:
 	if lv >= max_lv:
 		return
 	hero["xp"] = float(hero["xp"]) + amount
-	var need: float = 40.0 + float(lv) * 25.0
+	var need: float = 90.0 + float(lv) * 65.0
 	while float(hero["xp"]) >= need and int(hero["lv"]) < max_lv:
 		hero["xp"] = float(hero["xp"]) - need
 		hero["lv"] = int(hero["lv"]) + 1
-		need = 40.0 + float(hero["lv"]) * 25.0
+		need = 90.0 + float(hero["lv"]) * 65.0
 		_spawn_float_text(hero["pos"], "Lv.%d!" % int(hero["lv"]), Color(1.0, 0.88, 0.3))
 
 func _update_loot_and_fx(dt: float) -> void:
@@ -2452,7 +2466,7 @@ func _trigger_holy_redemption() -> void:
 func _on_wave_cleared() -> void:
 	_deployment = {}
 	var econ_lv: int = GameData.get_talent_level("econ_mastery")
-	var int_cap: int = 60 + econ_lv * 6 + (25 if relics_owned.has("goblin_ledger") else 0)
+	var int_cap: int = 45 + econ_lv * 6 + (25 if relics_owned.has("goblin_ledger") else 0)
 	var b1: float = minf(float(gold), 200.0) * 0.1
 	var b2: float = clampf(float(gold) - 200.0, 0.0, 300.0) * 0.06
 	var b3: float = maxf(0.0, float(gold) - 500.0) * 0.03

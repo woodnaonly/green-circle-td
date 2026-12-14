@@ -37,7 +37,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"world_h": 720.0,
 		"rec_cp": 1200,
 		"start_gold": 260,
-		"hp_mul": 2.35,
+		"hp_mul": 3.05,
 		"monster_cap": 40
 	},
 	{
@@ -70,7 +70,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"world_h": 720.0,
 		"rec_cp": 3500,
 		"start_gold": 320,
-		"hp_mul": 5.55,
+		"hp_mul": 6.80,
 		"monster_cap": 46
 	},
 	{
@@ -103,7 +103,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"world_h": 720.0,
 		"rec_cp": 7800,
 		"start_gold": 380,
-		"hp_mul": 6.45,
+		"hp_mul": 8.10,
 		"monster_cap": 52
 	}
 ]
@@ -112,7 +112,7 @@ const TOWERS: Dictionary = {
 	"archer": {
 		"name": "神箭塔", "name_tw": "神箭塔", "name_en": "Archer Tower",
 		"cost": 85, "up_cost": [75, 140, 280, 540],
-		"dmg": 26.0, "rate": 0.52, "range": 235.0,
+		"dmg": 21.0, "rate": 0.52, "range": 235.0,
 		"color": Color(0.32, 0.86, 0.42),
 		"sprite": "res://assets/sprites/towers/tower_archer.png",
 		"turret": "res://assets/sprites/towers/turret_archer.png",
@@ -124,7 +124,7 @@ const TOWERS: Dictionary = {
 	"frost": {
 		"name": "寒冰塔", "name_tw": "寒冰塔", "name_en": "Frost Tower",
 		"cost": 95, "up_cost": [80, 150, 300, 580],
-		"dmg": 20.0, "rate": 0.72, "range": 210.0,
+		"dmg": 17.0, "rate": 0.72, "range": 210.0,
 		"color": Color(0.35, 0.78, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
 		"branches": [
@@ -135,7 +135,7 @@ const TOWERS: Dictionary = {
 	"poison": {
 		"name": "剧毒塔", "name_tw": "劇毒塔", "name_en": "Poison Tower",
 		"cost": 95, "up_cost": [80, 150, 300, 580],
-		"dmg": 19.0, "rate": 0.66, "range": 215.0,
+		"dmg": 16.0, "rate": 0.66, "range": 215.0,
 		"color": Color(0.55, 0.94, 0.22),
 		"sprite": "res://assets/sprites/towers/tower_poison.png",
 		"branches": [
@@ -146,7 +146,7 @@ const TOWERS: Dictionary = {
 	"cannon": {
 		"name": "重炮塔", "name_tw": "重砲塔", "name_en": "Siege Cannon",
 		"cost": 115, "up_cost": [95, 175, 340, 650],
-		"dmg": 46.0, "rate": 1.12, "range": 225.0,
+		"dmg": 39.0, "rate": 1.12, "range": 225.0,
 		"color": Color(1.0, 0.56, 0.2),
 		"sprite": "res://assets/sprites/towers/tower_cannon.png",
 		"turret": "res://assets/sprites/towers/turret_cannon.png",
@@ -158,7 +158,7 @@ const TOWERS: Dictionary = {
 	"lightning": {
 		"name": "雷霆塔", "name_tw": "雷霆塔", "name_en": "Lightning Spire",
 		"cost": 110, "up_cost": [90, 170, 330, 630],
-		"dmg": 34.0, "rate": 0.78, "range": 230.0,
+		"dmg": 29.0, "rate": 0.78, "range": 230.0,
 		"color": Color(0.62, 0.52, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_lightning.png",
 		"branches": [
@@ -169,7 +169,7 @@ const TOWERS: Dictionary = {
 	"aura": {
 		"name": "战鼓光环塔", "name_tw": "戰鼓光環塔", "name_en": "War Drum Aura",
 		"cost": 110, "up_cost": [90, 160, 330, 640],
-		"dmg": 14.0, "rate": 0.95, "range": 280.0,
+		"dmg": 12.0, "rate": 0.95, "range": 280.0,
 		"color": Color(1.0, 0.82, 0.28),
 		"sprite": "res://assets/sprites/towers/tower_aura.png",
 		"branches": [
@@ -183,7 +183,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"frost_dragon": {
 		"p1": "frost", "p2": "lightning", "cost": 880,
 		"name": "冰霜巨龙栖木", "name_tw": "冰霜巨龍棲木", "name_en": "Frost Wyrm Roost",
-		"dmg": 325.0, "rate": 0.58, "range": 300.0,
+		"dmg": 285.0, "rate": 0.58, "range": 300.0,
 		"color": Color(0.38, 0.88, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost_dragon.png",
 		"desc": "寒冰+雷霆合体：冰雷吐息连锁5目标并深度冻结",
@@ -193,7 +193,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"plague_doom": {
 		"p1": "poison", "p2": "cannon", "cost": 920,
 		"name": "瘟疫末日巨炮", "name_tw": "瘟疫末日巨砲", "name_en": "Plague Doom Cannon",
-		"dmg": 410.0, "rate": 0.82, "range": 295.0,
+		"dmg": 360.0, "rate": 0.82, "range": 295.0,
 		"color": Color(0.68, 0.96, 0.24),
 		"sprite": "res://assets/sprites/towers/tower_plague_doom.png",
 		"desc": "剧毒+重炮合体：大范围腐蚀核爆+碎甲+14秒禁疗",
@@ -203,7 +203,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"lunar_temple": {
 		"p1": "archer", "p2": "aura", "cost": 860,
 		"name": "月神裁决圣殿", "name_tw": "月神裁決聖殿", "name_en": "Lunar Judgment Temple",
-		"dmg": 350.0, "rate": 0.54, "range": 320.0,
+		"dmg": 305.0, "rate": 0.54, "range": 320.0,
 		"color": Color(0.95, 0.88, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_lunar_temple.png",
 		"desc": "神箭+光环合体：同时降下5道无视护甲月火真伤并增幅全队",
@@ -213,7 +213,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"storm_shrine": {
 		"p1": "archer", "p2": "lightning", "cost": 890,
 		"name": "雷暴神箭祭坛", "name_tw": "雷暴神箭祭壇", "name_en": "Tempest Arrow Shrine",
-		"dmg": 285.0, "rate": 0.46, "range": 310.0,
+		"dmg": 250.0, "rate": 0.46, "range": 310.0,
 		"color": Color(0.56, 0.68, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_storm_shrine.png",
 		"desc": "神箭+雷霆合体：4连齐射×4次跳跃闪电箭雨清场",
@@ -223,7 +223,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"cryo_fortress": {
 		"p1": "cannon", "p2": "frost", "cost": 900,
 		"name": "极寒冰爆要塞", "name_tw": "極寒冰爆要塞", "name_en": "Absolute Zero Fortress",
-		"dmg": 395.0, "rate": 0.78, "range": 290.0,
+		"dmg": 345.0, "rate": 0.78, "range": 290.0,
 		"color": Color(0.45, 0.84, 0.98),
 		"sprite": "res://assets/sprites/towers/tower_cryo_fortress.png",
 		"desc": "重炮+寒冰合体：绝对零度重炮轰击，范围冰封与双倍碎冰",
@@ -233,7 +233,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"wither_altar": {
 		"p1": "poison", "p2": "aura", "cost": 880,
 		"name": "凋零巫毒祭坛", "name_tw": "凋零巫毒祭壇", "name_en": "Wither Voodoo Altar",
-		"dmg": 330.0, "rate": 0.56, "range": 300.0,
+		"dmg": 290.0, "rate": 0.56, "range": 300.0,
 		"color": Color(0.72, 0.42, 0.95),
 		"sprite": "res://assets/sprites/towers/tower_wither_altar.png",
 		"desc": "剧毒+光环合体：330基础+2.8%最大生命真伤光环+全域禁疗增幅",
@@ -282,15 +282,15 @@ const HEROES: Dictionary = {
 }
 
 const ENEMIES: Dictionary = {
-	"ghoul": {"name": "食尸鬼", "name_tw": "食屍鬼", "name_en": "Ghoul", "hp": 115.0, "spd": 108.0, "armor": 1.0, "gold": 9, "sprite": "res://assets/sprites/enemies/ghoul_walk.png"},
-	"grunt": {"name": "兽人步兵", "name_tw": "獸人步兵", "name_en": "Orc Grunt", "hp": 180.0, "spd": 94.0, "armor": 3.0, "gold": 12, "sprite": "res://assets/sprites/enemies/grunt_walk.png"},
-	"troll": {"name": "巨魔猎头者", "name_tw": "巨魔獵頭者", "name_en": "Troll Berserker", "hp": 155.0, "spd": 118.0, "armor": 2.0, "gold": 13, "regen": 6.0, "sprite": "res://assets/sprites/enemies/troll_walk.png"},
-	"gargoyle": {"name": "石像鬼(飞行)", "name_tw": "石像鬼(飛行)", "name_en": "Gargoyle (Flyer)", "hp": 150.0, "spd": 130.0, "armor": 2.0, "gold": 14, "flying": true, "sprite": "res://assets/sprites/enemies/gargoyle_walk.png"},
-	"knight": {"name": "重甲死亡骑士", "name_tw": "重甲死亡騎士", "name_en": "Death Knight", "hp": 295.0, "spd": 88.0, "armor": 8.0, "gold": 18, "sprite": "res://assets/sprites/enemies/knight_walk.png"},
-	"shade": {"name": "暗影怨灵", "name_tw": "暗影怨靈", "name_en": "Shadow Shade", "hp": 165.0, "spd": 136.0, "armor": 3.0, "gold": 16, "evasion": 0.16, "sprite": "res://assets/sprites/enemies/shade_walk.png"},
-	"abomination": {"name": "缝合憎恶", "name_tw": "縫合憎惡", "name_en": "Abomination", "hp": 390.0, "spd": 76.0, "armor": 6.0, "gold": 22, "regen": 14.0, "sprite": "res://assets/sprites/enemies/abomination_walk.png"},
-	"goblin_bounty": {"name": "赏金哥布林大王", "name_tw": "賞金哥布林大王", "name_en": "Goblin Bounty King", "hp": 1450.0, "spd": 112.0, "armor": 5.0, "gold": 220, "boss": true, "bounty_boss": true, "sprite": "res://assets/sprites/enemies/goblin_bounty_walk.png", "cast_sprite": "res://assets/sprites/enemies/goblin_bounty_cast.png", "death_sprite": "res://assets/sprites/enemies/goblin_bounty_death.png"},
-	"xp_sage": {"name": "星辉经验魔灵", "name_tw": "星輝經驗魔靈", "name_en": "Arcane XP Sage", "hp": 1180.0, "spd": 116.0, "armor": 4.0, "gold": 45, "boss": true, "xp_boss": true, "sprite": "res://assets/sprites/enemies/shade_walk.png"},
+	"ghoul": {"name": "食尸鬼", "name_tw": "食屍鬼", "name_en": "Ghoul", "hp": 115.0, "spd": 114.0, "armor": 1.0, "gold": 5, "sprite": "res://assets/sprites/enemies/ghoul_walk.png"},
+	"grunt": {"name": "兽人步兵", "name_tw": "獸人步兵", "name_en": "Orc Grunt", "hp": 180.0, "spd": 98.0, "armor": 3.0, "gold": 7, "sprite": "res://assets/sprites/enemies/grunt_walk.png"},
+	"troll": {"name": "巨魔猎头者", "name_tw": "巨魔獵頭者", "name_en": "Troll Berserker", "hp": 155.0, "spd": 122.0, "armor": 2.0, "gold": 8, "regen": 6.0, "sprite": "res://assets/sprites/enemies/troll_walk.png"},
+	"gargoyle": {"name": "石像鬼(飞行)", "name_tw": "石像鬼(飛行)", "name_en": "Gargoyle (Flyer)", "hp": 150.0, "spd": 132.0, "armor": 2.0, "gold": 9, "flying": true, "sprite": "res://assets/sprites/enemies/gargoyle_walk.png"},
+	"knight": {"name": "重甲死亡骑士", "name_tw": "重甲死亡騎士", "name_en": "Death Knight", "hp": 295.0, "spd": 90.0, "armor": 8.0, "gold": 11, "sprite": "res://assets/sprites/enemies/knight_walk.png"},
+	"shade": {"name": "暗影怨灵", "name_tw": "暗影怨靈", "name_en": "Shadow Shade", "hp": 165.0, "spd": 138.0, "armor": 3.0, "gold": 10, "evasion": 0.16, "sprite": "res://assets/sprites/enemies/shade_walk.png"},
+	"abomination": {"name": "缝合憎恶", "name_tw": "縫合憎惡", "name_en": "Abomination", "hp": 390.0, "spd": 78.0, "armor": 6.0, "gold": 14, "regen": 14.0, "sprite": "res://assets/sprites/enemies/abomination_walk.png"},
+	"goblin_bounty": {"name": "赏金哥布林大王", "name_tw": "賞金哥布林大王", "name_en": "Goblin Bounty King", "hp": 1220.0, "spd": 112.0, "armor": 4.0, "gold": 240, "boss": true, "bounty_boss": true, "sprite": "res://assets/sprites/enemies/goblin_bounty_walk.png", "cast_sprite": "res://assets/sprites/enemies/goblin_bounty_cast.png", "death_sprite": "res://assets/sprites/enemies/goblin_bounty_death.png"},
+	"xp_sage": {"name": "星辉经验魔灵", "name_tw": "星輝經驗魔靈", "name_en": "Arcane XP Sage", "hp": 980.0, "spd": 116.0, "armor": 3.0, "gold": 60, "boss": true, "xp_boss": true, "sprite": "res://assets/sprites/enemies/shade_walk.png"},
 	"infernal": {"name": "地狱火领主", "name_tw": "地獄火領主", "name_en": "Infernal Overlord", "hp": 2200.0, "spd": 76.0, "armor": 8.0, "gold": 190, "boss": true, "sprite": "res://assets/sprites/enemies/infernal_walk.png", "cast_sprite": "res://assets/sprites/enemies/infernal_roar.png", "death_sprite": "res://assets/sprites/enemies/infernal_death.png"},
 	"abom_boss": {"name": "瘟疫缝合暴君", "name_tw": "瘟疫縫合暴君", "name_en": "Plague Stitched Tyrant", "hp": 2750.0, "spd": 72.0, "armor": 9.0, "gold": 230, "regen": 48.0, "boss": true, "sprite": "res://assets/sprites/enemies/boss_abom_walk.png", "cast_sprite": "res://assets/sprites/enemies/boss_abom_cast.png", "death_sprite": "res://assets/sprites/enemies/boss_abom_death.png"},
 	"frost_wyrm": {"name": "冰霜骨龙王", "name_tw": "冰霜骨龍王", "name_en": "Frost Wyrm Monarch", "hp": 3200.0, "spd": 88.0, "armor": 10.0, "gold": 280, "flying": true, "boss": true, "sprite": "res://assets/sprites/enemies/boss_frost_wyrm_walk.png", "cast_sprite": "res://assets/sprites/enemies/boss_frost_wyrm_cast.png", "death_sprite": "res://assets/sprites/enemies/boss_frost_wyrm_death.png"},
