@@ -398,6 +398,27 @@ func compute_bonuses() -> Dictionary:
 			b[cap_k] = minf(float(b[cap_k]), float(BONUS_CAPS[cap_k]))
 	return b
 
+func get_cap_status() -> Dictionary:
+	var raw: Dictionary = {}
+	var pd: Dictionary = presets.get(active_preset, {})
+	for tid in TOWER_ORDER:
+		var slots: Array = pd.get(tid, [0, 0])
+		for uid in slots:
+			if int(uid) <= 0:
+				continue
+			var g: Dictionary = get_gem_by_uid(int(uid))
+			if g.is_empty():
+				continue
+			var af_id: String = str(g.get("affix", ""))
+			if BONUS_CAPS.has(af_id):
+				raw[af_id] = float(raw.get(af_id, 0.0)) + float(g.get("val", 0.0))
+	var res: Dictionary = {}
+	for k in raw.keys():
+		var r_val: float = float(raw[k])
+		var c_val: float = float(BONUS_CAPS[k])
+		res[k] = {"raw": r_val, "cap": c_val, "capped": r_val >= c_val - 0.0005, "over": r_val > c_val + 0.0005}
+	return res
+
 func get_gem_combat_power() -> int:
 	var cp: int = 0
 	var pd: Dictionary = presets.get(active_preset, {})

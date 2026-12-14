@@ -11,6 +11,9 @@ var _paint := ShaderMaterial.new()
 var _paper_light: Array[GradientTexture2D] = []
 var _tension := 0.0
 var _tension_vignette: Array[GradientTexture2D] = []
+var _anomaly_strength := 0.0
+var _anomaly_tint := Color(0.0, 0.0, 0.0)
+var _anomaly_vignette: GradientTexture2D = null
 
 func _init() -> void:
 	name = "BiomeField"
@@ -39,10 +42,17 @@ func place_tile(tile: Texture2D, view: Rect2, viewport_size: Vector2, span: floa
 	_paint.set_shader_parameter("elapsed", elapsed)
 	_paint.set_shader_parameter("high_detail", quality == 2)
 	_paint.set_shader_parameter("tension", _tension)
+	_paint.set_shader_parameter("anomaly_tint", Vector3(_anomaly_tint.r, _anomaly_tint.g, _anomaly_tint.b))
+	_paint.set_shader_parameter("anomaly_strength", _anomaly_strength)
 	return true
 
-func step_atmosphere(dt: float, target_tension: float) -> void:
+func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "") -> void:
 	_tension = move_toward(_tension, clampf(target_tension, 0.0, 1.0), dt * 0.85)
+	var target_a := 1.0 if anomaly_id != "" else 0.0
+	_anomaly_strength = move_toward(_anomaly_strength, target_a, dt * 0.65)
+	if anomaly_id != "":
+		var goal_col := Color(0.88, 0.16, 0.22) if anomaly_id == "blood" else (Color(0.28, 0.76, 1.0) if anomaly_id == "rift" else Color(0.70, 0.34, 0.98))
+		_anomaly_tint = _anomaly_tint.lerp(goal_col, clampf(dt * 3.0, 0.0, 1.0))
 
 # Draw sparse folded leaves in the existing world transform, before roads,
 # pedestals or actors. A fixed sequence means no use of the battle RNG.
@@ -135,3 +145,18 @@ func draw_paper_light(surface: CanvasItem, view_size: Vector2, chapter: int, qua
 		var pulse_a: float = _tension * (0.88 + 0.12 * sin(elapsed * 2.6)) * (0.57 if quality == 1 else 1.0)
 		surface.draw_texture_rect(_tension_vignette[clampi(chapter, 0, 2)], Rect2(Vector2.ZERO, view_size),
 			false, Color(1.0, 1.0, 1.0, pulse_a))
+	if _anomaly_strength > 0.02:
+		if _anomaly_vignette == null:
+			var ac := Gradient.new()
+			ac.offsets = PackedFloat32Array([0.0, 0.66, 1.0])
+			ac.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.22)])
+			_anomaly_vignette = GradientTexture2D.new()
+			_anomaly_vignette.gradient = ac
+			_anomaly_vignette.width = 112
+			_anomaly_vignette.height = 96
+			_anomaly_vignette.fill = GradientTexture2D.FILL_RADIAL
+			_anomaly_vignette.fill_from = Vector2(0.50, 0.50)
+			_anomaly_vignette.fill_to = Vector2(1.0, 1.0)
+		var a_alpha := _anomaly_strength * (0.80 + 0.20 * sin(elapsed * 2.1)) * (0.55 if quality == 1 else 1.0)
+		surface.draw_texture_rect(_anomaly_vignette, Rect2(Vector2.ZERO, view_size),
+			false, Color(_anomaly_tint.r, _anomaly_tint.g, _anomaly_tint.b, a_alpha))

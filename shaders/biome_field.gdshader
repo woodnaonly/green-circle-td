@@ -9,6 +9,8 @@ uniform float elapsed;
 uniform int chapter;
 uniform bool high_detail;
 uniform float tension : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 anomaly_tint = vec3(0.0);
+uniform float anomaly_strength : hint_range(0.0, 1.0) = 0.0;
 varying vec3 tint;
 varying vec2 place;
 
@@ -70,5 +72,9 @@ void fragment() {
 		ink = mix(ink, ink * vec3(1.03, 0.94, 0.86), 0.26 * tension);
 	}
 
+	if (anomaly_strength > 0.01) {
+		float a_wave = 0.5 + 0.5 * sin(dot(place, vec2(0.015, 0.019)) - elapsed * 1.15);
+		ink = mix(ink, ink + anomaly_tint * (0.09 + 0.07 * a_wave), anomaly_strength * 0.65);
+	}
 	COLOR = vec4(ink, 1.0);
 }
