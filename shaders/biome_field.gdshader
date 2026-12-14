@@ -53,6 +53,8 @@ void fragment() {
 		ink = mix(ink, vec3(0.98, 1.0, 1.0), 0.24 * frost);
 		ink = mix(ink, ink * vec3(0.88, 0.96, 1.07), 0.26 * tension);
 		if (high_detail) {
+			float ridge = 0.5 + 0.5 * sin(dot(place, vec2(0.032, 0.058)) + 0.65 * bank);
+			ink *= mix(0.96, 1.03, smoothstep(0.25, 0.85, ridge));
 			float glint = pow(smoothstep(0.76, 1.0, sin(place.x * 0.17 + place.y * 0.13 + elapsed * 1.45)), 2.0);
 			ink += vec3(0.76, 0.94, 1.0) * glint * 0.14 * (1.0 + 0.35 * tension);
 		}

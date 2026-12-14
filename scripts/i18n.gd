@@ -359,7 +359,13 @@ const DICT: Dictionary = {
 	"fusion_consumes_fmt": {"zh_cn": "⇄ 消耗相邻 Lv.5 %s", "zh_tw": "⇄ 消耗相鄰 Lv.5 %s", "en": "⇄ Consumes Lv.5 %s"},
 	"mythic_dup_penalty_fmt": {"zh_cn": "⚠ 同名神话×%d 衰减至 %d%%", "zh_tw": "⚠ 同名神話×%d 衰減至 %d%%", "en": "⚠ Duplicate ×%d (%d%% DMG)"},
 	"overdrive_tip": {"zh_cn": "灵魂超载：+35%攻速 · +25%伤害 · 立即解冻并破盾（可叠加至16秒）", "zh_tw": "靈魂超載：+35%攻速 · +25%傷害 · 立即解凍並破盾（可疊加至16秒）", "en": "Soul Overdrive: +35% SPD · +25% DMG · Purge Ice/Shields (stacks to 16s)"},
-	"overdrive_active_tag": {"zh_cn": "超载中", "zh_tw": "超載中", "en": "ACTIVE"}
+	"overdrive_active_tag": {"zh_cn": "超载中", "zh_tw": "超載中", "en": "ACTIVE"},
+	"lobby_preset_swapped_fmt": {"zh_cn": "❖ 已切换宝石%s (战力 %d)", "zh_tw": "❖ 已切換寶石%s (戰力 %d)", "en": "❖ Switched to Gem %s (CP %d)"},
+	"lobby_ready_asc_mut_fmt": {"zh_cn": "❂苦痛%d · ☠%d契约", "zh_tw": "❂苦痛%d · ☠%d契約", "en": "❂Asc.%d · ☠%d Pacts"},
+	"early_call_tip_fmt": {"zh_cn": "提前召唤下一波，立即获得 +%dG 赏金（随倒计时递减）", "zh_tw": "提前召喚下一波，立即獲得 +%dG 賞金（隨倒數遞減）", "en": "Call next wave early for +%dG bonus gold (decays over time)"},
+	"bounty_tip": {"zh_cn": "每波限召1次（45秒冷却）：击杀赏金首领获大量金币、魂晶与遗物", "zh_tw": "每波限召1次（45秒冷卻）：擊殺賞金首領獲大量金幣、魂晶與遺物", "en": "1/wave (45s CD): Defeat Bounty Boss for Gold, Souls & a Relic"},
+	"xp_boss_tip": {"zh_cn": "每波限召1次（40秒冷却）：击杀获巨额英雄经验；满级触发溢流增伤", "zh_tw": "每波限召1次（40秒冷卻）：擊殺獲巨額英雄經驗；滿級觸發溢流增傷", "en": "1/wave (40s CD): Massive Hero XP; Max-Lv triggers Overload DMG"},
+	"scout_boss_tip_fmt": {"zh_cn": "♛ 下波首领：%s — %s", "zh_tw": "♛ 下波首領：%s — %s", "en": "♛ Incoming Boss: %s — %s"}
 }
 
 func _ready() -> void:

@@ -1277,13 +1277,20 @@ func _rebuild_lobby_ui() -> void:
 	)
 	lobby_layer.add_child(right_arrow)
 
-	# Bottom-Center Map Index Pill Track (1 · 2 · 3 · ...)
+	# Map Index Pill Track (top-center on compact_h to avoid crowding bottom dock/launch card)
 	var page_pill: PanelContainer = PanelContainer.new()
-	page_pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	page_pill.offset_left = -108.0
-	page_pill.offset_right = 108.0
-	page_pill.offset_top = -float(sb_bot + (98 if compact_h else 136))
-	page_pill.offset_bottom = -float(sb_bot + (58 if compact_h else 92))
+	if compact_h:
+		page_pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		page_pill.offset_left = -108.0
+		page_pill.offset_right = 108.0
+		page_pill.offset_top = float(st_top + 64)
+		page_pill.offset_bottom = float(st_top + 98)
+	else:
+		page_pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		page_pill.offset_left = -108.0
+		page_pill.offset_right = 108.0
+		page_pill.offset_top = -float(sb_bot + 136)
+		page_pill.offset_bottom = -float(sb_bot + 92)
 	page_pill.add_theme_stylebox_override("panel", _make_ivory_pill_style(12, 4, false))
 	lobby_layer.add_child(page_pill)
 
@@ -1364,6 +1371,14 @@ func _rebuild_lobby_ui() -> void:
 		var hst_l: int = int(GameData.hero_stars.get(str(hk_l), 1))
 		if hst_l < 5 and GameData.souls >= 45 * hst_l:
 			shrine_ready_l += 1
+	for eid_l in GameData.ENEMIES.keys():
+		var es_l: String = str(eid_l)
+		if bool(GameData.codex_seen.get(es_l, false)) and not bool(GameData.codex_claimed.get(es_l, false)):
+			shrine_ready_l += 1
+	for am_l in GameData.ACHIEVEMENTS:
+		var aid_l: String = str(am_l["id"])
+		if GameData.is_achievement_unlocked(aid_l) and not bool(GameData.ach_claimed.get(aid_l, false)):
+			shrine_ready_l += 1
 	var patrol_ready_l: bool = GameData.get_patrol_elapsed_sec() >= 900
 	var signin_ready_l: bool = not GameData.carnival_claimed_days.has(GameData.carnival_day)
 	var gem_ico_p: String = "res://assets/ui/kr2_gem_r4.png" if _get_tex("res://assets/ui/kr2_gem_r4.png") != null else "res://assets/ui/chest_gold.png"
@@ -1434,6 +1449,53 @@ func _rebuild_lobby_ui() -> void:
 	hero_med.add_child(hero_hit)
 	_attach_press_bounce(hero_hit, hero_med)
 
+	# Pre-Battle Readiness Strip (Active Hero + 1-Tap Gem Preset A/B + Ascension/Mutators badge)
+	var ready_strip: HBoxContainer = HBoxContainer.new()
+	ready_strip.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	ready_strip.offset_left = float(sl + 6)
+	ready_strip.offset_right = float(sl + (366 if narrow_lobby else 440))
+	ready_strip.offset_top = -float(sb_bot + 124)
+	ready_strip.offset_bottom = -float(sb_bot + 94)
+	ready_strip.add_theme_constant_override("separation", 6)
+	ready_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lobby_layer.add_child(ready_strip)
+
+	var hero_chip: PanelContainer = PanelContainer.new()
+	hero_chip.add_theme_stylebox_override("panel", _make_style(Color(0.97, 0.93, 0.82, 0.94), GOLD_TRIM, 12, 2, 10, 2))
+	hero_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ready_strip.add_child(hero_chip)
+	var hero_chip_l: Label = Label.new()
+	hero_chip_l.text = "⚔ %s" % I18n.pick(hmeta, "name")
+	hero_chip_l.add_theme_font_size_override("font_size", 11)
+	hero_chip_l.add_theme_color_override("font_color", INK_DARK)
+	hero_chip_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_chip.add_child(hero_chip_l)
+
+	var preset_ch: String = "A" if GemSystem.active_preset == 0 else "B"
+	var preset_b: Button = _make_ivory_round_btn("💎 %s" % preset_ch, 28.0, 11)
+	preset_b.custom_minimum_size = Vector2(58.0, 28.0)
+	preset_b.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click")
+		var next_p: int = 1 - GemSystem.active_preset
+		GemSystem.switch_preset(next_p)
+		_rebuild_lobby_ui()
+		_show_toast(I18n.tf("lobby_preset_swapped_fmt", ["A" if next_p == 0 else "B", GemSystem.get_gem_combat_power()]), Color(0.95, 0.85, 0.35))
+	)
+	_attach_press_bounce(preset_b)
+	ready_strip.add_child(preset_b)
+
+	if GameData.selected_ascension > 0 or GameData.active_mutators.size() > 0:
+		var am_chip: PanelContainer = PanelContainer.new()
+		am_chip.add_theme_stylebox_override("panel", _make_style(Color(0.98, 0.87, 0.82, 0.95), INK_RED, 12, 2, 9, 2))
+		am_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ready_strip.add_child(am_chip)
+		var am_l: Label = Label.new()
+		am_l.text = I18n.tf("lobby_ready_asc_mut_fmt", [GameData.selected_ascension, GameData.active_mutators.size()])
+		am_l.add_theme_font_size_override("font_size", 11)
+		am_l.add_theme_color_override("font_color", INK_RED)
+		am_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		am_chip.add_child(am_l)
+
 	# =========================================================================
 	# 5. BOTTOM-RIGHT: Compact Floating Launch Card for Selected Chapter!
 	# =========================================================================
@@ -1447,13 +1509,13 @@ func _rebuild_lobby_ui() -> void:
 	launch_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	launch_card.offset_left = -float(sr + (344 if (compact_h or vp_sz.x < 860.0) else 416))
 	launch_card.offset_right = -float(sr)
-	launch_card.offset_top = -float(sb_bot + (176 if compact_h else 214))
+	launch_card.offset_top = -float(sb_bot + (188 if compact_h else 214))
 	launch_card.offset_bottom = -float(sb_bot + 4)
-	launch_card.add_theme_stylebox_override("panel", _make_storybook_panel(IVORY_BG, GOLD_TRIM, 22, 3, 14, 10, 10))
+	launch_card.add_theme_stylebox_override("panel", _make_storybook_panel(IVORY_BG, GOLD_TRIM, 22, 3, 14, 8 if compact_h else 10, 8 if compact_h else 10))
 	lobby_layer.add_child(launch_card)
 
 	var lvb: VBoxContainer = VBoxContainer.new()
-	lvb.add_theme_constant_override("separation", 6)
+	lvb.add_theme_constant_override("separation", 4 if compact_h else 6)
 	launch_card.add_child(lvb)
 
 	# Card Header: Chapter Title + Optional Ascension Switch
@@ -1486,12 +1548,13 @@ func _rebuild_lobby_ui() -> void:
 	cp_tag.add_theme_color_override("font_color", INK_GREEN)
 	lvb.add_child(cp_tag)
 
-	# Subtitle: Biome feature tag
-	var rtag_lbl: Label = Label.new()
-	rtag_lbl.text = I18n.pick(sel_meta, "ring_tag") if sel_meta.has("ring_tag") else I18n.pick(sel_meta, "desc")
-	rtag_lbl.add_theme_font_size_override("font_size", 12)
-	rtag_lbl.add_theme_color_override("font_color", INK_MID)
-	lvb.add_child(rtag_lbl)
+	# Subtitle: Biome feature tag (hidden on compact_h to keep card uncluttered)
+	if not compact_h:
+		var rtag_lbl: Label = Label.new()
+		rtag_lbl.text = I18n.pick(sel_meta, "ring_tag") if sel_meta.has("ring_tag") else I18n.pick(sel_meta, "desc")
+		rtag_lbl.add_theme_font_size_override("font_size", 12)
+		rtag_lbl.add_theme_color_override("font_color", INK_MID)
+		lvb.add_child(rtag_lbl)
 
 	# Middle Row: Boss Portrait + Visual Loot Icons + Compact Vault/Affix Chips
 	var mid_info: HBoxContainer = HBoxContainer.new()
@@ -1508,9 +1571,9 @@ func _rebuild_lobby_ui() -> void:
 	var boss_ico: Texture2D = _get_strip_icon(str(sel_meta.get("boss_sprite", "res://assets/sprites/enemies/infernal_walk.png")))
 	if boss_ico != null:
 		var b_pan: PanelContainer = PanelContainer.new()
-		b_pan.custom_minimum_size = Vector2(54.0, 54.0)
-		b_pan.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.94, 0.88, 0.74, 0.96), Color(0.76, 0.42, 0.22, 0.85), 14, 2, 4, 4, 2))
-		b_pan.add_child(_make_icon_rect(boss_ico, Vector2(44.0, 44.0)))
+		b_pan.custom_minimum_size = Vector2(42.0, 42.0) if compact_h else Vector2(54.0, 54.0)
+		b_pan.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.94, 0.88, 0.74, 0.96), Color(0.76, 0.42, 0.22, 0.85), 12 if compact_h else 14, 2, 3 if compact_h else 4, 3 if compact_h else 4, 2))
+		b_pan.add_child(_make_icon_rect(boss_ico, Vector2(34.0, 34.0) if compact_h else Vector2(44.0, 44.0)))
 		boss_box.add_child(b_pan)
 
 	var boss_txt_vb: VBoxContainer = VBoxContainer.new()
@@ -1546,7 +1609,7 @@ func _rebuild_lobby_ui() -> void:
 	side_pills.add_theme_constant_override("separation", 5)
 	mid_info.add_child(side_pills)
 
-	var sp_h: float = 36.0 if compact_h else 40.0
+	var sp_h: float = 30.0 if compact_h else 40.0
 	var vault_b: Button = _make_ivory_round_btn("🪙 %s %d/2" % [I18n.t("vault_short"), GameData.vault_tickets], sp_h, 11)
 	vault_b.custom_minimum_size = Vector2(108.0, sp_h)
 	vault_b.disabled = GameData.vault_tickets <= 0
@@ -1960,14 +2023,15 @@ func _rebuild_battle_hud() -> void:
 
 	hud_boss_cast_badge = Label.new()
 	hud_boss_cast_badge.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	hud_boss_cast_badge.offset_left = -108.0
-	hud_boss_cast_badge.offset_right = -8.0
-	hud_boss_cast_badge.offset_top = -12.0
-	hud_boss_cast_badge.offset_bottom = 12.0
-	hud_boss_cast_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hud_boss_cast_badge.offset_left = -114.0
+	hud_boss_cast_badge.offset_right = -6.0
+	hud_boss_cast_badge.offset_top = -13.0
+	hud_boss_cast_badge.offset_bottom = 13.0
+	hud_boss_cast_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_boss_cast_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud_boss_cast_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style_outlined_label(hud_boss_cast_badge, 12, Color(1.0, 0.90, 0.36), 3)
+	_style_outlined_label(hud_boss_cast_badge, 12, Color(1.0, 0.92, 0.42), 3)
+	hud_boss_cast_badge.add_theme_stylebox_override("normal", _make_style(Color(0.42, 0.08, 0.06, 0.94), Color(1.0, 0.78, 0.24), 8, 2, 6, 1))
 	hud_boss_cast_badge.visible = false
 	boss_inner.add_child(hud_boss_cast_badge)
 
@@ -2010,13 +2074,15 @@ func _rebuild_battle_hud() -> void:
 	hud_wave_banner_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wb_vb.add_child(hud_wave_banner_sub)
 
-	# Aiming Ivory Banner
+	# Aiming Ivory Banner (clamped to viewport width; shifts below boss bar when active)
+	var aim_hw: float = minf(220.0, hud_vp.x * 0.5 - 24.0)
 	hud_aim_banner = Label.new()
 	hud_aim_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	hud_aim_banner.offset_left = -220.0
-	hud_aim_banner.offset_right = 220.0
+	hud_aim_banner.offset_left = -aim_hw
+	hud_aim_banner.offset_right = aim_hw
 	hud_aim_banner.offset_top = float(st_top + 58)
 	hud_aim_banner.offset_bottom = float(st_top + 100)
+	hud_aim_banner.set_meta("st_top", st_top)
 	hud_aim_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_aim_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud_aim_banner.text = I18n.t("bullet_time_tip")
@@ -2520,12 +2586,20 @@ func _refresh_scout() -> void:
 	scout_panel.visible = not forecast.is_empty()
 	if not scout_panel.visible:
 		return
+	var boss_id_sc: String = str(forecast.get("boss_id", ""))
+	if boss_id_sc != "" and GameData.ENEMIES.has(boss_id_sc):
+		scout_panel.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.99, 0.90, 0.80, 0.95), Color(0.84, 0.28, 0.18), 16, 2, 8, 2, 4))
+		scout_panel.tooltip_text = I18n.tf("scout_boss_tip_fmt", [I18n.pick(GameData.ENEMIES[boss_id_sc], "name"), I18n.t("codex_hint_" + boss_id_sc)])
+	else:
+		scout_panel.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.98, 0.94, 0.85, 0.93), GOLD_TRIM, 16, 2, 8, 2, 4))
+		scout_panel.tooltip_text = ""
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.text = I18n.tf("scout_fmt", [forecast.wave, forecast.total]) + "\n" + I18n.tf("scout_traits", [forecast.air, forecast.elite])
+	var sc_pfx: String = "♛ " if boss_id_sc != "" else ""
+	label.text = sc_pfx + I18n.tf("scout_fmt", [forecast.wave, forecast.total]) + "\n" + I18n.tf("scout_traits", [forecast.air, forecast.elite])
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", INK_DARK)
+	label.add_theme_color_override("font_color", INK_RED if boss_id_sc != "" else INK_DARK)
 	scout_row.add_child(label)
 	for id in forecast.counts:
 		var meta: Dictionary = GameData.ENEMIES[id]
@@ -2660,10 +2734,11 @@ func _refresh_live_counters() -> void:
 		var ratio: float = clampf(100.0 * float(boss["hp"]) / maxf(1.0, float(boss["max_hp"])), 0.0, 100.0)
 		hud_boss_prog.value = ratio
 		hud_boss_btn.icon = _foe_portrait(str(boss["id"]))
-		hud_boss_btn.text = "%s  %d%% (%d / %d)" % [I18n.pick(bmeta, "name"), int(round(ratio)), int(boss["hp"]), int(boss["max_hp"])]
+		hud_boss_btn.text = "%s  %d%% (%s / %s)" % [I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"])), _fmt_compact_num(float(boss["max_hp"]))]
 		var cast_cd: float = float(boss.get("cast_cd", 999.0))
 		var is_wave_boss: bool = (not bool(boss.get("bounty_boss", false)) and not bool(boss.get("xp_boss", false)))
 		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.0 and is_wave_boss)
+		hud_boss_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT if casting_soon else HORIZONTAL_ALIGNMENT_CENTER
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = casting_soon
 			if casting_soon:
@@ -2698,6 +2773,10 @@ func _refresh_live_counters() -> void:
 	_refresh_spell_orb(hud_blizzard_orb, "blizzard")
 	_refresh_spell_orb(hud_thunder_orb, "thunder")
 	if _dragging_skill != "" and arena.aim_skill_id == _dragging_skill:
+		var aim_st_top: int = int(hud_aim_banner.get_meta("st_top", 8))
+		var aim_y_off: int = 100 if (hud_boss_wrap != null and hud_boss_wrap.visible) else 58
+		hud_aim_banner.offset_top = float(aim_st_top + aim_y_off)
+		hud_aim_banner.offset_bottom = float(aim_st_top + aim_y_off + 42)
 		if arena.show_aim_reticle:
 			hud_aim_banner.text = arena.skill_aim_summary()
 		else:
@@ -2716,6 +2795,7 @@ func _refresh_live_counters() -> void:
 
 	if hud_xp_btn != null:
 		hud_xp_btn.visible = not arena.vault_mode
+		hud_xp_btn.tooltip_text = I18n.t("xp_boss_tip")
 		if arena.xp_boss_used_this_wave:
 			hud_xp_btn.text = I18n.t("xp_boss_done_short")
 			hud_xp_btn.disabled = true
@@ -2734,6 +2814,7 @@ func _refresh_live_counters() -> void:
 			_apply_challenge_btn_visual(hud_xp_btn, "ready", Color(0.20, 0.54, 0.78))
 
 	if hud_bounty_btn != null:
+		hud_bounty_btn.tooltip_text = "" if arena.vault_mode else I18n.t("bounty_tip")
 		if arena.vault_mode:
 			hud_bounty_btn.text = I18n.t("early_settle")
 			hud_bounty_btn.disabled = false
@@ -2766,13 +2847,24 @@ func _refresh_live_counters() -> void:
 			hud_shield_lbl.text = I18n.t("shield_boss")
 			hud_next_wave_btn.disabled = true
 		elif arena.in_wave and arena.can_call_next_wave():
-			hud_shield_lbl.text = I18n.tf("shield_early_fmt", [arena.overlap_gold(), maxi(1, int(ceil(arena.wave_overtime)))])
+			var ec_g: int = arena.overlap_gold()
+			var ec_s: int = maxi(1, int(ceil(arena.wave_overtime)))
+			hud_shield_lbl.text = I18n.tf("shield_early_fmt", [ec_g, ec_s])
+			hud_next_wave_btn.tooltip_text = I18n.tf("early_call_tip_fmt", [ec_g])
 			hud_next_wave_btn.disabled = false
 		else:
 			hud_shield_lbl.text = I18n.t("shield_next")
+			hud_next_wave_btn.tooltip_text = ""
 			hud_next_wave_btn.disabled = not arena.can_call_next_wave()
 		if hud_next_wave_btn.get_parent() is Control:
-			(hud_next_wave_btn.get_parent() as Control).modulate = Color(0.72, 0.68, 0.65) if hud_next_wave_btn.disabled else Color.WHITE
+			var nw_p: Control = hud_next_wave_btn.get_parent() as Control
+			if hud_next_wave_btn.disabled:
+				nw_p.modulate = Color(0.72, 0.68, 0.65)
+			elif arena.in_wave and arena.can_call_next_wave():
+				var ep: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
+				nw_p.modulate = Color(1.0, 0.94, 0.74).lerp(Color.WHITE, ep)
+			else:
+				nw_p.modulate = Color.WHITE
 
 func _refresh_battle_hud() -> void:
 	if not battle_layer.visible or hud_speed_btn == null:
@@ -3007,12 +3099,21 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 	_style_outlined_label(tip_l, 13, CREAM_TEXT, 2)
 	vb.add_child(tip_l)
 
+	var vp_b: Vector2 = get_viewport().get_visible_rect().size
+	var compact_build: bool = vp_b.y < 480.0 or vp_b.x < 960.0
+	var b_scroll: ScrollContainer = ScrollContainer.new()
+	b_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	b_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(b_scroll)
+
 	var grid: GridContainer = GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
+	grid.columns = 2 if compact_build else 3
+	grid.add_theme_constant_override("h_separation", 8 if compact_build else 12)
+	grid.add_theme_constant_override("v_separation", 8 if compact_build else 12)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(grid)
+	b_scroll.add_child(grid)
 
 	for bt in GameData.TOWER_ORDER:
 		var tmeta: Dictionary = GameData.TOWERS[bt]
@@ -3023,6 +3124,8 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		var card: PanelContainer = PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if compact_build:
+			card.custom_minimum_size = Vector2(0.0, 106.0)
 		var p_mod: Color = Color.WHITE if can_afford else Color(0.76, 0.72, 0.68, 0.92)
 		card.add_theme_stylebox_override("panel", _make_parchment_style(syn_txt != "" and can_afford, 0, 0, p_mod))
 		grid.add_child(card)
@@ -3034,10 +3137,10 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 
 		var inner_mc: MarginContainer = MarginContainer.new()
 		inner_mc.set_anchors_preset(Control.PRESET_FULL_RECT)
-		inner_mc.add_theme_constant_override("margin_left", 20)
-		inner_mc.add_theme_constant_override("margin_right", 22)
-		inner_mc.add_theme_constant_override("margin_top", 16)
-		inner_mc.add_theme_constant_override("margin_bottom", 16)
+		inner_mc.add_theme_constant_override("margin_left", 10 if compact_build else 20)
+		inner_mc.add_theme_constant_override("margin_right", 10 if compact_build else 22)
+		inner_mc.add_theme_constant_override("margin_top", 8 if compact_build else 16)
+		inner_mc.add_theme_constant_override("margin_bottom", 8 if compact_build else 16)
 		inner_mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stack.add_child(inner_mc)
 
@@ -3047,15 +3150,16 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		inner_mc.add_child(face)
 		var chb := HBoxContainer.new()
 		chb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		chb.add_theme_constant_override("separation", 10)
+		chb.add_theme_constant_override("separation", 8 if compact_build else 10)
 		chb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		face.add_child(chb)
-		face.add_child(_armory_preview(bt))
+		if not compact_build:
+			face.add_child(_armory_preview(bt))
 
 		var ico_center: CenterContainer = CenterContainer.new()
 		ico_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chb.add_child(ico_center)
-		var tr := _armory_icon(bt, "", 64.0)
+		var tr := _armory_icon(bt, "", 46.0 if compact_build else 64.0)
 		tr.modulate = Color.WHITE if can_afford else Color(0.58, 0.56, 0.54)
 		ico_center.add_child(tr)
 
@@ -3084,6 +3188,8 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 
 		var role_l: Label = Label.new()
 		role_l.text = I18n.t("role_" + bt)
+		role_l.clip_text = true
+		role_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		role_l.add_theme_font_size_override("font_size", 12)
 		role_l.add_theme_color_override("font_color", INK_MID)
 		rvb.add_child(role_l)
@@ -3094,6 +3200,8 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 			float(tmeta["rate"]),
 			I18n.t("stat_range"), int(tmeta["range"])
 		]
+		st_l.clip_text = true
+		st_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		st_l.add_theme_font_size_override("font_size", 12)
 		st_l.add_theme_color_override("font_color", INK_BLUE)
 		rvb.add_child(st_l)
@@ -4249,7 +4357,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		dhl.add_theme_font_size_override("font_size", 13)
 		dhl.add_theme_color_override("font_color", INK_DARK)
 		dhdr.add_child(dhl)
-		var dtot_s: String = ("%.1fk" % (total_dmg / 1000.0)) if total_dmg >= 1000.0 else str(int(round(total_dmg)))
+		var dtot_s: String = _fmt_compact_num(total_dmg)
 		var dtr: Label = Label.new()
 		dtr.text = "⚔ %s" % dtot_s
 		dtr.add_theme_font_size_override("font_size", 13)
@@ -4289,7 +4397,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 				ename = I18n.pick(GameData.MYTHIC_TOWERS[eid_s], "name")
 			elif GameData.TOWERS.has(eid_s):
 				ename = I18n.pick(GameData.TOWERS[eid_s], "name")
-			var dval_s: String = ("%.1fk" % (dval / 1000.0)) if dval >= 1000.0 else str(int(round(dval)))
+			var dval_s: String = _fmt_compact_num(dval)
 			var dk: int = int(de.get("kills", 0))
 			var leg_hb: HBoxContainer = HBoxContainer.new()
 			leg_hb.add_theme_constant_override("separation", 4)
@@ -5272,8 +5380,10 @@ func _open_shrine_modal() -> void:
 		if GameData.is_achievement_unlocked(aid_chk) and not bool(GameData.ach_claimed.get(aid_chk, false)):
 			ready_ach += 1
 
+	var vp_sh: Vector2 = get_viewport().get_visible_rect().size
+	var compact_sh: bool = vp_sh.y < 480.0 or vp_sh.x < 960.0
 	var tabs_hb: HBoxContainer = HBoxContainer.new()
-	tabs_hb.add_theme_constant_override("separation", 10)
+	tabs_hb.add_theme_constant_override("separation", 6 if compact_sh else 10)
 	vb.add_child(tabs_hb)
 
 	var tab_keys: Array[String] = ["tab_heroes", "tab_talents", "tab_codex", "tab_ach"]
@@ -5291,11 +5401,12 @@ func _open_shrine_modal() -> void:
 			t_txt += " (%d)" % tab_badges[ti]
 		var tb: Button = _make_btn(
 			t_txt,
-			Vector2(180.0, 48.0),
+			Vector2(0.0, 38.0) if compact_sh else Vector2(180.0, 48.0),
 			Color(0.22, 0.56, 0.28) if _shrine_tab == ti else Color(0.36, 0.24, 0.14),
-			15,
+			13 if compact_sh else 15,
 			_get_tex(tab_icons[ti])
 		)
+		tb.clip_text = true
 		if tab_keys[ti] == "tab_heroes":
 			tb.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5661,15 +5772,23 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	split_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(split_hb)
 
-	# LEFT PAGE (~60%): 4x3 Grid of 12 Bestiary Portrait Tiles
+	var vp_cx: Vector2 = get_viewport().get_visible_rect().size
+	var compact_cx: bool = vp_cx.y < 480.0 or vp_cx.x < 960.0
+	# LEFT PAGE (~60%): Scrollable Grid of Bestiary Portrait Tiles
+	var c_scroll: ScrollContainer = ScrollContainer.new()
+	c_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	c_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c_scroll.size_flags_stretch_ratio = 1.45
+	split_hb.add_child(c_scroll)
+
 	var c_grid: GridContainer = GridContainer.new()
-	c_grid.columns = 4
-	c_grid.add_theme_constant_override("h_separation", 8)
-	c_grid.add_theme_constant_override("v_separation", 8)
+	c_grid.columns = 3 if compact_cx else 4
+	c_grid.add_theme_constant_override("h_separation", 6 if compact_cx else 8)
+	c_grid.add_theme_constant_override("v_separation", 6 if compact_cx else 8)
 	c_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	c_grid.size_flags_stretch_ratio = 1.45
-	split_hb.add_child(c_grid)
+	c_scroll.add_child(c_grid)
 
 	for eid_key in GameData.ENEMIES.keys():
 		var eid: String = str(eid_key)
@@ -5682,6 +5801,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 		var tile: PanelContainer = PanelContainer.new()
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size = Vector2(0.0, 86.0 if compact_cx else 108.0)
 		tile.add_theme_stylebox_override("panel", _make_parchment_style(is_sel, 0, 0))
 		c_grid.add_child(tile)
 
@@ -5947,7 +6067,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	dvb.add_child(c_btns_hb)
 
 	var single_txt: String = I18n.t("codex_claimed_single") if sel_clm else (I18n.t("codex_claim_single") if sel_seen else I18n.t("codex_locked_btn"))
-	var single_b: Button = _make_btn(single_txt, Vector2(180.0, 48.0), Color(0.22, 0.56, 0.28) if (sel_seen and not sel_clm) else Color(0.36, 0.24, 0.14), 13)
+	var single_b: Button = _make_btn(single_txt, Vector2(0.0, 40.0 if compact_cx else 48.0), Color(0.22, 0.56, 0.28) if (sel_seen and not sel_clm) else Color(0.36, 0.24, 0.14), 13)
 	single_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	single_b.disabled = (not sel_seen) or sel_clm
 	var sel_eid_cap: String = _selected_codex_eid
@@ -5962,7 +6082,8 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	)
 	c_btns_hb.add_child(single_b)
 
-	var ca_btn: Button = _make_btn(I18n.t("claim_all"), Vector2(148.0, 48.0), Color(0.62, 0.42, 0.12), 13)
+	var ca_btn: Button = _make_btn(I18n.t("claim_all"), Vector2(0.0, 40.0 if compact_cx else 48.0), Color(0.62, 0.42, 0.12), 13)
+	ca_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ca_btn.disabled = ready_codex <= 0
 	ca_btn.pressed.connect(func () -> void:
 		if GameData.claim_all_codex() > 0:

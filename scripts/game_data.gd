@@ -396,11 +396,12 @@ func get_endless_rank_info(wave: int) -> Dictionary:
 		return {"grade": "A", "title_key": "rank_a", "color": Color(0.35, 0.8, 1.0)}
 	return {"grade": "B", "title_key": "rank_c", "color": Color(0.72, 0.82, 0.78)}
 
-func record_wave_progress(tier: int, wave: int, ascension_used: int) -> void:
+func record_wave_progress(tier: int, wave: int, ascension_used: int, is_campaign_clear: bool = false) -> void:
 	var prev: int = int(best_waves.get(tier, 0))
 	if wave > prev:
 		best_waves[tier] = wave
-	if wave >= 30:
+	var can_unlock_asc: bool = is_campaign_clear or wave >= 40
+	if wave >= 30 and can_unlock_asc:
 		if tier == 2 and max_ascension_unlocked == 0:
 			max_ascension_unlocked = 1
 		elif max_ascension_unlocked > 0 and ascension_used >= max_ascension_unlocked and max_ascension_unlocked < 10:

@@ -15,6 +15,31 @@ const BONUS_CAPS: Dictionary = {
 
 const TOWER_ORDER: Array[String] = ["archer", "frost", "poison", "cannon", "lightning", "aura"]
 
+const AFFIX_WEIGHTS: Dictionary = {
+	"mythic_dmg": 1.15,
+	"dmg_pct": 1.12,
+	"spd_pct": 1.12,
+	"boss_dmg": 1.06,
+	"aura_buff": 1.06,
+	"archer_multishot": 1.05,
+	"poison_dot": 1.04,
+	"lightning_chain": 1.04,
+	"cannon_splash": 1.02,
+	"crit_rate": 0.98,
+	"armor_pen": 0.98,
+	"bounty_pct": 0.98,
+	"frost_slow": 0.96,
+	"frost_freeze": 0.96,
+	"cannon_stun": 0.94,
+	"crit_dmg": 0.90,
+	"range_pct": 0.88
+}
+
+func _affix_weight(af_id: String, crit_rate_sum: float = 0.0) -> float:
+	if af_id == "crit_dmg" and crit_rate_sum >= 0.12:
+		return 1.08
+	return float(AFFIX_WEIGHTS.get(af_id, 1.0))
+
 const RARITY_NAMES: Dictionary = {
 	0: {"zh_cn": "普通", "zh_tw": "普通", "en": "Common"},
 	1: {"zh_cn": "精良", "zh_tw": "精良", "en": "Rare"},
@@ -275,7 +300,8 @@ func auto_equip_best() -> int:
 					var cap_s: float = float(BONUS_CAPS[af_id])
 					var marg: float = maxf(0.0, minf(cap_s, cur_s + cval) - cur_s)
 					eff_ratio = marg / cval
-				var base_score: float = float(int(cand.get("rarity", 0)) + 1) * 10.0
+				var w_mult: float = _affix_weight(af_id, float(running_sums.get("crit_rate", 0.0)))
+				var base_score: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult
 				var score: float = base_score * (0.25 + 0.75 * eff_ratio) if eff_ratio >= 0.5 else base_score * 0.40 * eff_ratio
 				if score > best_score:
 					best_score = score
@@ -514,7 +540,8 @@ func replace_overflow_gem(affix_id: String = "") -> Dictionary:
 			var cur_raw: float = float(cap_st.get(caf, {}).get("raw", 0.0))
 			if cur_raw + cval > float(BONUS_CAPS[caf]) + 0.0005:
 				continue
-		var sc: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 + cval * 10.0
+		var w_mult: float = _affix_weight(caf, float(cap_st.get("crit_rate", {}).get("raw", 0.0)))
+		var sc: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult
 		if sc > best_score:
 			best_score = sc
 			best_uid = cuid
@@ -528,7 +555,8 @@ func get_gem_combat_power() -> int:
 	var pd: Dictionary = presets.get(active_preset, {})
 	var max_s: int = max_slots_per_tower()
 	var rarity_cp: Array[int] = [95, 190, 340, 560, 880]
-	var running_sums: Dictionary = {}
+	var capped_cp: Dictionary = {}
+	var capped_raw: Dictionary = {}
 	for tid in TOWER_ORDER:
 		var slots: Array = pd.get(tid, [0, 0])
 		for si in range(min(max_s, slots.size())):
@@ -539,13 +567,14 @@ func get_gem_combat_power() -> int:
 				var af_id: String = str(g.get("affix", ""))
 				var cval: float = maxf(0.0001, float(g.get("val", 0.0)))
 				if BONUS_CAPS.has(af_id):
-					var cur_s: float = float(running_sums.get(af_id, 0.0))
-					var cap_v: float = float(BONUS_CAPS[af_id])
-					var marg: float = clampf(cap_v - cur_s, 0.0, cval)
-					running_sums[af_id] = cur_s + cval
-					cp += base_cp * (marg / cval)
+					capped_cp[af_id] = float(capped_cp.get(af_id, 0.0)) + base_cp
+					capped_raw[af_id] = float(capped_raw.get(af_id, 0.0)) + cval
 				else:
 					cp += base_cp
+	for af_id in capped_cp.keys():
+		var tot_raw: float = maxf(0.0001, float(capped_raw[af_id]))
+		var eff_scale: float = minf(1.0, float(BONUS_CAPS[af_id]) / tot_raw)
+		cp += float(capped_cp[af_id]) * eff_scale
 	return int(round(cp))
 
 func serialize() -> Dictionary:

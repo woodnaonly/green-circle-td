@@ -95,17 +95,19 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 	var span_h: float = maxf(360.0, view.size.y)
 	if chapter == 1:
 		for i in (16 if quality == 2 else 8):
+			var near_plane: bool = (i % 2 == 0)
 			var seed_a := float(i) * 2.39996
-			var cycle := fposmod(elapsed * (0.085 + 0.011 * (i % 4)) + i * 0.618, 1.0)
+			var spd_mul: float = 1.24 if near_plane else 0.78
+			var cycle := fposmod(elapsed * (0.085 + 0.011 * (i % 4)) * spd_mul + i * 0.618, 1.0)
 			var drift := sin(seed_a + cycle * TAU * 1.2)
-			var p := Vector2(view.position.x + fposmod(float(i * 421) + cycle * 96.0 + drift * 22.0, span_w),
+			var p := Vector2(view.position.x + fposmod(float(i * 421) + cycle * (112.0 if near_plane else 72.0) + drift * (24.0 if near_plane else 15.0), span_w),
 				view.position.y + fposmod(float(i * 193) + cycle * span_h, span_h))
 			if not reach.has_point(p):
 				continue
 			var fade := smoothstep(0.0, 0.18, minf(cycle, 1.0 - cycle))
-			var r := 2.2 + float(i % 3) * 0.75
-			surface.draw_circle(p, r, Color(0.86, 0.96, 1.0, 0.56 * fade))
-			if quality == 2 and (i % 3 == 0):
+			var r := (2.6 + float(i % 3) * 0.8) if near_plane else (1.5 + float(i % 2) * 0.55)
+			surface.draw_circle(p, r, Color(0.86, 0.96, 1.0, (0.60 if near_plane else 0.36) * fade))
+			if quality == 2 and near_plane and (i % 4 == 0):
 				var sr := r * 1.65
 				_snow_glint[0] = p + Vector2(0.0, -sr)
 				_snow_glint[1] = p + Vector2(sr * 0.65, 0.0)
@@ -123,6 +125,10 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				continue
 			var fade := smoothstep(0.0, 0.22, minf(cycle, 1.0 - cycle))
 			var r := 2.0 + float(i % 3) * 0.7
+			if quality == 2 and cycle < 0.35:
+				var g_al: float = (1.0 - cycle / 0.35) * 0.18 * fade
+				surface.draw_circle(p + Vector2(0.0, 10.0), r * 2.6, Color(1.0, 0.38, 0.08, g_al))
+			surface.draw_line(p, p + Vector2(-sway * 2.2, 7.5 + r * 1.4), Color(1.0, 0.52, 0.14, 0.36 * fade), 1.4, true)
 			surface.draw_circle(p, r * 1.9, Color(1.0, 0.45, 0.12, 0.22 * fade))
 			surface.draw_circle(p, r, Color(1.0, 0.86, 0.42, 0.78 * fade))
 
