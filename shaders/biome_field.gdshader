@@ -43,6 +43,8 @@ void fragment() {
 		if (high_detail) {
 			float ash_veil = smoothstep(0.22, 0.88, sin(dot(place, vec2(0.0072, 0.0054)) - elapsed * 0.28) * 0.6 + sin(dot(place, vec2(-0.0051, 0.0086)) + elapsed * 0.19) * 0.4);
 			ink *= mix(1.0, 0.90, ash_veil * (1.0 - molten) * 0.72);
+			float rim_seam = molten * (1.0 - molten) * 4.0;
+			ink += vec3(0.42, 0.14, 0.06) * rim_seam * (0.28 + 0.22 * pulse) * lava_boost;
 		}
 		ink += vec3(0.055, 0.014, 0.0) * tension;
 	} else if (chapter == 1) {
@@ -61,8 +63,10 @@ void fragment() {
 		if (high_detail) {
 			float ridge = 0.5 + 0.5 * sin(dot(place, vec2(0.032, 0.058)) + 0.65 * bank);
 			ink *= mix(0.96, 1.03, smoothstep(0.25, 0.85, ridge));
-			float glint = pow(smoothstep(0.76, 1.0, sin(place.x * 0.17 + place.y * 0.13 + elapsed * 1.45)), 2.0);
-			ink += vec3(0.76, 0.94, 1.0) * glint * 0.14 * (1.0 + 0.35 * tension);
+			float g1 = sin(place.x * 0.17 + place.y * 0.13 + elapsed * 1.45);
+			float g2 = sin(place.x * 0.14 - place.y * 0.19 - elapsed * 0.95);
+			float glint = pow(smoothstep(0.58, 1.0, g1 * g2), 2.0);
+			ink += vec3(0.78, 0.96, 1.0) * glint * 0.22 * (1.0 + 0.35 * tension);
 		}
 	} else {
 		ink = texture(TEXTURE, uv).rgb * tint;

@@ -246,7 +246,7 @@ const BONDS: Array[Dictionary] = [
 	{"id": "frost_shatter", "req": ["frost", "cannon"], "name": "碎冰重击", "name_tw": "碎冰重擊", "name_en": "Cryo Shatter", "desc": "重炮+25%/寒冰与冰龙+15%对减速敌军伤害", "desc_tw": "重砲+25%/寒冰與冰龍+15%對減速敵軍傷害", "desc_en": "+25% Cannon & +15% Frost/Wyrm DMG vs slowed"},
 	{"id": "storm_hunt", "req": ["archer", "lightning"], "name": "风雷狩猎", "name_tw": "風雷狩獵", "name_en": "Storm Hunt", "desc": "神箭与雷霆攻速+16%", "desc_tw": "神箭與雷霆攻速+16%", "desc_en": "+16% Archer & Lightning SPD"},
 	{"id": "toxic_rot", "req": ["poison", "frost"], "name": "寒毒蚀心", "name_tw": "寒毒蝕心", "name_en": "Venom Chill", "desc": "中毒移速-12%、毒伤+22%，冰毒同中易伤+12%", "desc_tw": "中毒移速-12%、毒傷+22%，冰毒同中易傷+12%", "desc_en": "Poisoned -12% spd, +22% DoT & +12% DMG if chilled"},
-	{"id": "war_volley", "req": ["archer", "aura"], "name": "精灵战歌", "name_tw": "精靈戰歌", "name_en": "Elven Warcry", "desc": "全军暴击率+10%", "desc_tw": "全軍暴擊率+10%", "desc_en": "+10% Global Crit Chance"},
+	{"id": "war_volley", "req": ["archer", "aura"], "name": "精灵战歌", "name_tw": "精靈戰歌", "name_en": "Elven Warcry", "desc": "全军暴击率+10%且暴击伤害+20%", "desc_tw": "全軍暴擊率+10%且暴擊傷害+20%", "desc_en": "+10% Global Crit & +20% Crit DMG"},
 	{"id": "siege_thunder", "req": ["cannon", "lightning"], "name": "雷火轰鸣", "name_tw": "雷火轟鳴", "name_en": "Thunder Siege", "desc": "溅射与闪电链伤害+18%", "desc_tw": "濺射與閃電鏈傷害+18%", "desc_en": "+18% Splash & Chain DMG"},
 	{"id": "dark_ritual", "req": ["poison", "aura"], "name": "巫毒祭礼", "name_tw": "巫毒祭禮", "name_en": "Voodoo Rite", "desc": "首领与精英承受伤害+16%", "desc_tw": "首領與精英承受傷害+16%", "desc_en": "+16% DMG to Bosses & Elites"}
 ]
@@ -302,8 +302,8 @@ const RELICS: Array[Dictionary] = [
 	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +15%", "desc_tw": "全塔攻速 +15%", "desc_en": "All Towers +15% Attack Speed"},
 	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14%，暴击率 +12% 且暴击伤害 +20%", "desc_tw": "全塔射程 +14%，暴擊率 +12% 且暴擊傷害 +20%", "desc_en": "+14% Range, +12% Crit Chance & +20% Crit DMG"},
 	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G", "desc_en": "+20% Kill Gold & +25G Interest Cap"},
-	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英增伤 +28%，穿透 +4", "desc_tw": "對首領與精英增傷 +28%，穿透 +4", "desc_en": "+28% Boss/Elite DMG & +4 Armor Pierce"},
-	{"id": "frost_heart", "name": "凛冬冰晶核", "name_tw": "凜冬冰晶核", "name_en": "Winter Core", "desc": "减速效果增强且对被控敌人增伤 +22%", "desc_tw": "減速效果增強且對被控敵人增傷 +22%", "desc_en": "Stronger Slow & +22% DMG vs Slowed"},
+	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英最终增伤 ×1.25，穿透 +4", "desc_tw": "對首領與精英最終增傷 ×1.25，穿透 +4", "desc_en": "×1.25 Boss/Elite DMG & +4 Armor Pierce"},
+	{"id": "frost_heart", "name": "凛冬冰晶核", "name_tw": "凜冬冰晶核", "name_en": "Winter Core", "desc": "减速效果增强且对被控敌人最终增伤 ×1.20", "desc_tw": "減速效果增強且對被控敵人最終增傷 ×1.20", "desc_en": "Stronger Slow & ×1.20 DMG vs Slowed"},
 	{"id": "arcane_tome", "name": "达拉然秘典", "name_tw": "達拉然秘典", "name_en": "Dalaran Tome", "desc": "主动技伤 +35%、冷却 -20%（含冲刺），击杀首领灵魂 +1", "desc_tw": "主動技傷 +35%、冷卻 -20%（含衝刺），擊殺首領靈魂 +1", "desc_en": "+35% Skill DMG, -20% CD (incl. Dash) & +1 Boss Soul"},
 	{"id": "mythic_crown", "name": "诸神合体冠冕", "name_tw": "諸神合體冠冕", "name_en": "Mythic Fusion Crown", "desc": "神话合体神塔伤害 +30% 且合体费 -15%", "desc_tw": "神話合體神塔傷害 +30% 且合體費 -15%", "desc_en": "+30% Mythic DMG & -15% Fusion Cost"}
 ]
@@ -506,15 +506,18 @@ func claim_patrol_rewards() -> Dictionary:
 	if sec < 60:
 		return {}
 	var mins: float = float(sec) / 60.0
-	var gain_souls: int = maxi(4, int(round(mins * 0.45)))
-	var gain_dust: int = maxi(10, int(round(mins * 1.1)))
-	var gain_silver: int = 1 if mins >= 25.0 else 0
+	var ch_prog: int = int(is_chapter_cleared(0)) + int(is_chapter_cleared(1)) + int(is_chapter_cleared(2))
+	var prog_mul: float = 1.0 + float(ch_prog) * 0.18
+	var gain_souls: int = maxi(4, int(round(mins * 0.45 * prog_mul)))
+	var gain_dust: int = maxi(10, int(round(mins * 1.1 * prog_mul)))
+	var gain_silver: int = mini(4, 1 + int(mins / 180.0)) if mins >= 25.0 else 0
 	souls += gain_souls
 	stardust += gain_dust
 	silver_keys += gain_silver
 	var gem: Dictionary = {}
 	if mins >= 15.0:
-		gem = GemSystem.roll_gem(1 if mins >= 90.0 else 0)
+		var pat_r: int = 3 if (mins >= 660.0 and ch_prog >= 3) else (2 if (mins >= 360.0 or (mins >= 180.0 and ch_prog >= 2)) else (1 if mins >= 90.0 else 0))
+		gem = GemSystem.roll_gem(pat_r)
 	patrol_last_ts = int(Time.get_unix_time_from_system())
 	save_data()
 	return {"souls": gain_souls, "dust": gain_dust, "silver": gain_silver, "gem": gem}

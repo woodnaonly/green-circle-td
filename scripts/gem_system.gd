@@ -308,7 +308,12 @@ func auto_equip_best() -> int:
 					var marg: float = maxf(0.0, minf(cap_s, cur_s + cval) - cur_s)
 					eff_ratio = marg / cval
 				var w_mult: float = _affix_weight(af_id, eff_crit)
-				var base_score: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult + cval * 25.0
+				var max_v: float = 1.0
+				for ap_e in AFFIX_POOL:
+					if str(ap_e["id"]) == af_id:
+						max_v = maxf(0.01, float(ap_e["base"]) + float(ap_e["step"]) * 4.0)
+						break
+				var base_score: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult + clampf(cval / max_v, 0.0, 1.5) * 10.0
 				var score: float = base_score * (0.25 + 0.75 * eff_ratio) if eff_ratio >= 0.5 else base_score * 0.40 * eff_ratio
 				if score > best_score:
 					best_score = score
@@ -567,14 +572,21 @@ func get_gem_combat_power() -> int:
 	var rarity_cp: Array[int] = [95, 190, 340, 560, 880]
 	var capped_cp: Dictionary = {}
 	var capped_raw: Dictionary = {}
+	var crit_rate_sum: float = 0.0
+	for tid_c in TOWER_ORDER:
+		var slots_c: Array = pd.get(tid_c, [0, 0])
+		for si_c in range(min(max_s, slots_c.size())):
+			var gc: Dictionary = get_gem_by_uid(int(slots_c[si_c]))
+			if not gc.is_empty() and str(gc.get("affix", "")) == "crit_rate":
+				crit_rate_sum += float(gc.get("val", 0.0))
 	for tid in TOWER_ORDER:
 		var slots: Array = pd.get(tid, [0, 0])
 		for si in range(min(max_s, slots.size())):
 			var g: Dictionary = get_gem_by_uid(int(slots[si]))
 			if not g.is_empty():
 				var r: int = clampi(int(g.get("rarity", 0)), 0, 4)
-				var base_cp: float = float(rarity_cp[r])
 				var af_id: String = str(g.get("affix", ""))
+				var base_cp: float = float(rarity_cp[r]) * _affix_weight(af_id, crit_rate_sum)
 				var cval: float = maxf(0.0001, float(g.get("val", 0.0)))
 				if BONUS_CAPS.has(af_id):
 					capped_cp[af_id] = float(capped_cp.get(af_id, 0.0)) + base_cp

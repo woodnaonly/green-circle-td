@@ -10,6 +10,7 @@ class SpellOrbWidget extends Control:
 	var dimmed: bool = false
 	var pulse_ready: bool = true
 	var charge_ratio: float = -1.0
+	var hotkey_tag: String = ""
 
 	func _draw() -> void:
 		var sz: Vector2 = size
@@ -68,6 +69,12 @@ class SpellOrbWidget extends Control:
 				draw_string(font, Vector2(pill_r.position.x + 2.0, pill_r.position.y + 12.0), badge_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 4.0, 10, Color(0.14, 0.44, 0.18))
 			else:
 				draw_string(font, Vector2(pill_r.position.x + 2.0, pill_r.position.y + 12.0), badge_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 4.0, 10, Color(0.88, 0.84, 0.76))
+
+		if hotkey_tag != "" and not OS.has_feature("mobile") and font != null:
+			var hk_r: Rect2 = Rect2(2.0, 2.0, 14.0, 14.0)
+			draw_rect(hk_r, Color(0.16, 0.11, 0.05, 0.88))
+			draw_rect(hk_r, Color(0.86, 0.68, 0.30, 0.92), false, 1.0)
+			draw_string(font, Vector2(hk_r.position.x, hk_r.position.y + 11.0), hotkey_tag, HORIZONTAL_ALIGNMENT_CENTER, hk_r.size.x, 9, Color(0.99, 0.94, 0.76))
 
 class StorybookLeafDecor extends Control:
 	# Draws delicate hand-painted emerald ivy leaves & warm gold ribbon flourishes
@@ -163,7 +170,7 @@ class WorldMapStrip extends Control:
 	func get_node_center(tier: int) -> Vector2:
 		var h: float = maxf(320.0, size.y)
 		var x: float = float(tier) * SEG_W + SEG_W * 0.5
-		var cy: float = clampf(h * 0.39, 128.0, maxf(140.0, h - 196.0))
+		var cy: float = clampf(h * 0.33, 104.0, 122.0) if h < 480.0 else clampf(h * 0.39, 128.0, maxf(140.0, h - 196.0))
 		return Vector2(x, cy)
 
 	func _draw_prop(tex: Texture2D, pos: Vector2, sz: float, mod: Color = Color.WHITE) -> void:
@@ -192,7 +199,7 @@ class WorldMapStrip extends Control:
 
 	func _draw() -> void:
 		var count: int = GameData.CHAPTERS.size()
-		var h: float = maxf(540.0, size.y)
+		var h: float = maxf(320.0, size.y)
 		var pulse: float = 0.5 + 0.5 * sin(_t * 3.2)
 		var pine_tex: Texture2D = tex_loader.call("res://assets/maps/props/prop_pine.png")
 		var rock_tex: Texture2D = tex_loader.call("res://assets/maps/props/prop_rock.png")
@@ -374,6 +381,8 @@ var hud_boss_btn: Button
 var hud_boss_cast_badge: Label
 var _boss_interrupt_flash_until: int = 0
 var _last_hud_gold: int = -1
+var _last_hud_souls: int = -1
+var _last_hud_hammers: int = -1
 var hud_wave_banner: PanelContainer
 var hud_wave_banner_icon: TextureRect
 var hud_wave_banner_title: Label
@@ -960,7 +969,8 @@ func _show_wave_banner(wave_num: int, boss_id: String, is_dual: bool) -> void:
 	if _wave_banner_tween != null and _wave_banner_tween.is_valid():
 		_wave_banner_tween.kill()
 	var is_abyss: bool = is_dual or wave_num > 30
-	hud_wave_banner.add_theme_stylebox_override("panel", _make_abyss_parchment_style(14, 6) if is_abyss else _make_parchment_style(true, 14, 6))
+	var wb_vpad: int = 4 if get_viewport().get_visible_rect().size.y < 480.0 else 6
+	hud_wave_banner.add_theme_stylebox_override("panel", _make_abyss_parchment_style(14, wb_vpad) if is_abyss else _make_parchment_style(true, 14, wb_vpad))
 	if boss_id != "" and GameData.ENEMIES.has(boss_id):
 		var bname: String = I18n.pick(GameData.ENEMIES[boss_id], "name")
 		hud_wave_banner_title.text = I18n.tf("banner_boss_fmt", [wave_num, bname])
@@ -1141,7 +1151,7 @@ func _rebuild_lobby_ui() -> void:
 
 		# Chapter nameplate + wave shield below each citadel
 		var tag_vb: VBoxContainer = VBoxContainer.new()
-		tag_vb.position = Vector2(node_c.x - 118.0, node_c.y + (56.0 if compact_h else 76.0))
+		tag_vb.position = Vector2(node_c.x - 118.0, node_c.y + (36.0 if compact_h else 76.0))
 		tag_vb.size = Vector2(236.0, 68.0)
 		tag_vb.alignment = BoxContainer.ALIGNMENT_CENTER
 		tag_vb.add_theme_constant_override("separation", 4)
@@ -1172,9 +1182,19 @@ func _rebuild_lobby_ui() -> void:
 		tag_vb.add_child(sub_pill)
 
 		var sub_l: Label = Label.new()
-		sub_l.text = ("♛ W%d" % bw) if unlocked else ("🔒 " + I18n.t("lobby_locked_tip"))
+		if not unlocked:
+			sub_l.text = "🔒 " + I18n.t("lobby_locked_tip")
+			sub_l.add_theme_color_override("font_color", INK_MID)
+		elif bw > 30:
+			sub_l.text = "❂ W%d" % bw
+			sub_l.add_theme_color_override("font_color", INK_PURPLE)
+		elif bw == 30:
+			sub_l.text = "★ W30"
+			sub_l.add_theme_color_override("font_color", INK_GREEN)
+		else:
+			sub_l.text = "♛ W%d/30" % bw
+			sub_l.add_theme_color_override("font_color", INK_GREEN)
 		sub_l.add_theme_font_size_override("font_size", 12)
-		sub_l.add_theme_color_override("font_color", INK_GREEN if unlocked else INK_MID)
 		sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sub_pill.add_child(sub_l)
 
@@ -1232,8 +1252,11 @@ func _rebuild_lobby_ui() -> void:
 
 	var title_lbl: Label = Label.new()
 	title_lbl.text = I18n.t("game_title")
-	title_lbl.add_theme_font_size_override("font_size", 20)
+	title_lbl.add_theme_font_size_override("font_size", 16 if (compact_h or vp_sz.x < 960.0) else 20)
 	title_lbl.add_theme_color_override("font_color", INK_DARK)
+	if compact_h or vp_sz.x < 960.0:
+		title_lbl.clip_text = true
+		title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_vb.add_child(title_lbl)
 
 	var sub_lbl: Label = Label.new()
@@ -1743,10 +1766,17 @@ func _rebuild_battle_hud() -> void:
 	# 1. TOP-CENTER: Cozy Emerald Storybook Ivory Ribbon (Single-Row Slim HUD)
 	#    Frees the entire top-left corner for maximum mobile battlefield view!
 	# =========================================================================
+	var vp_w: float = get_viewport_rect().size.x
+	var compact_top: bool = vp_w < 1100.0
 	var top_wrap: Control = Control.new()
-	top_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	top_wrap.offset_left = -324.0
-	top_wrap.offset_right = 324.0
+	if compact_top:
+		top_wrap.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		top_wrap.offset_left = float(sl)
+		top_wrap.offset_right = float(sl) + minf(548.0, vp_w - float(sl + sr) - 224.0)
+	else:
+		top_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		top_wrap.offset_left = -324.0
+		top_wrap.offset_right = 324.0
 	top_wrap.offset_top = float(st_top + 4)
 	top_wrap.offset_bottom = float(st_top + 54)
 	top_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1759,15 +1789,15 @@ func _rebuild_battle_hud() -> void:
 	top_wrap.add_child(rib_decor)
 
 	var top_ribbon: PanelContainer = PanelContainer.new()
-	top_ribbon.position = Vector2(16.0, 2.0)
-	top_ribbon.size = Vector2(616.0, 46.0)
-	top_ribbon.add_theme_stylebox_override("panel", _make_ivory_ribbon_style(18, 4))
+	top_ribbon.position = Vector2(12.0 if compact_top else 16.0, 2.0)
+	top_ribbon.size = Vector2((top_wrap.offset_right - top_wrap.offset_left - 24.0) if compact_top else 616.0, 46.0)
+	top_ribbon.add_theme_stylebox_override("panel", _make_ivory_ribbon_style(12 if compact_top else 18, 4))
 	top_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_wrap.add_child(top_ribbon)
 
 	var top_hb: HBoxContainer = HBoxContainer.new()
 	top_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	top_hb.add_theme_constant_override("separation", 10)
+	top_hb.add_theme_constant_override("separation", 6 if compact_top else 10)
 	top_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_ribbon.add_child(top_hb)
 
@@ -1808,7 +1838,7 @@ func _rebuild_battle_hud() -> void:
 		cap_row.add_child(_make_icon_rect(skull_tex, Vector2(24.0, 24.0)))
 
 	var cap_box: Control = Control.new()
-	cap_box.custom_minimum_size = Vector2(114.0, 24.0)
+	cap_box.custom_minimum_size = Vector2(90.0 if compact_top else 114.0, 24.0)
 	cap_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cap_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cap_row.add_child(cap_box)
@@ -2006,16 +2036,8 @@ func _rebuild_battle_hud() -> void:
 	tr_hb.add_child(dps_b)
 
 	hud_speed_btn = _make_ivory_round_btn("⏩\n1.0x", 48.0, 11)
-	hud_speed_btn.pressed.connect(func () -> void:
-		AudioManager.play_sfx("click", -5.0)
-		if arena.game_speed < 1.4:
-			arena.game_speed = 1.5
-		elif arena.game_speed < 1.9:
-			arena.game_speed = 2.0
-		else:
-			arena.game_speed = 1.0
-		_refresh_battle_hud()
-	)
+	hud_speed_btn.tooltip_text = I18n.t("speed_btn_tip")
+	hud_speed_btn.pressed.connect(_cycle_battle_speed)
 	tr_hb.add_child(hud_speed_btn)
 
 	var menu_b: Button = _make_ivory_round_btn("⚙", 48.0, 20)
@@ -2049,6 +2071,8 @@ func _rebuild_battle_hud() -> void:
 	hud_boss_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_boss_btn.flat = true
 	hud_boss_btn.expand_icon = true
+	hud_boss_btn.clip_text = true
+	hud_boss_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_boss_btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	hud_boss_btn.add_theme_constant_override("icon_max_width", 30)
 	hud_boss_btn.add_theme_font_size_override("font_size", 13)
@@ -2082,35 +2106,41 @@ func _rebuild_battle_hud() -> void:
 	var wb_hw: float = minf(195.0, hud_vp.x * 0.5 - 80.0)
 	hud_wave_banner.offset_left = -wb_hw
 	hud_wave_banner.offset_right = wb_hw
-	hud_wave_banner.offset_top = float(st_top + (100 if hud_vp.y < 480.0 else 102))
-	hud_wave_banner.offset_bottom = float(st_top + (138 if hud_vp.y < 480.0 else 148))
+	var compact_wb: bool = hud_vp.y < 480.0
+	hud_wave_banner.offset_top = float(st_top + (98 if compact_wb else 102))
+	hud_wave_banner.offset_bottom = float(st_top + (144 if compact_wb else 148))
 	hud_wave_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_wave_banner.visible = false
 	battle_layer.add_child(hud_wave_banner)
 	var wb_hb: HBoxContainer = HBoxContainer.new()
 	wb_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	wb_hb.add_theme_constant_override("separation", 10)
+	wb_hb.add_theme_constant_override("separation", 8 if compact_wb else 10)
 	wb_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_wave_banner.add_child(wb_hb)
 	hud_wave_banner_icon = TextureRect.new()
-	hud_wave_banner_icon.custom_minimum_size = Vector2(32.0, 32.0)
+	hud_wave_banner_icon.custom_minimum_size = Vector2(26.0, 26.0) if compact_wb else Vector2(32.0, 32.0)
 	hud_wave_banner_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hud_wave_banner_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hud_wave_banner_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wb_hb.add_child(hud_wave_banner_icon)
 	var wb_vb: VBoxContainer = VBoxContainer.new()
+	wb_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wb_vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	wb_vb.add_theme_constant_override("separation", 1)
 	wb_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wb_hb.add_child(wb_vb)
 	hud_wave_banner_title = Label.new()
 	hud_wave_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud_wave_banner_title.add_theme_font_size_override("font_size", 14)
+	hud_wave_banner_title.add_theme_font_size_override("font_size", 12 if compact_wb else 14)
+	hud_wave_banner_title.clip_text = true
+	hud_wave_banner_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_wave_banner_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wb_vb.add_child(hud_wave_banner_title)
 	hud_wave_banner_sub = Label.new()
 	hud_wave_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud_wave_banner_sub.add_theme_font_size_override("font_size", 11)
+	hud_wave_banner_sub.add_theme_font_size_override("font_size", 10 if compact_wb else 11)
+	hud_wave_banner_sub.clip_text = true
+	hud_wave_banner_sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_wave_banner_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wb_vb.add_child(hud_wave_banner_sub)
 
@@ -2243,6 +2273,21 @@ func _rebuild_battle_hud() -> void:
 	_style_outlined_label(hud_hero_overload_badge, 12, Color(0.52, 0.96, 1.0), 3)
 	hud_hero_overload_badge.visible = false
 	hero_box.add_child(hud_hero_overload_badge)
+	if not OS.has_feature("mobile"):
+		var hero_hk_bg: PanelContainer = PanelContainer.new()
+		hero_hk_bg.position = Vector2(4.0, 4.0)
+		hero_hk_bg.size = Vector2(16.0, 16.0)
+		hero_hk_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hero_hk_bg.add_theme_stylebox_override("panel", _make_style(Color(0.16, 0.11, 0.05, 0.88), Color(0.86, 0.68, 0.30, 0.92), 3, 1, 0, 0))
+		var hero_hk_lbl: Label = Label.new()
+		hero_hk_lbl.text = "3"
+		hero_hk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hero_hk_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hero_hk_lbl.add_theme_font_size_override("font_size", 9)
+		hero_hk_lbl.add_theme_color_override("font_color", Color(0.99, 0.94, 0.76))
+		hero_hk_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hero_hk_bg.add_child(hero_hk_lbl)
+		hero_box.add_child(hero_hk_bg)
 	hero_box.add_child(hud_hero_btn)
 	_attach_press_bounce(hud_hero_btn, hero_box)
 
@@ -2251,6 +2296,7 @@ func _rebuild_battle_hud() -> void:
 	hud_blizzard_orb.position = Vector2(94.0, 12.0)
 	hud_blizzard_orb.size = Vector2(68.0, 68.0)
 	hud_blizzard_orb.orb_tex = _get_tex("res://assets/ui/kr_orb_blizzard.png")
+	hud_blizzard_orb.hotkey_tag = "1"
 	hud_blizzard_orb.tooltip_text = I18n.t("skill_blizzard_tip")
 	hud_blizzard_orb.gui_input.connect(func (ev: InputEvent) -> void:
 		_on_skill_btn_input(ev, "blizzard")
@@ -2261,6 +2307,7 @@ func _rebuild_battle_hud() -> void:
 	hud_thunder_orb.position = Vector2(170.0, 12.0)
 	hud_thunder_orb.size = Vector2(68.0, 68.0)
 	hud_thunder_orb.orb_tex = _get_tex("res://assets/ui/kr_orb_thunder.png")
+	hud_thunder_orb.hotkey_tag = "2"
 	hud_thunder_orb.tooltip_text = I18n.t("skill_thunder_tip")
 	hud_thunder_orb.gui_input.connect(func (ev: InputEvent) -> void:
 		_on_skill_btn_input(ev, "thunder")
@@ -2271,6 +2318,7 @@ func _rebuild_battle_hud() -> void:
 	hud_overdrive_orb.position = Vector2(246.0, 15.0)
 	hud_overdrive_orb.size = Vector2(62.0, 62.0)
 	hud_overdrive_orb.orb_tex = _get_tex("res://assets/ui/kr_orb_overdrive.png")
+	hud_overdrive_orb.hotkey_tag = "4"
 	hud_overdrive_orb.badge_txt = "3◈"
 	hud_overdrive_orb.gui_input.connect(func (ev: InputEvent) -> void:
 		if ev is InputEventMouseButton:
@@ -2628,10 +2676,20 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 				arena.launch_next_wave()
 				get_viewport().set_input_as_handled()
 		KEY_TAB:
-			arena.game_speed = 2.0 if arena.game_speed < 1.5 else (3.0 if arena.game_speed < 2.5 else 1.0)
-			AudioManager.play_sfx("click", -4.0)
-			_refresh_battle_hud()
+			_cycle_battle_speed()
 			get_viewport().set_input_as_handled()
+
+func _cycle_battle_speed() -> void:
+	if arena == null:
+		return
+	AudioManager.play_sfx("click", -5.0)
+	if arena.game_speed < 1.4:
+		arena.game_speed = 1.5
+	elif arena.game_speed < 1.9:
+		arena.game_speed = 2.0
+	else:
+		arena.game_speed = 1.0
+	_refresh_battle_hud()
 
 func _process(_delta: float) -> void:
 	if battle_layer.visible:
@@ -2779,6 +2837,19 @@ func _refresh_live_counters() -> void:
 	_last_hud_gold = arena.gold
 	if hud_soul_lbl != null:
 		hud_soul_lbl.text = "%d   ·   ⚒ %d" % [arena.run_souls, arena.hammers]
+		var soul_up: bool = _last_hud_souls >= 0 and arena.run_souls > _last_hud_souls
+		var ham_up: bool = _last_hud_hammers >= 0 and arena.hammers > _last_hud_hammers
+		if (soul_up or ham_up) and is_inside_tree():
+			hud_soul_lbl.pivot_offset = hud_soul_lbl.size * 0.5
+			var s_tw: Tween = create_tween()
+			s_tw.set_parallel(true)
+			s_tw.tween_property(hud_soul_lbl, "scale", Vector2(1.24, 1.24), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			s_tw.tween_property(hud_soul_lbl, "modulate", Color(0.55, 0.96, 1.0) if soul_up else Color(1.0, 0.88, 0.36), 0.10)
+			s_tw.chain().set_parallel(true)
+			s_tw.tween_property(hud_soul_lbl, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			s_tw.tween_property(hud_soul_lbl, "modulate", Color.WHITE, 0.18)
+	_last_hud_souls = arena.run_souls
+	_last_hud_hammers = arena.hammers
 
 	if _pad_dialog_gold_lbl != null and is_instance_valid(_pad_dialog_gold_lbl):
 		_pad_dialog_gold_lbl.text = "🪙 %dG   ⚒ %d" % [arena.gold, arena.hammers]
@@ -2848,12 +2919,17 @@ func _refresh_live_counters() -> void:
 		var ratio: float = clampf(100.0 * float(boss["hp"]) / maxf(1.0, float(boss["max_hp"])), 0.0, 100.0)
 		hud_boss_prog.value = ratio
 		hud_boss_btn.icon = _foe_portrait(str(boss["id"]))
-		hud_boss_btn.text = "%s  %d%% (%s / %s)" % [I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"])), _fmt_compact_num(float(boss["max_hp"]))]
 		var cast_cd: float = float(boss.get("cast_cd", 999.0))
 		var is_wave_boss: bool = (not bool(boss.get("bounty_boss", false)) and not bool(boss.get("xp_boss", false)))
 		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.0 and is_wave_boss)
 		var interrupt_flash: bool = Time.get_ticks_msec() < _boss_interrupt_flash_until
-		hud_boss_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT if (casting_soon or interrupt_flash) else HORIZONTAL_ALIGNMENT_CENTER
+		var badge_on: bool = casting_soon or interrupt_flash
+		hud_boss_btn.offset_right = -116.0 if badge_on else 0.0
+		hud_boss_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT if badge_on else HORIZONTAL_ALIGNMENT_CENTER
+		if badge_on:
+			hud_boss_btn.text = "%s %d%% (%s)" % [I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"]))]
+		else:
+			hud_boss_btn.text = "%s  %d%% (%s / %s)" % [I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"])), _fmt_compact_num(float(boss["max_hp"]))]
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = casting_soon or interrupt_flash
 			if interrupt_flash:
@@ -2996,7 +3072,7 @@ func _refresh_live_counters() -> void:
 			hud_next_wave_btn.disabled = false
 		else:
 			hud_shield_lbl.text = I18n.t("shield_next")
-			hud_next_wave_btn.tooltip_text = ""
+			hud_next_wave_btn.tooltip_text = I18n.t("next_wave_tip")
 			hud_next_wave_btn.disabled = not arena.can_call_next_wave()
 		hud_shield_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.56) if ec_urgent else GOLD_TEXT)
 		if hud_next_wave_btn.get_parent() is Control:
@@ -3811,7 +3887,9 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 					var pnm: String = I18n.pick(GameData.TOWERS[ptid], "name") if GameData.TOWERS.has(ptid) else ptid
 					var hl: Label = Label.new()
 					if str(nh["kind"]) == "level_up":
-						hl.text = I18n.tf("fusion_need_lv5_fmt", [pnm, int(nh["partner_lv"])])
+						var mid_h: String = str(nh.get("mythic_id", ""))
+						var mnm: String = I18n.pick(GameData.MYTHIC_TOWERS[mid_h], "name") if GameData.MYTHIC_TOWERS.has(mid_h) else mid_h
+						hl.text = I18n.tf("fusion_need_lv5_fmt", [pnm, int(nh["partner_lv"]), mnm])
 						hl.add_theme_color_override("font_color", Color(0.62, 0.34, 0.06))
 					else:
 						hl.text = I18n.tf("fusion_too_far_fmt", [pnm])
@@ -4043,7 +4121,7 @@ func _open_relic_modal(options: Array) -> void:
 		hb.add_child(tome)
 
 		var cvb: VBoxContainer = VBoxContainer.new()
-		cvb.add_theme_constant_override("separation", 8)
+		cvb.add_theme_constant_override("separation", 4 if compact_rel else 8)
 		tome.add_child(cvb)
 
 		var sub_pill: PanelContainer = PanelContainer.new()
@@ -4066,8 +4144,8 @@ func _open_relic_modal(options: Array) -> void:
 		var med_center: CenterContainer = CenterContainer.new()
 		cvb.add_child(med_center)
 
-		var disc_sz: float = 64.0 if compact_rel else 96.0
-		var disc_rad: int = 32 if compact_rel else 48
+		var disc_sz: float = 42.0 if compact_rel else 96.0
+		var disc_rad: int = 21 if compact_rel else 48
 		var aura_disc: PanelContainer = PanelContainer.new()
 		aura_disc.custom_minimum_size = Vector2(disc_sz, disc_sz)
 		if is_ab:
@@ -4082,7 +4160,7 @@ func _open_relic_modal(options: Array) -> void:
 			r_tex = _get_tex("res://assets/ui/crest_gold.png")
 		if r_tex != null:
 			var ic_wrap: CenterContainer = CenterContainer.new()
-			var ic_sz: float = 54.0 if compact_rel else 84.0
+			var ic_sz: float = 34.0 if compact_rel else 84.0
 			ic_wrap.add_child(_make_icon_rect(r_tex, Vector2(ic_sz, ic_sz)))
 			aura_disc.add_child(ic_wrap)
 
@@ -4139,17 +4217,18 @@ func _open_relic_modal(options: Array) -> void:
 		dl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var dl_fs: int = 12 if compact_rel else 14
 		if is_ab:
-			_style_outlined_label(dl, 14, CREAM_TEXT, 3)
+			_style_outlined_label(dl, dl_fs, CREAM_TEXT, 3)
 		else:
-			dl.add_theme_font_size_override("font_size", 14)
+			dl.add_theme_font_size_override("font_size", dl_fs)
 			dl.add_theme_color_override("font_color", INK_DARK)
 		eff_box.add_child(dl)
 
 		var rid: String = str(rd["id"])
 		var btn_txt: String = I18n.t("relic_pact_btn" if is_ab else "relic_inscribe_btn")
 		var btn_col: Color = Color(0.72, 0.20, 0.18) if is_ab else Color(0.22, 0.58, 0.28)
-		var rb: Button = _make_btn(btn_txt, Vector2(160.0, 50.0), btn_col, 15)
+		var rb: Button = _make_btn(btn_txt, Vector2(160.0, 38.0 if compact_rel else 50.0), btn_col, 13 if compact_rel else 15)
 		rb.pressed.connect(func () -> void:
 			AudioManager.play_sfx("bond" if is_ab else "upgrade")
 			_clear_modals()
@@ -4461,7 +4540,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		main_crest_tex = _get_tex("res://assets/ui/crest_gold.png")
 	if main_crest_tex != null:
 		var c_wrap: CenterContainer = CenterContainer.new()
-		c_wrap.add_child(_make_icon_rect(main_crest_tex, Vector2(144.0, 86.0) if compact_settle else Vector2(204.0, 122.0)))
+		c_wrap.add_child(_make_icon_rect(main_crest_tex, Vector2(104.0, 62.0) if compact_settle else Vector2(204.0, 122.0)))
 		crest_hb.add_child(c_wrap)
 
 	# Right Wing Stage / Wave Summary
@@ -4474,7 +4553,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	var stg_lbl: Label = Label.new()
 	stg_lbl.text = I18n.tf("settle_wave_reached_fmt", [wave_tag])
 	stg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style_outlined_label(stg_lbl, 16, GOLD_TEXT if not is_defeat else CREAM_TEXT, 3)
+	_style_outlined_label(stg_lbl, 13 if compact_settle else 16, GOLD_TEXT if not is_defeat else CREAM_TEXT, 3)
 	right_wing.add_child(stg_lbl)
 
 	var commander_id := str(arena.hero.get("id", GameData.selected_hero)) if arena != null else GameData.selected_hero
@@ -4483,7 +4562,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	if commander_tex != null:
 		var portrait_holder := CenterContainer.new()
 		portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var commander_icon := _make_icon_rect(commander_tex, Vector2(60.0, 60.0))
+		var commander_icon := _make_icon_rect(commander_tex, Vector2(40.0, 40.0) if compact_settle else Vector2(60.0, 60.0))
 		commander_icon.name = "SettlementPortrait"
 		commander_icon.tooltip_text = I18n.pick(commander, "name")
 		portrait_holder.add_child(commander_icon)
@@ -6179,14 +6258,14 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	d_body.add_child(prof_hb)
 
 	var vig: PanelContainer = PanelContainer.new()
-	vig.custom_minimum_size = Vector2(114.0, 114.0)
+	vig.custom_minimum_size = Vector2(72.0, 72.0) if compact_cx else Vector2(114.0, 114.0)
 	vig.add_theme_stylebox_override("panel", _make_style(Color(0.14, 0.09, 0.06, 0.94), Color(0.76, 0.54, 0.20), 12, 2, 4, 4))
 	prof_hb.add_child(vig)
 
 	var big_m_tex: Texture2D = _get_strip_icon(str(sel_em["sprite"]))
 	if big_m_tex != null:
 		var vc: CenterContainer = CenterContainer.new()
-		var big_tr: TextureRect = _make_icon_rect(big_m_tex, Vector2(104.0, 104.0))
+		var big_tr: TextureRect = _make_icon_rect(big_m_tex, Vector2(64.0, 64.0) if compact_cx else Vector2(104.0, 104.0))
 		if not sel_seen:
 			big_tr.modulate = Color(0.12, 0.09, 0.07, 0.92)
 		vc.add_child(big_tr)
@@ -6201,7 +6280,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	var d_title: Label = Label.new()
 	d_title.text = I18n.pick(sel_em, "name") if sel_seen else ("??? · " + I18n.t("codex_unseen_title"))
 	d_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d_title.add_theme_font_size_override("font_size", 18)
+	d_title.add_theme_font_size_override("font_size", 15 if compact_cx else 18)
 	d_title.add_theme_color_override("font_color", INK_DARK)
 	p_info_vb.add_child(d_title)
 
@@ -6336,8 +6415,10 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	dvb.add_child(c_btns_hb)
 
 	var single_txt: String = I18n.t("codex_claimed_single") if sel_clm else (I18n.t("codex_claim_single") if sel_seen else I18n.t("codex_locked_btn"))
-	var single_b: Button = _make_btn(single_txt, Vector2(0.0, 40.0 if compact_cx else 48.0), Color(0.22, 0.56, 0.28) if (sel_seen and not sel_clm) else Color(0.36, 0.24, 0.14), 13)
+	var single_b: Button = _make_btn(single_txt, Vector2(0.0, 40.0 if compact_cx else 48.0), Color(0.22, 0.56, 0.28) if (sel_seen and not sel_clm) else Color(0.36, 0.24, 0.14), 11 if compact_cx else 13)
 	single_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	single_b.clip_text = true
+	single_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	single_b.disabled = (not sel_seen) or sel_clm
 	var sel_eid_cap: String = _selected_codex_eid
 	single_b.pressed.connect(func () -> void:
@@ -6351,8 +6432,10 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	)
 	c_btns_hb.add_child(single_b)
 
-	var ca_btn: Button = _make_btn(I18n.t("claim_all"), Vector2(0.0, 40.0 if compact_cx else 48.0), Color(0.62, 0.42, 0.12), 13)
+	var ca_btn: Button = _make_btn(I18n.t("claim_all"), Vector2(0.0, 40.0 if compact_cx else 48.0), Color(0.62, 0.42, 0.12), 11 if compact_cx else 13)
 	ca_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ca_btn.clip_text = true
+	ca_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ca_btn.disabled = ready_codex <= 0
 	ca_btn.pressed.connect(func () -> void:
 		var cl_cnt: int = GameData.claim_all_codex()
@@ -6421,7 +6504,7 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 		var plaque: PanelContainer = PanelContainer.new()
 		plaque.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		plaque.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		plaque.add_theme_stylebox_override("panel", _make_parchment_style(unl, 14, 12))
+		plaque.add_theme_stylebox_override("panel", _make_parchment_style(unl, 10 if compact_h else 14, 8 if compact_h else 12))
 		a_grid.add_child(plaque)
 
 		var pvb: VBoxContainer = VBoxContainer.new()
@@ -6439,7 +6522,7 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 			medal_tex = _get_tex("res://assets/ui/crest_gold.png")
 		if medal_tex != null:
 			var mc: CenterContainer = CenterContainer.new()
-			var mtr: TextureRect = _make_icon_rect(medal_tex, Vector2(64.0, 64.0))
+			var mtr: TextureRect = _make_icon_rect(medal_tex, Vector2(44.0, 44.0) if compact_h else Vector2(64.0, 64.0))
 			if not unl and medal_path.ends_with("crest_gold.png"):
 				mtr.modulate = Color(0.35, 0.35, 0.35, 0.85)
 			mc.add_child(mtr)
@@ -6454,14 +6537,14 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 		var anl: Label = Label.new()
 		anl.text = I18n.pick(am, "name")
 		anl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		anl.add_theme_font_size_override("font_size", 16)
+		anl.add_theme_font_size_override("font_size", 14 if compact_h else 16)
 		anl.add_theme_color_override("font_color", INK_DARK if unl else INK_MID)
 		txt_vb.add_child(anl)
 
 		var adl: Label = Label.new()
 		adl.text = I18n.pick(am, "desc")
 		adl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		adl.add_theme_font_size_override("font_size", 13)
+		adl.add_theme_font_size_override("font_size", 11 if compact_h else 13)
 		adl.add_theme_color_override("font_color", INK_MID)
 		txt_vb.add_child(adl)
 
@@ -6482,9 +6565,9 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 		else:
 			var ab: Button = _make_btn(
 				I18n.t("claim") if unl else "🔒",
-				Vector2(94.0, 48.0),
+				Vector2(78.0, 38.0) if compact_h else Vector2(94.0, 48.0),
 				Color(0.22, 0.56, 0.28) if unl else Color(0.36, 0.24, 0.14),
-				14
+				12 if compact_h else 14
 			)
 			ab.disabled = not unl
 			var aid_cap: String = aid
