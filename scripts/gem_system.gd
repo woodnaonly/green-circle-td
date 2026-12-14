@@ -10,7 +10,7 @@ const BONUS_CAPS: Dictionary = {
 	"crit_rate": 0.45,
 	"range_pct": 0.35,
 	"armor_pen": 24.0,
-	"lightning_chain": 5.0
+	"lightning_chain": 7.0
 }
 
 const TOWER_ORDER: Array[String] = ["archer", "frost", "poison", "cannon", "lightning", "aura"]
@@ -363,7 +363,15 @@ func merge_three_in_one() -> int:
 					var sb: int = (2 if bool(cap_st.get(afb, {}).get("capped", false)) else 0) + (1 if BONUS_CAPS.has(afb) else 0)
 					if sa != sb:
 						return sa > sb
-					return float(ga.get("val", 0.0)) < float(gb.get("val", 0.0))
+					var wa: float = _affix_weight(afa)
+					var wb: float = _affix_weight(afb)
+					if not is_equal_approx(wa, wb):
+						return wa < wb
+					var ma: Dictionary = get_affix_meta(afa)
+					var mb: Dictionary = get_affix_meta(afb)
+					var na: float = float(ga.get("val", 0.0)) / maxf(0.001, float(ma.get("base", 1.0)) + float(ma.get("step", 0.0)) * 4.0)
+					var nb: float = float(gb.get("val", 0.0)) / maxf(0.001, float(mb.get("base", 1.0)) + float(mb.get("step", 0.0)) * 4.0)
+					return na < nb
 				)
 				var first_gem: Dictionary = get_gem_by_uid(int(uids[0]))
 				var t_id: String = str(first_gem.get("tower", "archer"))
@@ -384,7 +392,7 @@ func merge_three_in_one() -> int:
 	return merged_total
 
 func get_reforge_cost(rarity: int) -> int:
-	var costs: Array[int] = [12, 24, 42, 65, 95]
+	var costs: Array[int] = [6, 15, 36, 65, 95]
 	return costs[clampi(rarity, 0, costs.size() - 1)]
 
 func reforge_gem(uid: int) -> bool:
@@ -397,13 +405,21 @@ func reforge_gem(uid: int) -> bool:
 		return false
 	GameData.stardust -= cost
 	var t_id: String = str(g.get("tower", "archer"))
+	var cur_af: String = str(g.get("affix", ""))
+	var prev_af: String = str(g.get("prev_affix", ""))
 	var candidates: Array[Dictionary] = []
 	for af in AFFIX_POOL:
-		if (str(af["tower"]) == t_id or str(af["tower"]) == "all") and str(af["id"]) != str(g.get("affix", "")):
+		var af_id: String = str(af["id"])
+		if (str(af["tower"]) == t_id or str(af["tower"]) == "all") and af_id != cur_af and af_id != prev_af:
 			candidates.append(af)
+	if candidates.is_empty():
+		for af in AFFIX_POOL:
+			if (str(af["tower"]) == t_id or str(af["tower"]) == "all") and str(af["id"]) != cur_af:
+				candidates.append(af)
 	if candidates.is_empty():
 		candidates = AFFIX_POOL.duplicate()
 	var picked: Dictionary = candidates[randi() % candidates.size()]
+	g["prev_affix"] = cur_af
 	g["affix"] = str(picked["id"])
 	g["val"] = snappedf(float(picked["base"]) + float(picked["step"]) * float(r), 0.001)
 	gems_updated.emit()

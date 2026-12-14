@@ -102,13 +102,12 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) -> void:
 	if quality <= 0:
 		return
-	if chapter == 0:
-		draw_leaves(surface, view, quality)
-		return
 	var reach := view.grow(18.0)
 	var span_w: float = maxf(640.0, view.size.x)
 	var span_h: float = maxf(360.0, view.size.y)
-	if chapter == 1:
+	if chapter == 0:
+		draw_leaves(surface, view, quality)
+	elif chapter == 1:
 		for i in (16 if quality == 2 else 8):
 			var near_plane: bool = (i % 2 == 0)
 			var seed_a := float(i) * 2.39996

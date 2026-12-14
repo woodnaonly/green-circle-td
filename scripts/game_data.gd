@@ -191,9 +191,9 @@ const MYTHIC_TOWERS: Dictionary = {
 		"desc_en": "Frost+Lightning: Chain cryo-lightning breath across 5 foes"
 	},
 	"plague_doom": {
-		"p1": "poison", "p2": "cannon", "cost": 920,
+		"p1": "poison", "p2": "cannon", "cost": 880,
 		"name": "瘟疫末日巨炮", "name_tw": "瘟疫末日巨砲", "name_en": "Plague Doom Cannon",
-		"dmg": 435.0, "rate": 0.82, "range": 295.0,
+		"dmg": 435.0, "rate": 0.76, "range": 295.0,
 		"color": Color(0.68, 0.96, 0.24),
 		"sprite": "res://assets/sprites/towers/tower_plague_doom.png",
 		"desc": "剧毒+重炮合体：大范围腐蚀核爆+碎甲+14秒禁疗",
@@ -201,7 +201,7 @@ const MYTHIC_TOWERS: Dictionary = {
 		"desc_en": "Poison+Cannon: Massive corrosive blast, armor shred & 14s anti-heal"
 	},
 	"lunar_temple": {
-		"p1": "archer", "p2": "aura", "cost": 860,
+		"p1": "archer", "p2": "aura", "cost": 920,
 		"name": "月神裁决圣殿", "name_tw": "月神裁決聖殿", "name_en": "Lunar Judgment Temple",
 		"dmg": 305.0, "rate": 0.54, "range": 320.0,
 		"color": Color(0.95, 0.88, 1.0),
@@ -298,7 +298,7 @@ const ENEMIES: Dictionary = {
 }
 
 const RELICS: Array[Dictionary] = [
-	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +18%", "desc_tw": "全塔傷害 +18%", "desc_en": "All Towers +18% DMG"},
+	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +22%", "desc_tw": "全塔傷害 +22%", "desc_en": "All Towers +22% DMG"},
 	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +15%", "desc_tw": "全塔攻速 +15%", "desc_en": "All Towers +15% Attack Speed"},
 	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14%，暴击率 +12% 且暴击伤害 +20%", "desc_tw": "全塔射程 +14%，暴擊率 +12% 且暴擊傷害 +20%", "desc_en": "+14% Range, +12% Crit Chance & +20% Crit DMG"},
 	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G", "desc_en": "+20% Kill Gold & +25G Interest Cap"},
