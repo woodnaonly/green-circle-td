@@ -1,4 +1,4 @@
-# 翡翠回环 (Emerald Loop TD) — v16.0.0
+# 翡翠回环 (Emerald Loop TD) — v16.1.0
 
 一款基于 **Godot 4.7.2** 打造的安卓横屏暗黑奇幻塔防游戏，致敬经典《魔兽争霸 III：绿色循环圈》地图玩法，融合 **闭环溢出机制、6 大神话合体神塔、双槽宝石工坊、可控统帅英雄 + 子弹时间拖拽施法** 以及 **无尽深渊 2.0** 终局体系。
 
@@ -61,7 +61,7 @@
 │   ├── gem_system.gd   # 双槽宝石掉落、三合一、洗炼、锁定与预设套装系统
 │   ├── i18n.gd         # 简中 / 繁中 / English 三语词典与热切换单例
 │   └── main.gd         # 大厅 UI、战斗 HUD、子弹时间瞄准与 13 大功能弹窗
-├── export_presets.cfg  # Android arm64-v8a 导出预设 (v16.0.0 / versionCode 31)
+├── export_presets.cfg  # Android arm64-v8a 导出预设 (v16.1.0 / versionCode 32)
 └── project.godot       # Godot 4.7.2 工程配置 (1280×720 强制横屏)
 ```
 
@@ -71,5 +71,5 @@
 2. 直接按 `F5` 在桌面端以 `1280×720` 横屏模式运行调试（已开启鼠标模拟触屏输入）。
 3. 导出 Android APK：
    ```bash
-   godot --headless --export-release "Android" build/EmeraldLoopTD_v16.0.0.apk
+   godot --headless --export-release "Android" build/EmeraldLoopTD_v16.1.0.apk
    ```
