@@ -245,7 +245,7 @@ const MYTHIC_TOWERS: Dictionary = {
 const BONDS: Array[Dictionary] = [
 	{"id": "frost_shatter", "req": ["frost", "cannon"], "name": "碎冰重击", "name_tw": "碎冰重擊", "name_en": "Cryo Shatter", "desc": "重炮对减速敌军伤害+25%", "desc_tw": "重砲對減速敵軍傷害+25%", "desc_en": "+25% Cannon DMG vs slowed"},
 	{"id": "storm_hunt", "req": ["archer", "lightning"], "name": "风雷狩猎", "name_tw": "風雷狩獵", "name_en": "Storm Hunt", "desc": "神箭与雷霆攻速+16%", "desc_tw": "神箭與雷霆攻速+16%", "desc_en": "+16% Archer & Lightning SPD"},
-	{"id": "toxic_rot", "req": ["poison", "frost"], "name": "寒毒蚀心", "name_tw": "寒毒蝕心", "name_en": "Venom Chill", "desc": "中毒目标移速额外-12%且毒伤+22%", "desc_tw": "中毒目標移速額外-12%且毒傷+22%", "desc_en": "Poisoned foes -12% spd & +22% DoT"},
+	{"id": "toxic_rot", "req": ["poison", "frost"], "name": "寒毒蚀心", "name_tw": "寒毒蝕心", "name_en": "Venom Chill", "desc": "中毒移速-12%、毒伤+22%，冰毒同中易伤+12%", "desc_tw": "中毒移速-12%、毒傷+22%，冰毒同中易傷+12%", "desc_en": "Poisoned -12% spd, +22% DoT & +12% DMG if chilled"},
 	{"id": "war_volley", "req": ["archer", "aura"], "name": "精灵战歌", "name_tw": "精靈戰歌", "name_en": "Elven Warcry", "desc": "全军暴击率+10%", "desc_tw": "全軍暴擊率+10%", "desc_en": "+10% Global Crit Chance"},
 	{"id": "siege_thunder", "req": ["cannon", "lightning"], "name": "雷火轰鸣", "name_tw": "雷火轟鳴", "name_en": "Thunder Siege", "desc": "溅射与闪电链伤害+18%", "desc_tw": "濺射與閃電鏈傷害+18%", "desc_en": "+18% Splash & Chain DMG"},
 	{"id": "dark_ritual", "req": ["poison", "aura"], "name": "巫毒祭礼", "name_tw": "巫毒祭禮", "name_en": "Voodoo Rite", "desc": "首领与精英承受伤害+16%", "desc_tw": "首領與精英承受傷害+16%", "desc_en": "+16% DMG to Bosses & Elites"}
@@ -304,7 +304,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G", "desc_en": "+20% Kill Gold & +25G Interest Cap"},
 	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英增伤 +28%，穿透 +4", "desc_tw": "對首領與精英增傷 +28%，穿透 +4", "desc_en": "+28% Boss/Elite DMG & +4 Armor Pierce"},
 	{"id": "frost_heart", "name": "凛冬冰晶核", "name_tw": "凜冬冰晶核", "name_en": "Winter Core", "desc": "减速效果增强且对被控敌人增伤 +22%", "desc_tw": "減速效果增強且對被控敵人增傷 +22%", "desc_en": "Stronger Slow & +22% DMG vs Slowed"},
-	{"id": "arcane_tome", "name": "达拉然秘典", "name_tw": "達拉然秘典", "name_en": "Dalaran Tome", "desc": "统帅主动技能伤害 +35% 且冷却 -20%", "desc_tw": "統帥主動技能傷害 +35% 且冷卻 -20%", "desc_en": "+35% Skill DMG & -20% Cooldown"},
+	{"id": "arcane_tome", "name": "达拉然秘典", "name_tw": "達拉然秘典", "name_en": "Dalaran Tome", "desc": "主动技伤 +35%、冷却 -20%（含冲刺），击杀首领灵魂 +1", "desc_tw": "主動技傷 +35%、冷卻 -20%（含衝刺），擊殺首領靈魂 +1", "desc_en": "+35% Skill DMG, -20% CD (incl. Dash) & +1 Boss Soul"},
 	{"id": "mythic_crown", "name": "诸神合体冠冕", "name_tw": "諸神合體冠冕", "name_en": "Mythic Fusion Crown", "desc": "神话合体神塔伤害 +30% 且合体费 -15%", "desc_tw": "神話合體神塔傷害 +30% 且合體費 -15%", "desc_en": "+30% Mythic DMG & -15% Fusion Cost"}
 ]
 
@@ -317,14 +317,14 @@ const ABYSS_BLESSINGS: Array[Dictionary] = [
 const MUTATORS: Array[Dictionary] = [
 	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -6，但击杀赏金 +25% 且灵魂收益 +30%", "desc_tw": "怪物上限 -6，但擊殺賞金 +25% 且靈魂收益 +30%", "desc_en": "-6 Monster Cap, +25% Bounty & +30% Souls"},
 	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +5，结算星尘与钥匙收益 +35%", "desc_tw": "敵軍護甲 +5，結算星塵與鑰匙收益 +35%", "desc_en": "+5 Enemy Armor, +35% Stardust & Key Rewards"},
-	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20%，结算灵魂晶石 +35%", "desc_tw": "敵軍移速 +20%，結算靈魂晶石 +35%", "desc_en": "+20% Enemy Speed, +35% Soul Crystals"}
+	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20%，结算灵魂 +50% 且无尽首领灵魂 +1", "desc_tw": "敵軍移速 +20%，結算靈魂 +50% 且無盡首領靈魂 +1", "desc_en": "+20% Enemy Speed, +50% Souls & +1 Endless Boss Soul"}
 ]
 
 const TALENTS: Array[Dictionary] = [
 	{"id": "atk_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "火力专精", "name_tw": "火力專精", "name_en": "Firepower Mastery", "desc": "每级全塔伤害 +7.5% 且护甲穿透 +0.4", "desc_tw": "每級全塔傷害 +7.5% 且護甲穿透 +0.4", "desc_en": "+7.5% Tower DMG & +0.4 Pierce/lv"},
 	{"id": "econ_mastery", "max": 10, "base_cost": 16, "step_cost": 12, "name": "黄金储备", "name_tw": "黃金儲備", "name_en": "War Chest", "desc": "每级开局金币 +25G 且利息上限 +6G", "desc_tw": "每級開局金幣 +25G 且利息上限 +6G", "desc_en": "+25 Start Gold & +6 Interest Cap/lv"},
-	{"id": "mythic_mastery", "max": 10, "base_cost": 24, "step_cost": 18, "name": "神话共鸣", "name_tw": "神話共鳴", "name_en": "Mythic Resonance", "desc": "每级神话神塔伤害 +7% 且暴击 +1.5%", "desc_tw": "每級神話神塔傷害 +7% 且暴擊 +1.5%", "desc_en": "+7% Mythic DMG & +1.5% Crit/lv"},
-	{"id": "cap_mastery", "max": 8, "base_cost": 22, "step_cost": 18, "name": "环阵扩容", "name_tw": "環陣擴容", "name_en": "Ring Capacity", "desc": "每级场上怪物溢出上限 +2", "desc_tw": "每級場上怪物溢出上限 +2", "desc_en": "+2 Monster Overflow Cap per level"}
+	{"id": "mythic_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "神话共鸣", "name_tw": "神話共鳴", "name_en": "Mythic Resonance", "desc": "每级神话神塔伤害 +9% 且暴击 +2%", "desc_tw": "每級神話神塔傷害 +9% 且暴擊 +2%", "desc_en": "+9% Mythic DMG & +2% Crit/lv"},
+	{"id": "cap_mastery", "max": 8, "base_cost": 16, "step_cost": 12, "name": "环阵扩容", "name_tw": "環陣擴容", "name_en": "Ring Capacity", "desc": "每级场上怪物溢出上限 +2", "desc_tw": "每級場上怪物溢出上限 +2", "desc_en": "+2 Monster Overflow Cap per level"}
 ]
 
 const ACHIEVEMENTS: Array[Dictionary] = [
@@ -444,7 +444,7 @@ func upgrade_hero_star(hid: String) -> bool:
 	var cur: int = int(hero_stars.get(hid, 1))
 	if cur >= 5:
 		return false
-	var cost: int = 45 * cur
+	var cost: int = 60 * cur
 	if souls < cost:
 		return false
 	souls -= cost

@@ -127,6 +127,17 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				_snow_glint[2] = p + Vector2(0.0, sr)
 				_snow_glint[3] = p + Vector2(-sr * 0.65, 0.0)
 				surface.draw_colored_polygon(_snow_glint, Color(0.96, 1.0, 1.0, 0.48 * fade))
+		if quality == 2:
+			for wi in 4:
+				var wc: float = fposmod(elapsed * (0.20 + 0.03 * float(wi)) + float(wi) * 0.27, 1.0)
+				var wx: float = view.position.x + fposmod(float(wi * 317) + wc * span_w * 1.15, span_w)
+				var wy: float = view.position.y + span_h * (0.18 + 0.21 * float(wi)) + sin(elapsed * 1.4 + float(wi) * 1.9) * 12.0
+				var wp: Vector2 = Vector2(wx, wy)
+				if not reach.has_point(wp):
+					continue
+				var wf: float = smoothstep(0.0, 0.22, minf(wc, 1.0 - wc))
+				var wlen: float = 42.0 + float(wi % 2) * 22.0
+				surface.draw_line(wp, wp + Vector2(wlen, 4.5 + float(wi % 2) * 2.0), Color(0.90, 0.97, 1.0, 0.20 * wf), 1.8, true)
 	else:
 		for i in (14 if quality == 2 else 7):
 			var seed_a := float(i) * 2.39996

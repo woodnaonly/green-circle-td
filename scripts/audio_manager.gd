@@ -133,6 +133,22 @@ func play_combo_sfx(combo: int) -> void:
 	var pitch: float = clampf(1.0 + float(combo) * 0.012, 1.0, 1.48)
 	play_sfx("coin", -5.5, pitch)
 
+func play_boss_interrupt_sfx() -> void:
+	play_sfx("shield_break", -2.5, 1.18)
+	play_sfx("thunder", -6.5, 1.32)
+	vibrate(35)
+
+func play_star_break_sfx(new_star: int, is_batch: bool = false) -> void:
+	var pitch: float = clampf(0.96 + float(clampi(new_star, 1, 5)) * 0.08, 1.0, 1.38)
+	play_sfx("bond", -2.8 if is_batch else -3.5, pitch)
+	play_sfx("upgrade", -5.0, clampf(pitch + 0.08, 1.04, 1.44))
+	vibrate(32 if is_batch else 20)
+
+func play_claim_sfx(count: int = 1) -> void:
+	var pitch: float = clampf(1.0 + float(mini(maxi(count, 1), 6)) * 0.04, 1.0, 1.24)
+	play_sfx("pickup", -3.0, pitch)
+	play_sfx("coin", -5.2, clampf(pitch + 0.08, 1.04, 1.32))
+
 func play_hero_voice(hero_id: String, vol_db: float = -3.0) -> void:
 	if hero_id == "blademaster":
 		play_sfx("hero_bm", vol_db, 1.0)

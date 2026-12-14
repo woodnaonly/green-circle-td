@@ -1381,7 +1381,7 @@ func _rebuild_lobby_ui() -> void:
 			shrine_ready_l += 1
 	for hk_l in GameData.HEROES.keys():
 		var hst_l: int = int(GameData.hero_stars.get(str(hk_l), 1))
-		if hst_l < 5 and GameData.souls >= 45 * hst_l:
+		if hst_l < 5 and GameData.souls >= 60 * hst_l:
 			shrine_ready_l += 1
 	for eid_l in GameData.ENEMIES.keys():
 		var es_l: String = str(eid_l)
@@ -2811,6 +2811,17 @@ func _refresh_live_counters() -> void:
 		hud_hero_ult_fill.color = Color(1.0, 0.84, 0.26, 0.98) if uratio >= 0.999 else Color(0.32, 0.90, 0.28, 0.98)
 	if hud_hero_cd_lbl != null:
 		hud_hero_cd_lbl.text = ("%ds" % maxi(1, int(ceil(ucd)))) if ucd > 0.0 else ""
+	if hud_hero_btn != null:
+		var h_id_hud: String = str(arena.hero.get("id", GameData.selected_hero))
+		var h_nm_hud: String = I18n.pick(GameData.HEROES.get(h_id_hud, GameData.HEROES["blademaster"]), "name")
+		hud_hero_btn.tooltip_text = I18n.tf("hero_ult_tip_cd_fmt", [h_nm_hud, ucd]) if ucd > 0.0 else I18n.tf("hero_ult_tip_ready_fmt", [h_nm_hud])
+		var h_wrap: Control = hud_hero_btn.get_parent() as Control
+		if h_wrap != null:
+			if ucd <= 0.0:
+				var upulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.0065)
+				h_wrap.modulate = Color(1.0 + 0.14 * upulse, 1.0 + 0.10 * upulse, 1.0 - 0.04 * upulse, 1.0)
+			else:
+				h_wrap.modulate = Color.WHITE
 
 	_refresh_spell_orb(hud_blizzard_orb, "blizzard")
 	_refresh_spell_orb(hud_thunder_orb, "thunder")
@@ -2940,6 +2951,7 @@ func _refresh_battle_hud() -> void:
 
 func _on_boss_interrupted(_boss_id: String, _delay_sec: float) -> void:
 	_boss_interrupt_flash_until = Time.get_ticks_msec() + 650
+	AudioManager.play_boss_interrupt_sfx()
 	if hud_boss_wrap != null and hud_boss_wrap.visible and is_inside_tree():
 		hud_boss_wrap.pivot_offset = hud_boss_wrap.size * 0.5
 		var tw: Tween = create_tween()
@@ -4654,22 +4666,26 @@ func _open_gem_workshop_modal() -> void:
 	# LEFT WING (responsive ~310-436px): Preset Bar + 2x3 Tower Socket Altar + Treasure Chests
 	# -------------------------------------------------------------------------
 	var left_vb: VBoxContainer = VBoxContainer.new()
-	var vp_w_gem: float = get_viewport_rect().size.x
-	left_vb.custom_minimum_size = Vector2(clampf(vp_w_gem * 0.40, 300.0, 436.0), 0.0)
-	left_vb.add_theme_constant_override("separation", 8)
+	var vp_gem: Vector2 = get_viewport_rect().size
+	var vp_w_gem: float = vp_gem.x
+	var compact_gw: bool = vp_w_gem < 960.0 or vp_gem.y < 480.0
+	left_vb.custom_minimum_size = Vector2(clampf(vp_w_gem * (0.37 if compact_gw else 0.40), 270.0 if compact_gw else 300.0, 436.0), 0.0)
+	left_vb.add_theme_constant_override("separation", 6 if compact_gw else 8)
 	wings_hb.add_child(left_vb)
 
 	var preset_row: HBoxContainer = HBoxContainer.new()
-	preset_row.add_theme_constant_override("separation", 6)
+	preset_row.add_theme_constant_override("separation", 4 if compact_gw else 6)
 	left_vb.add_child(preset_row)
 
+	var gw_btn_h: float = 36.0 if compact_gw else 48.0
+	var gw_btn_fs: int = 11 if compact_gw else 13
 	for pi in [0, 1]:
 		var is_act_p: bool = (GemSystem.active_preset == pi)
 		var pb: Button = _make_btn(
 			("✓ " if is_act_p else "") + I18n.t("preset_a" if pi == 0 else "preset_b"),
-			Vector2(82.0, 48.0),
+			Vector2(54.0 if compact_gw else 82.0, gw_btn_h),
 			Color(0.22, 0.56, 0.28) if is_act_p else Color(0.36, 0.24, 0.14),
-			13
+			gw_btn_fs
 		)
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var p_cap: int = pi
@@ -4680,7 +4696,7 @@ func _open_gem_workshop_modal() -> void:
 		)
 		preset_row.add_child(pb)
 
-	var auto_b: Button = _make_btn(I18n.t("auto_equip"), Vector2(106.0, 48.0), Color(0.20, 0.46, 0.74), 13)
+	var auto_b: Button = _make_btn(I18n.t("auto_equip"), Vector2(68.0 if compact_gw else 106.0, gw_btn_h), Color(0.20, 0.46, 0.74), gw_btn_fs)
 	auto_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	auto_b.pressed.connect(func () -> void:
 		GemSystem.auto_equip_best()
@@ -4689,7 +4705,7 @@ func _open_gem_workshop_modal() -> void:
 	)
 	preset_row.add_child(auto_b)
 
-	var mrg_b: Button = _make_btn(I18n.t("merge_3"), Vector2(114.0, 48.0), Color(0.62, 0.42, 0.12), 13)
+	var mrg_b: Button = _make_btn(I18n.t("merge_3"), Vector2(72.0 if compact_gw else 114.0, gw_btn_h), Color(0.62, 0.42, 0.12), gw_btn_fs)
 	mrg_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mrg_b.pressed.connect(func () -> void:
 		var merged_n: int = GemSystem.merge_three_in_one()
@@ -4816,7 +4832,7 @@ func _open_gem_workshop_modal() -> void:
 	chest_hb.add_theme_constant_override("separation", 6)
 	chest_dock.add_child(chest_hb)
 
-	var sv_b: Button = _make_btn(I18n.t("open_silver"), Vector2(120.0, 48.0), Color(0.22, 0.46, 0.72), 13, _get_tex("res://assets/ui/chest_silver.png"))
+	var sv_b: Button = _make_btn(I18n.t("open_silver"), Vector2(78.0 if compact_gw else 120.0, gw_btn_h), Color(0.22, 0.46, 0.72), gw_btn_fs, _get_tex("res://assets/ui/chest_silver.png"))
 	sv_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sv_b.disabled = GameData.silver_keys <= 0
 	sv_b.pressed.connect(func () -> void:
@@ -4828,7 +4844,7 @@ func _open_gem_workshop_modal() -> void:
 	)
 	chest_hb.add_child(sv_b)
 
-	var gd_b: Button = _make_btn(I18n.t("open_gold"), Vector2(120.0, 48.0), Color(0.62, 0.42, 0.12), 13, _get_tex("res://assets/ui/chest_gold.png"))
+	var gd_b: Button = _make_btn(I18n.t("open_gold"), Vector2(78.0 if compact_gw else 120.0, gw_btn_h), Color(0.62, 0.42, 0.12), gw_btn_fs, _get_tex("res://assets/ui/chest_gold.png"))
 	gd_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gd_b.disabled = GameData.gold_keys <= 0
 	gd_b.pressed.connect(func () -> void:
@@ -4840,7 +4856,7 @@ func _open_gem_workshop_modal() -> void:
 	)
 	chest_hb.add_child(gd_b)
 
-	var gd10_b: Button = _make_btn(I18n.t("open_gold_10"), Vector2(132.0, 48.0), Color(0.68, 0.22, 0.18), 13, _get_tex("res://assets/ui/chest_gold.png"))
+	var gd10_b: Button = _make_btn(I18n.t("open_gold_10"), Vector2(84.0 if compact_gw else 132.0, gw_btn_h), Color(0.68, 0.22, 0.18), gw_btn_fs, _get_tex("res://assets/ui/chest_gold.png"))
 	gd10_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gd10_b.disabled = GameData.gold_keys < 10
 	gd10_b.pressed.connect(func () -> void:
@@ -4868,7 +4884,7 @@ func _open_gem_workshop_modal() -> void:
 	for ft in filters:
 		var fnm: String = I18n.t("all_filter") if ft == "all" else I18n.t("short_" + ft)
 		var is_af: bool = (_gem_filter_tower == ft)
-		var fb: Button = _make_btn(fnm, Vector2(60.0, 48.0), Color(0.22, 0.56, 0.28) if is_af else Color(0.36, 0.24, 0.14), 13)
+		var fb: Button = _make_btn(fnm, Vector2(36.0 if compact_gw else 60.0, gw_btn_h), Color(0.22, 0.56, 0.28) if is_af else Color(0.36, 0.24, 0.14), gw_btn_fs)
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var ft_cap: String = ft
 		fb.pressed.connect(func () -> void:
@@ -4879,7 +4895,7 @@ func _open_gem_workshop_modal() -> void:
 		)
 		filter_hb.add_child(fb)
 
-	var prev_b: Button = _make_btn("◀", Vector2(48.0, 48.0), Color(0.46, 0.30, 0.16), 14, null, true)
+	var prev_b: Button = _make_btn("◀", Vector2(34.0 if compact_gw else 48.0, gw_btn_h), Color(0.46, 0.30, 0.16), 12 if compact_gw else 14, null, true)
 	prev_b.disabled = _gem_page <= 0
 	prev_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -4.0)
@@ -4889,16 +4905,16 @@ func _open_gem_workshop_modal() -> void:
 	filter_hb.add_child(prev_b)
 
 	var pg_plaque: PanelContainer = PanelContainer.new()
-	pg_plaque.add_theme_stylebox_override("panel", _make_wood_plaque_style(8, 4))
+	pg_plaque.add_theme_stylebox_override("panel", _make_wood_plaque_style(5 if compact_gw else 8, 4))
 	filter_hb.add_child(pg_plaque)
 
 	var pg_lbl: Label = Label.new()
 	pg_lbl.text = "%d/%d (%d)" % [_gem_page + 1, total_pages, filtered.size()]
 	pg_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_outlined_label(pg_lbl, 12, GOLD_TEXT, 3)
+	_style_outlined_label(pg_lbl, 11 if compact_gw else 12, GOLD_TEXT, 3)
 	pg_plaque.add_child(pg_lbl)
 
-	var next_b: Button = _make_btn("▶", Vector2(48.0, 48.0), Color(0.46, 0.30, 0.16), 14, null, true)
+	var next_b: Button = _make_btn("▶", Vector2(34.0 if compact_gw else 48.0, gw_btn_h), Color(0.46, 0.30, 0.16), 12 if compact_gw else 14, null, true)
 	next_b.disabled = _gem_page >= total_pages - 1
 	next_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -4.0)
@@ -5085,14 +5101,24 @@ func _open_gem_workshop_modal() -> void:
 	anvil_dock.add_theme_stylebox_override("panel", _make_wood_dock_style(12, 8))
 	right_vb.add_child(anvil_dock)
 
+	var anvil_root_vb: VBoxContainer = VBoxContainer.new()
+	anvil_root_vb.add_theme_constant_override("separation", 5 if compact_gw else 0)
+	anvil_dock.add_child(anvil_root_vb)
+
 	var anvil_hb: HBoxContainer = HBoxContainer.new()
-	anvil_hb.add_theme_constant_override("separation", 10)
-	anvil_dock.add_child(anvil_hb)
+	anvil_hb.add_theme_constant_override("separation", 6 if compact_gw else 10)
+	anvil_root_vb.add_child(anvil_hb)
+
+	var anvil_actions_hb: HBoxContainer = anvil_hb
+	if compact_gw:
+		anvil_actions_hb = HBoxContainer.new()
+		anvil_actions_hb.add_theme_constant_override("separation", 5)
+		anvil_root_vb.add_child(anvil_actions_hb)
 
 	var anvil_tex: Texture2D = _get_tex("res://assets/ui/kr2_forge_anvil.png")
 	if anvil_tex == null:
 		anvil_tex = _get_tex("res://assets/sprites/loot/loot_hammer.png")
-	if anvil_tex != null:
+	if anvil_tex != null and not compact_gw:
 		anvil_hb.add_child(_make_icon_rect(anvil_tex, Vector2(52.0, 52.0)))
 
 	var sel_g: Dictionary = GemSystem.get_gem_by_uid(_selected_gem_uid)
@@ -5135,7 +5161,10 @@ func _open_gem_workshop_modal() -> void:
 					break
 			var rep_g: Dictionary = GemSystem.get_gem_by_uid(int(sl_cur[tgt_si])) if tgt_si < sl_cur.size() else {}
 			var prev_txt: String = I18n.tf("gem_preview_empty_fmt", [tgt_si + 1]) if rep_g.is_empty() else I18n.tf("gem_preview_replace_fmt", [GemSystem.get_rarity_name(int(rep_g.get("rarity", 0))), GemSystem.format_gem_desc(rep_g)])
-			var prev_col: Color = Color(0.52, 0.96, 0.62) if rep_g.is_empty() else Color(1.0, 0.86, 0.44)
+			var cp_delta: int = GemSystem.preview_equip_cp_delta(_selected_gem_uid, st_id, tgt_si)
+			if cp_delta != 0:
+				prev_txt += " (%s%d CP)" % ["+" if cp_delta > 0 else "", cp_delta]
+			var prev_col: Color = Color(0.52, 0.96, 0.62) if (rep_g.is_empty() or cp_delta > 0) else (Color(1.0, 0.56, 0.46) if cp_delta < 0 else Color(1.0, 0.86, 0.44))
 			var sel_af: String = str(sel_g.get("affix", ""))
 			if GemSystem.BONUS_CAPS.has(sel_af):
 				var cur_r: float = float(cap_status.get(sel_af, {}).get("raw", 0.0))
@@ -5152,8 +5181,12 @@ func _open_gem_workshop_modal() -> void:
 			_style_outlined_label(prev_l, 11, prev_col, 2)
 			sel_info_vb.add_child(prev_l)
 
+		var anv_h: float = 34.0 if compact_gw else 48.0
+		var anv_fs: int = 11 if compact_gw else 12
 		if is_eq:
-			var ueq_b: Button = _make_btn(I18n.t("unequip_btn"), Vector2(80.0, 48.0), Color(0.42, 0.28, 0.16), 12)
+			var ueq_b: Button = _make_btn(I18n.t("unequip_btn"), Vector2(64.0 if compact_gw else 80.0, anv_h), Color(0.42, 0.28, 0.16), anv_fs)
+			if compact_gw:
+				ueq_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			ueq_b.pressed.connect(func () -> void:
 				var p_dict: Dictionary = GemSystem.presets.get(GemSystem.active_preset, {})
 				var t_slots: Array = p_dict.get(st_id, [0, 0])
@@ -5163,37 +5196,45 @@ func _open_gem_workshop_modal() -> void:
 				AudioManager.play_sfx("click")
 				_open_gem_workshop_modal()
 			)
-			anvil_hb.add_child(ueq_b)
+			anvil_actions_hb.add_child(ueq_b)
 		else:
-			var eq_b: Button = _make_btn(I18n.t("gem_equip_btn"), Vector2(82.0, 48.0), Color(0.20, 0.56, 0.28), 12)
+			var eq_b: Button = _make_btn(I18n.t("gem_equip_btn"), Vector2(64.0 if compact_gw else 82.0, anv_h), Color(0.20, 0.56, 0.28), anv_fs)
+			if compact_gw:
+				eq_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			eq_b.pressed.connect(func () -> void:
 				GemSystem.equip_gem(_selected_gem_uid, st_id)
 				AudioManager.play_sfx("upgrade")
 				_open_gem_workshop_modal()
 			)
-			anvil_hb.add_child(eq_b)
+			anvil_actions_hb.add_child(eq_b)
 
-		var lb: Button = _make_btn(I18n.t("unlock_btn" if is_lck else "lock_btn"), Vector2(90.0, 48.0), Color(0.62, 0.42, 0.12), 12)
+		var lb: Button = _make_btn(I18n.t("unlock_btn" if is_lck else "lock_btn"), Vector2(66.0 if compact_gw else 90.0, anv_h), Color(0.62, 0.42, 0.12), anv_fs)
+		if compact_gw:
+			lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lb.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
 			GemSystem.toggle_lock(_selected_gem_uid)
 			_open_gem_workshop_modal()
 		)
-		anvil_hb.add_child(lb)
+		anvil_actions_hb.add_child(lb)
 
 		var rf_g: Dictionary = GemSystem.get_gem_by_uid(_selected_gem_uid)
 		var rf_cost: int = GemSystem.get_reforge_cost(int(rf_g.get("rarity", 0)))
-		var rf_b: Button = _make_btn("%s (%d★)" % [I18n.t("reforge_gem"), rf_cost], Vector2(134.0, 48.0), Color(0.22, 0.46, 0.74), 12)
+		var rf_b: Button = _make_btn("%s (%d★)" % [I18n.t("reforge_gem"), rf_cost], Vector2(96.0 if compact_gw else 134.0, anv_h), Color(0.22, 0.46, 0.74), anv_fs)
+		if compact_gw:
+			rf_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rf_b.disabled = is_lck or GameData.stardust < rf_cost
 		rf_b.pressed.connect(func () -> void:
 			if GemSystem.reforge_gem(_selected_gem_uid):
 				AudioManager.play_sfx("upgrade")
 				_open_gem_workshop_modal()
 		)
-		anvil_hb.add_child(rf_b)
+		anvil_actions_hb.add_child(rf_b)
 		if not is_lck and not is_eq:
 			var sv_dust: int = GemSystem.get_salvage_value(int(rf_g.get("rarity", 0)))
-			var salv_btn: Button = _make_btn(I18n.tf("gem_salvage_fmt", [sv_dust]), Vector2(104.0, 48.0), Color(0.56, 0.22, 0.16), 12)
+			var salv_btn: Button = _make_btn(I18n.tf("gem_salvage_fmt", [sv_dust]), Vector2(78.0 if compact_gw else 104.0, anv_h), Color(0.56, 0.22, 0.16), anv_fs)
+			if compact_gw:
+				salv_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			salv_btn.pressed.connect(func () -> void:
 				var gained_d: int = GemSystem.salvage_gem(_selected_gem_uid)
 				if gained_d > 0:
@@ -5202,7 +5243,7 @@ func _open_gem_workshop_modal() -> void:
 					_show_toast(I18n.tf("gem_salvaged_toast_fmt", [gained_d]), GOLD_TEXT)
 					_open_gem_workshop_modal()
 			)
-			anvil_hb.add_child(salv_btn)
+			anvil_actions_hb.add_child(salv_btn)
 	else:
 		var tip_vb: VBoxContainer = VBoxContainer.new()
 		tip_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5512,6 +5553,8 @@ func _open_shrine_modal() -> void:
 		_build_shrine_honor_tab(vb, ready_ach)
 
 func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
+	var vp_sh: Vector2 = get_viewport_rect().size
+	var compact_sh: bool = vp_sh.x < 960.0 or vp_sh.y < 460.0
 	var h_scroll: ScrollContainer = ScrollContainer.new()
 	h_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5519,7 +5562,7 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 	vb.add_child(h_scroll)
 
 	var h_hb: HBoxContainer = HBoxContainer.new()
-	h_hb.add_theme_constant_override("separation", 12)
+	h_hb.add_theme_constant_override("separation", 6 if compact_sh else 12)
 	h_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h_scroll.add_child(h_hb)
@@ -5533,21 +5576,21 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		var p_card: PanelContainer = PanelContainer.new()
 		p_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		p_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		p_card.add_theme_stylebox_override("panel", _make_parchment_style(dep, 14, 10))
+		p_card.add_theme_stylebox_override("panel", _make_parchment_style(dep, 8 if compact_sh else 14, 6 if compact_sh else 10))
 		h_hb.add_child(p_card)
 
 		var hvb: VBoxContainer = VBoxContainer.new()
-		hvb.add_theme_constant_override("separation", 6)
+		hvb.add_theme_constant_override("separation", 4 if compact_sh else 6)
 		p_card.add_child(hvb)
 
 		# Top Showcase Stage: 112x112 Framed Portrait + 58x58 Combat Sprite + Wax Seal Stamp
 		var stage_hb: HBoxContainer = HBoxContainer.new()
 		stage_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-		stage_hb.add_theme_constant_override("separation", 10)
+		stage_hb.add_theme_constant_override("separation", 6 if compact_sh else 10)
 		hvb.add_child(stage_hb)
 
 		var frame_box: Control = Control.new()
-		var f_dim: float = 84.0 if get_viewport_rect().size.y < 460.0 else 112.0
+		var f_dim: float = 72.0 if compact_sh else 112.0
 		var f_sc: float = f_dim / 112.0
 		frame_box.custom_minimum_size = Vector2(f_dim, f_dim)
 		stage_hb.add_child(frame_box)
@@ -5695,14 +5738,14 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 
 		# Bottom Side-by-Side Deploy + Star-Up Buttons
 		var btn_hb: HBoxContainer = HBoxContainer.new()
-		btn_hb.add_theme_constant_override("separation", 8)
+		btn_hb.add_theme_constant_override("separation", 5 if compact_sh else 8)
 		hvb.add_child(btn_hb)
 
 		var db: Button = _make_btn(
 			I18n.t("deploy_hero" if dep else "select_hero"),
-			Vector2(118.0, 48.0),
+			Vector2(76.0, 38.0) if compact_sh else Vector2(118.0, 48.0),
 			Color(0.22, 0.56, 0.28) if dep else Color(0.22, 0.46, 0.72),
-			14
+			11 if compact_sh else 14
 		)
 		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var hid_c: String = hid
@@ -5714,9 +5757,9 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		)
 		btn_hb.add_child(db)
 
-		var up_cost: int = 45 * star
+		var up_cost: int = 60 * star
 		var sb_txt: String = I18n.t("hero_max_star") if star >= 5 else ("%s (%d◈)" % [I18n.t("star_up_hero"), up_cost])
-		var sb: Button = _make_btn(sb_txt, Vector2(132.0, 48.0), Color(0.62, 0.42, 0.12), 14)
+		var sb: Button = _make_btn(sb_txt, Vector2(86.0, 38.0) if compact_sh else Vector2(132.0, 48.0), Color(0.62, 0.42, 0.12), 11 if compact_sh else 14)
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sb.disabled = star >= 5 or GameData.souls < up_cost
 		sb.pressed.connect(func () -> void:
@@ -6161,7 +6204,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 			GameData.souls += 15
 			GameData.stardust += 25
 			GameData.save_data()
-			AudioManager.play_sfx("coin")
+			AudioManager.play_claim_sfx(1)
 			_open_shrine_modal()
 	)
 	c_btns_hb.add_child(single_b)
@@ -6170,8 +6213,9 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	ca_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ca_btn.disabled = ready_codex <= 0
 	ca_btn.pressed.connect(func () -> void:
-		if GameData.claim_all_codex() > 0:
-			AudioManager.play_sfx("coin")
+		var cl_cnt: int = GameData.claim_all_codex()
+		if cl_cnt > 0:
+			AudioManager.play_claim_sfx(cl_cnt)
 			_open_shrine_modal()
 	)
 	c_btns_hb.add_child(ca_btn)
@@ -6207,7 +6251,7 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 					if GameData.claim_achievement(_aid_ca):
 						claimed_n += 1
 			if claimed_n > 0:
-				AudioManager.play_sfx("bond", -2.0)
+				AudioManager.play_claim_sfx(claimed_n)
 				_rebuild_lobby_ui()
 				_open_shrine_modal()
 		)
@@ -6428,7 +6472,7 @@ func _open_patrol_modal() -> void:
 	hg_txt_vb.add_child(h_tl)
 
 	var h_vl: Label = Label.new()
-	h_vl.text = "%d / 720 min" % mins
+	h_vl.text = I18n.tf("patrol_mins_fmt", [mins])
 	h_vl.add_theme_font_size_override("font_size", 22)
 	h_vl.add_theme_color_override("font_color", INK_DARK)
 	hg_txt_vb.add_child(h_vl)
@@ -6849,15 +6893,18 @@ func _open_tactical_status_modal() -> void:
 		var all_rel_meta: Dictionary = {}
 		for r_entry in GameData.RELICS:
 			all_rel_meta[str(r_entry["id"])] = r_entry
+		for ab_entry in GameData.ABYSS_BLESSINGS:
+			all_rel_meta[str(ab_entry["id"])] = ab_entry
 		for rk_ts in arena.relics_owned.keys():
 			var rk_s: String = str(rk_ts)
 			if rk_s == "xp_overdrive" or not all_rel_meta.has(rk_s):
 				continue
 			var rmeta_ts: Dictionary = all_rel_meta[rk_s]
+			var is_ab_ts: bool = bool(rmeta_ts.get("abyss", false))
 			var rcnt_ts: int = int(arena.relics_owned[rk_ts])
 			var rcard: PanelContainer = PanelContainer.new()
 			rcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			rcard.add_theme_stylebox_override("panel", _make_parchment_style(true, 10, 6))
+			rcard.add_theme_stylebox_override("panel", _make_abyss_parchment_style(10, 6) if is_ab_ts else _make_parchment_style(true, 10, 6))
 			r_grid.add_child(rcard)
 			var rcvb: VBoxContainer = VBoxContainer.new()
 			rcvb.add_theme_constant_override("separation", 2)
@@ -6865,13 +6912,13 @@ func _open_tactical_status_modal() -> void:
 			var rtl: Label = Label.new()
 			rtl.text = I18n.pick(rmeta_ts, "name") + ((" ×%d" % rcnt_ts) if rcnt_ts > 1 else "")
 			rtl.add_theme_font_size_override("font_size", 14)
-			rtl.add_theme_color_override("font_color", Color(0.54, 0.24, 0.06))
+			rtl.add_theme_color_override("font_color", GOLD_TEXT if is_ab_ts else Color(0.54, 0.24, 0.06))
 			rcvb.add_child(rtl)
 			var rdl: Label = Label.new()
 			rdl.text = I18n.pick(rmeta_ts, "desc")
 			rdl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			rdl.add_theme_font_size_override("font_size", 12)
-			rdl.add_theme_color_override("font_color", INK_DARK)
+			rdl.add_theme_color_override("font_color", CREAM_TEXT if is_ab_ts else INK_DARK)
 			rcvb.add_child(rdl)
 
 	var b_hdr: Label = Label.new()

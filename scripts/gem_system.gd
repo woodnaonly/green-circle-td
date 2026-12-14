@@ -379,7 +379,8 @@ func merge_three_in_one() -> int:
 	return merged_total
 
 func get_reforge_cost(rarity: int) -> int:
-	return 20 + clampi(rarity, 0, 4) * 15
+	var costs: Array[int] = [12, 24, 42, 65, 95]
+	return costs[clampi(rarity, 0, costs.size() - 1)]
 
 func reforge_gem(uid: int) -> bool:
 	var g: Dictionary = get_gem_by_uid(uid)
@@ -405,7 +406,7 @@ func reforge_gem(uid: int) -> bool:
 	return true
 
 func get_salvage_value(rarity: int) -> int:
-	var vals: Array[int] = [8, 18, 36, 75, 150]
+	var vals: Array[int] = [8, 22, 60, 162, 420]
 	return vals[clampi(rarity, 0, vals.size() - 1)]
 
 func salvage_gem(uid: int) -> int:
@@ -585,6 +586,42 @@ func get_gem_combat_power() -> int:
 		var eff_scale: float = minf(1.0, float(BONUS_CAPS[af_id]) / tot_raw)
 		cp += float(capped_cp[af_id]) * eff_scale
 	return int(round(cp))
+
+func preview_equip_cp_delta(uid: int, tower_id: String, slot_idx: int = -1) -> int:
+	var g: Dictionary = get_gem_by_uid(uid)
+	if g.is_empty() or not TOWER_ORDER.has(tower_id):
+		return 0
+	var max_s: int = max_slots_per_tower()
+	var pd: Dictionary = presets.get(active_preset, {})
+	if not pd.has(tower_id):
+		return 0
+	var slots: Array = pd[tower_id]
+	var target_slot: int = slot_idx
+	if target_slot < 0 or target_slot >= max_s:
+		target_slot = 0
+		for si in range(min(max_s, slots.size())):
+			if int(slots[si]) == 0:
+				target_slot = si
+				break
+	var cur_cp: int = get_gem_combat_power()
+	var saved: Array = []
+	for tid in TOWER_ORDER:
+		var arr: Array = pd.get(tid, [0, 0])
+		for si in range(min(max_s, arr.size())):
+			if int(arr[si]) == uid:
+				saved.append([tid, si, int(arr[si])])
+				arr[si] = 0
+	var prev_uid: int = int(slots[target_slot])
+	slots[target_slot] = uid
+	var next_cp: int = get_gem_combat_power()
+	slots[target_slot] = prev_uid
+	for entry in saved:
+		var stid: String = str(entry[0])
+		var ssi: int = int(entry[1])
+		var suid: int = int(entry[2])
+		if pd.has(stid) and ssi < (pd[stid] as Array).size():
+			(pd[stid] as Array)[ssi] = suid
+	return next_cp - cur_cp
 
 func serialize() -> Dictionary:
 	return {
