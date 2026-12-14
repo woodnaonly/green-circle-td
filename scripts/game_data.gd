@@ -102,8 +102,8 @@ const CHAPTERS: Array[Dictionary] = [
 		"world_w": 4480.0,
 		"world_h": 720.0,
 		"rec_cp": 7800,
-		"start_gold": 380,
-		"hp_mul": 8.10,
+		"start_gold": 480,
+		"hp_mul": 7.65,
 		"monster_cap": 52
 	}
 ]

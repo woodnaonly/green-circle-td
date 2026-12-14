@@ -350,6 +350,19 @@ func compute_bonuses() -> Dictionary:
 				continue
 			var af_id: String = str(g.get("affix", "dmg_pct"))
 			b[af_id] = float(b.get(af_id, 0.0)) + float(g.get("val", 0.0))
+	const BONUS_CAPS: Dictionary = {
+		"frost_freeze": 0.24,
+		"cannon_stun": 0.22,
+		"frost_slow": 0.22,
+		"bounty_pct": 0.45,
+		"crit_rate": 0.45,
+		"range_pct": 0.35,
+		"armor_pen": 24.0,
+		"lightning_chain": 4.0
+	}
+	for cap_k in BONUS_CAPS.keys():
+		if b.has(cap_k):
+			b[cap_k] = minf(float(b[cap_k]), float(BONUS_CAPS[cap_k]))
 	return b
 
 func get_gem_combat_power() -> int:

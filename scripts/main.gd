@@ -343,6 +343,7 @@ var hud_hero_overload_badge: Label
 var hud_boss_wrap: Control
 var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
+var hud_boss_cast_badge: Label
 var hud_bounty_btn: Button
 var hud_xp_btn: Button
 var hud_next_wave_btn: Button
@@ -987,6 +988,7 @@ func _make_lobby_dock_icon_btn(icon_path: String, caption: String, on_click: Cal
 	hit.add_theme_stylebox_override("pressed", _make_style(Color(0.24, 0.66, 0.30, 0.24), Color(0.24, 0.66, 0.30, 0.65), 14, 1, 0, 0))
 	hit.pressed.connect(on_click)
 	box.add_child(hit)
+	_attach_press_bounce(hit, box)
 	return box
 
 func _rebuild_lobby_ui() -> void:
@@ -1132,6 +1134,9 @@ func _rebuild_lobby_ui() -> void:
 	sub_lbl.text = "%s · %s" % [I18n.t("version_tag"), I18n.t(GameData.highest_endless_title)]
 	sub_lbl.add_theme_font_size_override("font_size", 11)
 	sub_lbl.add_theme_color_override("font_color", INK_MID)
+	sub_lbl.clip_text = true
+	sub_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sub_lbl.visible = not compact_h and vp_sz.x >= 860.0
 	title_vb.add_child(sub_lbl)
 
 	top_hb.add_child(_make_lobby_ivory_chip("", "⚔", "%d" % GameData.get_combat_power(), INK_GREEN))
@@ -1146,6 +1151,7 @@ func _rebuild_lobby_ui() -> void:
 		I18n.cycle_lang()
 	)
 	top_hb.add_child(lang_b)
+	_attach_press_bounce(lang_b)
 
 	# =========================================================================
 	# 3. LEFT / RIGHT EDGE SCROLL ARROWS + BOTTOM PAGE DOT TRACK (1 · 2 · 3 · …)
@@ -1234,10 +1240,11 @@ func _rebuild_lobby_ui() -> void:
 	# =========================================================================
 	# 4. BOTTOM-LEFT: Ivy Hero Medallion + 4-Icon Floating Storybook Dock
 	# =========================================================================
+	var narrow_lobby: bool = compact_h or vp_sz.x < 860.0
 	var bl_dock_wrap: Control = Control.new()
 	bl_dock_wrap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	bl_dock_wrap.offset_left = float(sl)
-	bl_dock_wrap.offset_right = float(sl + 416)
+	bl_dock_wrap.offset_right = float(sl + (356 if narrow_lobby else 416))
 	bl_dock_wrap.offset_top = -float(sb_bot + 92)
 	bl_dock_wrap.offset_bottom = -float(sb_bot + 2)
 	bl_dock_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1245,7 +1252,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var dock_bg: PanelContainer = PanelContainer.new()
 	dock_bg.position = Vector2(44.0, 12.0)
-	dock_bg.size = Vector2(360.0, 74.0)
+	dock_bg.size = Vector2(308.0 if narrow_lobby else 360.0, 74.0)
 	var d_sb: StyleBoxFlat = _make_ivory_dock_style(16, 4)
 	d_sb.content_margin_left = 44
 	dock_bg.add_theme_stylebox_override("panel", d_sb)
@@ -1335,7 +1342,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var launch_card: PanelContainer = PanelContainer.new()
 	launch_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	launch_card.offset_left = -float(sr + (356 if compact_h else 416))
+	launch_card.offset_left = -float(sr + (344 if (compact_h or vp_sz.x < 860.0) else 416))
 	launch_card.offset_right = -float(sr)
 	launch_card.offset_top = -float(sb_bot + (176 if compact_h else 214))
 	launch_card.offset_bottom = -float(sb_bot + 4)
@@ -1789,6 +1796,20 @@ func _rebuild_battle_hud() -> void:
 		arena.focus_active_boss()
 	)
 	boss_inner.add_child(hud_boss_btn)
+	_attach_press_bounce(hud_boss_btn, hud_boss_wrap)
+
+	hud_boss_cast_badge = Label.new()
+	hud_boss_cast_badge.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	hud_boss_cast_badge.offset_left = -108.0
+	hud_boss_cast_badge.offset_right = -8.0
+	hud_boss_cast_badge.offset_top = -12.0
+	hud_boss_cast_badge.offset_bottom = 12.0
+	hud_boss_cast_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hud_boss_cast_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_boss_cast_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_outlined_label(hud_boss_cast_badge, 12, Color(1.0, 0.90, 0.36), 3)
+	hud_boss_cast_badge.visible = false
+	boss_inner.add_child(hud_boss_cast_badge)
 
 	# Aiming Ivory Banner
 	hud_aim_banner = Label.new()
@@ -2407,8 +2428,28 @@ func _refresh_live_counters() -> void:
 		hud_boss_prog.value = ratio
 		hud_boss_btn.icon = _foe_portrait(str(boss["id"]))
 		hud_boss_btn.text = "%s  %d%% (%d / %d)" % [I18n.pick(bmeta, "name"), int(round(ratio)), int(boss["hp"]), int(boss["max_hp"])]
+		var cast_cd: float = float(boss.get("cast_cd", 999.0))
+		var is_seal_boss: bool = (str(boss["id"]) == "lich_lord" or bool(boss.get("dual_affix", false)))
+		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.0 and is_seal_boss)
+		if hud_boss_cast_badge != null:
+			hud_boss_cast_badge.visible = casting_soon
+			if casting_soon:
+				hud_boss_cast_badge.text = I18n.tf("boss_cast_warn_fmt", [cast_cd])
+		if casting_soon:
+			var bpulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.016)
+			var warn_bd: Color = Color(1.0, 0.72, 0.16).lerp(Color(0.95, 0.22, 0.18), bpulse)
+			var sb_w: StyleBoxFlat = _make_ivory_ribbon_style(6, 5)
+			sb_w.border_color = warn_bd
+			sb_w.set_border_width_all(3)
+			hud_boss_wrap.add_theme_stylebox_override("panel", sb_w)
+			hud_boss_wrap.set_meta("cast_warn", true)
+		elif bool(hud_boss_wrap.get_meta("cast_warn", false)):
+			hud_boss_wrap.add_theme_stylebox_override("panel", _make_ivory_ribbon_style(6, 5))
+			hud_boss_wrap.set_meta("cast_warn", false)
 	else:
 		hud_boss_wrap.visible = false
+		if hud_boss_cast_badge != null:
+			hud_boss_cast_badge.visible = false
 
 	var ucd: float = float(arena.hero["ult_cd"])
 	var umax: float = maxf(1.0, float(arena.hero["ult_max_cd"]))
@@ -2843,10 +2884,16 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	)
 	hdr.add_child(cb)
 
+	var body_sc: ScrollContainer = ScrollContainer.new()
+	body_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(body_sc)
+
 	var body_hb: HBoxContainer = HBoxContainer.new()
 	body_hb.add_theme_constant_override("separation", 14)
+	body_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(body_hb)
+	body_sc.add_child(body_hb)
 
 	# Left Parchment Scroll: Tower Art & Live Tactical Stats
 	var left_card: PanelContainer = PanelContainer.new()
@@ -2910,10 +2957,17 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	s_grid.add_theme_constant_override("v_separation", 6)
 	stats_box.add_child(s_grid)
 
+	var cur_dps: int = int(round(float(st.get("dps", 0.0))))
+	var nxt_dps: int = int(round(float(st.get("next_dps", 0.0))))
+	var dps_str: String = "%d → %d" % [cur_dps, nxt_dps] if nxt_dps > cur_dps else str(cur_dps)
+	var pen_v: float = float(st.get("pierce", 0.0))
+	var crit_pct: int = int(round(float(st.get("crit_rate", 0.08)) * 100.0))
 	var stat_rows: Array = [
 		[I18n.t("stat_dmg"), dmg_str, INK_GREEN if nxt_dmg > cur_dmg else INK_DARK],
+		[I18n.t("stat_dps"), dps_str, INK_GREEN if nxt_dps > cur_dps else INK_DARK],
 		[I18n.t("stat_rate"), "%.2fs" % float(st.get("rate", 0.5)), INK_DARK],
 		[I18n.t("stat_range"), "%d" % int(round(float(st.get("range", 220.0)))), INK_DARK],
+		[I18n.t("stat_pen"), "%.1f  (%s %d%%)" % [pen_v, I18n.t("stat_crit"), crit_pct], INK_BLUE],
 		[I18n.t("stat_dealt"), "%d  (%s %d)" % [int(round(float(st.get("dealt", 0.0)))), I18n.t("stat_kills"), int(st.get("kills", 0))], INK_RED]
 	]
 	for sr_row in stat_rows:
@@ -3128,7 +3182,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 		var selected: bool = p.prio == mode
 		var title := ("✓ " if selected else "") + I18n.t("prio_" + mode)
 		var accent := Color(0.2, 0.56, 0.28) if selected else Color(0.22, 0.46, 0.72)
-		var prio_b := _make_btn(title, Vector2(116.0, 54.0), accent, 14)
+		var prio_b := _make_btn(title, Vector2(76.0, 54.0), accent, 13)
 		prio_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		prio_b.pressed.connect(func () -> void:
 			arena.set_tower_prio(pad_idx, mode)
@@ -3139,7 +3193,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	var refund: int = int(round(float(p["spent"]) * arena.get_sell_refund_ratio()))
 	var is_confirm: bool = (arena.pending_sell_pad == pad_idx)
 	var sell_txt: String = "%s (+%dG)" % [I18n.t("confirm_sell" if is_confirm else "sell"), refund]
-	var sell_b: Button = _make_btn(sell_txt, Vector2(180.0, 48.0), Color(0.74, 0.2, 0.18) if is_confirm else Color(0.46, 0.28, 0.16), 14)
+	var sell_b: Button = _make_btn(sell_txt, Vector2(110.0, 48.0), Color(0.74, 0.2, 0.18) if is_confirm else Color(0.46, 0.28, 0.16), 13)
 	sell_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sell_b.pressed.connect(func () -> void:
 		if arena.sell_tower(pad_idx):
