@@ -53,6 +53,9 @@ var modal_layer: Control
 var toast_box: CenterContainer
 var toast_label: Label
 var arena: Arena
+# Local presentation preferences, independent of the signed campaign save.
+const VISUAL_PREFERENCES := "user://visuals.cfg"
+var _field_quality := 1
 
 var selected_chapter: int = 0
 var dps_panel_open: bool = false
@@ -127,7 +130,12 @@ func _ready() -> void:
 	I18n.lang_changed.connect(_on_lang_changed)
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	_build_root_layers()
+	var visual_prefs := ConfigFile.new()
+	if visual_prefs.load(VISUAL_PREFERENCES) == OK:
+		_field_quality = clampi(int(visual_prefs.get_value("field", "quality", 1)), 0, 2)
+	_apply_field_quality()
 	_show_lobby()
+
 
 func _get_tex(path: String) -> Texture2D:
 	if path == "":
@@ -416,6 +424,9 @@ func _make_btn(txt: String, min_sz: Vector2 = Vector2(116.0, 48.0), accent: Colo
 func _make_icon_rect(tex: Texture2D, sz: Vector2) -> TextureRect:
 	var tr: TextureRect = TextureRect.new()
 	tr.texture = tex
+	var source := (tex as AtlasTexture).atlas if tex is AtlasTexture else tex
+	if source != null and source.resource_path.begins_with("res://assets/sprites/heroes/"):
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tr.custom_minimum_size = sz
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1090,7 +1101,8 @@ func _rebuild_battle_hud() -> void:
 	tr_hb.add_theme_constant_override("separation", 8)
 	battle_layer.add_child(tr_hb)
 
-	hud_zoom_btn = _make_btn("🔍\n88%", Vector2(58.0, 58.0), Color.WHITE, 12, null, true)
+	hud_zoom_btn = _make_btn("🔍\n%d%%" % int(round(arena.get_default_zoom() * 100.0)), Vector2(58.0, 58.0), Color.WHITE, 12, null, true)
+	hud_zoom_btn.tooltip_text = I18n.t("zoom_camera_controls")
 	hud_zoom_btn.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -5.0)
 		arena.cycle_zoom_preset()
@@ -1127,11 +1139,8 @@ func _rebuild_battle_hud() -> void:
 	# Top-Center Boss HP Heraldic Crimson Bar (only visible when a Boss is active)
 	hud_boss_wrap = PanelContainer.new()
 	hud_boss_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	# Reserve the full radar drag area even if the boss appears while zoomed in.
-	var radar_edge := arena._get_radar_rect().end.x + 16.0
-	var boss_shift := maxf(0.0, radar_edge - (get_viewport_rect().size.x * 0.5 - 210.0))
-	hud_boss_wrap.offset_left = -210.0 + boss_shift
-	hud_boss_wrap.offset_right = 210.0 + boss_shift
+	hud_boss_wrap.offset_left = -210.0
+	hud_boss_wrap.offset_right = 210.0
 	hud_boss_wrap.offset_top = float(st_top + 6)
 	hud_boss_wrap.offset_bottom = float(st_top + 52)
 	hud_boss_wrap.add_theme_stylebox_override("panel", _make_wood_dock_style(8, 6))
@@ -2656,6 +2665,18 @@ func _open_relic_modal(options: Array) -> void:
 # =============================================================================
 # 9. 战术暂停面板 (_open_pause_modal, 640x500) — Commander's Field Tent Board
 # =============================================================================
+func _apply_field_quality() -> void:
+	if arena != null and arena.has_method("set_biome_quality"):
+		arena.call("set_biome_quality", _field_quality)
+
+func _cycle_field_quality() -> void:
+	_field_quality = (_field_quality + 1) % 3
+	_apply_field_quality()
+	var visual_prefs := ConfigFile.new()
+	visual_prefs.set_value("field", "quality", _field_quality)
+	if visual_prefs.save(VISUAL_PREFERENCES) != OK:
+		push_warning("Visual preference could not be saved")
+
 func _open_pause_modal() -> void:
 	_cancel_held_skill()
 	_active_pad_dialog_idx = -1
@@ -2813,6 +2834,20 @@ func _open_pause_modal() -> void:
 	)
 	sw_grid.add_child(ac_b)
 
+	if arena.has_method("set_biome_quality"):
+		var quality_key := ["field_fx_off", "field_fx_light", "field_fx_high"][_field_quality] as String
+		var quality_b := _make_btn(I18n.tf("field_fx_level", [I18n.t(quality_key)]),
+			Vector2(220.0, 42.0), Color(0.25, 0.42, 0.63), 14)
+		quality_b.name = "BiomeQuality"
+		quality_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		quality_b.tooltip_text = I18n.t("field_fx_hint")
+		quality_b.pressed.connect(func () -> void:
+			AudioManager.play_sfx("click", -4.0)
+			_cycle_field_quality()
+			_open_pause_modal()
+		)
+		sw_grid.add_child(quality_b)
+
 	# Bottom Wide Action Row
 	var bot_hb: HBoxContainer = HBoxContainer.new()
 	bot_hb.add_theme_constant_override("separation", 12)
@@ -2937,6 +2972,18 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	stg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_style_outlined_label(stg_lbl, 16, GOLD_TEXT if not is_defeat else CREAM_TEXT, 3)
 	right_wing.add_child(stg_lbl)
+
+	var commander_id := str(arena.hero.get("id", GameData.selected_hero)) if arena != null else GameData.selected_hero
+	var commander: Dictionary = GameData.HEROES.get(commander_id, GameData.HEROES.blademaster)
+	var commander_tex := _get_tex(str(commander.get("portrait", "")))
+	if commander_tex != null:
+		var portrait_holder := CenterContainer.new()
+		portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var commander_icon := _make_icon_rect(commander_tex, Vector2(60.0, 60.0))
+		commander_icon.name = "SettlementPortrait"
+		commander_icon.tooltip_text = I18n.pick(commander, "name")
+		portrait_holder.add_child(commander_icon)
+		right_wing.add_child(portrait_holder)
 
 	if kind == "vault_done":
 		var vd_lbl: Label = Label.new()
@@ -3869,6 +3916,8 @@ func _open_shrine_modal() -> void:
 			15,
 			_get_tex(tab_icons[ti])
 		)
+		if tab_keys[ti] == "tab_heroes":
+			tb.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var t_cap: int = ti
 		tb.pressed.connect(func () -> void:

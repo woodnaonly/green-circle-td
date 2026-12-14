@@ -14,7 +14,8 @@ var world_w: float = 1280.0
 var world_h: float = 720.0
 var cam_x: float = 0.0
 var cam_center: Vector2 = Vector2(640.0, 360.0)
-var cam_zoom: float = 0.88
+const DEFAULT_BATTLE_ZOOM := 1.15
+var cam_zoom: float = DEFAULT_BATTLE_ZOOM
 
 var wave: int = 0
 var in_wave: bool = false
@@ -67,6 +68,18 @@ var loop_lengths: Array[float] = []
 var pads: Array[Dictionary] = []
 var props: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
+const BOSS_CAST_TIME := 0.60
+const CORPSE_TIME := 0.35
+const CORPSE_LIMIT := 24
+const DEATH_SHAKE_TIME := 0.14
+const SOUL_INK := {
+	"infernal": Color("d4ff48"), "goblin_bounty": Color("ffcd49"),
+	"frost_wyrm": Color("6ee9ff"), "lich_lord": Color("caacff"),
+	"abom_boss": Color("88ff72")
+}
+var corpses: Array[Dictionary] = []
+var _death_shake_left := 0.0
+var _draw_kick_px := Vector2.ZERO
 var spawn_queue: Array[Dictionary] = []
 var spawn_timer: float = 0.0
 var projectiles: Array[Dictionary] = []
@@ -87,6 +100,8 @@ var damage_stats: Dictionary = {
 	"archer": 0.0, "frost": 0.0, "poison": 0.0, "cannon": 0.0,
 	"lightning": 0.0, "aura": 0.0, "hero": 0.0, "skills": 0.0
 }
+
+const HERO_CAST_FX_TIME := 1.65
 
 var hero: Dictionary = {
 	"id": "blademaster",
@@ -118,9 +133,8 @@ var _tap_start_pos: Vector2 = Vector2.ZERO
 var _tap_max_drift: float = 0.0
 var _pan_anchor_world: Vector2 = Vector2.ZERO
 var _pinch_start_dist: float = 100.0
-var _pinch_start_zoom: float = 0.88
+var _pinch_start_zoom: float = DEFAULT_BATTLE_ZOOM
 var _pinch_anchor_world: Vector2 = Vector2.ZERO
-var _radar_scrub_touch: int = -99
 var _boss_alert_rect: Rect2 = Rect2()
 var _saw_screen_touch: bool = false
 var _mouse_dragging: bool = false
@@ -146,11 +160,26 @@ const CROWN_COL := {
 	"cryo_fortress":4, "wither_altar":5,
 }
 const CAST_SECONDS := 0.23
+const GROWTH_SECONDS := 0.36
+# Cut only the aiming hardware out of the original composite turret paintings.
+const TURRET_CROPS := {
+	"archer": Rect2(10, 12, 76, 53),
+	"cannon": Rect2(15, 3, 74, 53),
+}
 const FIELD_TINT := [Color("d3fbef"), Color("d5edff"), Color("efddee")]
 const STAMP_INK := [Color("12442b"), Color("286589"), Color("cf5233")]
 const STAMP_EDGE := [Color("ecff9e"), Color("f4fffd"), Color("ff9941")]
 var _cast_left := PackedFloat32Array()
+var _shot_cycle := PackedFloat32Array()
+var _growth_left := PackedFloat32Array()
 var _forge_clock := 0.0
+const BiomeField := preload("res://scripts/biome_field.gd")
+var _biome: BiomeField
+var biome_quality := 1
+
+func set_biome_quality(level: int) -> void:
+	biome_quality = clampi(level, 0, 2)
+	queue_redraw()
 
 # Both the battlefield and the specialization preview use these atlas rows.
 # Mythic fusions may retain their previous branch in a restored checkpoint.
@@ -174,6 +203,66 @@ func _armory_part(col: int, row: int, pivot: Vector2, at: Vector2, scale_xy: Vec
 	draw_texture_rect_region(ARMORY, Rect2(-pivot, Vector2(192, 192)), src, tint)
 	_apply_world_draw_xform()
 
+func _tower_action_pose(kick: float) -> Vector2:
+	# A quick compression and a separate recovery overshoot, anchored at the foot.
+	if kick <= 0.0:
+		return Vector2.ONE
+	var t := 1.0 - clampf(kick, 0.0, 1.0)
+	if t < 0.31:
+		return Vector2(1.18, 0.84).lerp(Vector2(0.94, 1.10), smoothstep(0.0, 0.31, t))
+	return Vector2(0.94, 1.10).lerp(Vector2.ONE, smoothstep(0.31, 1.0, t))
+
+func _draw_legacy_turret(kind: String, crown: Vector2, scale_xy: Vector2, angle: float, tint: Color) -> bool:
+	if not TURRET_CROPS.has(kind):
+		return false
+	var meta: Dictionary = GameData.TOWERS[kind]
+	var tex := _get_tex(str(meta.get("turret", "")))
+	if tex == null:
+		return false
+	var crop: Rect2 = TURRET_CROPS[kind]
+	draw_set_transform(world_to_screen(crown), angle, scale_xy * cam_zoom)
+	draw_texture_rect_region(tex, Rect2(Vector2(-43, -34), Vector2(86, 60)), crop, tint, false, true)
+	_apply_world_draw_xform()
+	return true
+
+func _draw_bastion_trim(pi: int, p: Dictionary, pos: Vector2, kind: String, cast: float, growth: float, sealed: bool) -> void:
+	var level: int = int(p.level)
+	var branch: String = p.branch
+	var color := Color("efd291") if level < 5 else Color("ffe483")
+	if branch != "" and p.mythic_id == "":
+		color = _get_branch_gem_color(kind, branch)
+	if sealed:
+		color = color.lerp(Color("95d0e7"), 0.58)
+	if level >= 3:
+		var sway := 0.0 if sealed else sin(_forge_clock * 3.1 + pi * 1.73)
+		var pennant := pos + Vector2(-24, -10.0 - 1.5 * float(level))
+		draw_line(pennant + Vector2(0, 20), pennant + Vector2(0, -6), Color("5a382c"), 2.2, true)
+		draw_colored_polygon(PackedVector2Array([pennant, pennant + Vector2(-12, 3+sway),
+			pennant + Vector2(-8, 9+sway), pennant + Vector2(0, 9)]), color.darkened(0.18))
+		draw_line(pennant + Vector2(-11, 4+sway), pennant + Vector2(0, 3), color.lightened(0.15), 1.2, true)
+		var rim := 23.0 + float(level - 3) * 2.5
+		_draw_world_ellipse_arc(pos + Vector2(0, 6), rim, rim * PERSP_Y, Color(color, 0.60), 1.45, 24)
+	if level >= 5:
+		var levitate := 0.0 if sealed else sin(_forge_clock * 3.8 + pi) * 2.8
+		var gem := pos + Vector2(25, -26 + levitate)
+		_draw_world_diamond(gem, 4.8 + 2.0 * growth, color.lightened(0.26), Color("51362e"), 1.1)
+		draw_circle(gem + Vector2(-1.0,-1.2), 1.2, Color(color.lightened(0.65), 0.90))
+	if growth > 0.0 and not sealed:
+		var rad := lerpf(23.0, 48.0, 1.0 - growth)
+		_draw_world_ellipse_arc(pos + Vector2(0, 4), rad, rad * PERSP_Y, Color(color, 0.80 * growth), 2.0, 26)
+		for k in 3:
+			var off := Vector2.from_angle(k * TAU / 3.0 + pi * 0.31) * rad
+			off.y *= PERSP_Y
+			_draw_world_diamond(pos + off - Vector2(0, 17 * (1.0-growth)), 2.3 * growth,
+				Color(color.lightened(0.4), growth), Color(color, 0.5 * growth), 0.9)
+	if in_wave and not sealed and cast < 0.20 and _shot_cycle[pi] > 0.0 and cam_zoom >= 0.60:
+		var cd := float(p.cd)
+		var window := minf(0.20, _shot_cycle[pi] * 0.52)
+		if cd > 0.081 and cd < window:
+			var q := 1.0 - clampf((cd - 0.081) / maxf(0.001, window - 0.081), 0.0, 1.0)
+			var charge_col: Color = GameData.TOWERS[p.tower_id].color if p.mythic_id == "" else GameData.MYTHIC_TOWERS[kind].color
+			_draw_world_ellipse_arc(pos - Vector2(0, 7), 25.0 - 5.0*q, 14.0 - 3.0*q, Color(charge_col, 0.38+0.34*q), 1.9, 24)
+
 func _draw_bastion(pi: int, p: Dictionary) -> void:
 	var mythic: bool = p.mythic_id != ""
 	var kind: String = p.mythic_id if mythic else p.tower_id
@@ -184,39 +273,48 @@ func _draw_bastion(pi: int, p: Dictionary) -> void:
 	var sc := 0.425 if mythic else 0.358 + 0.009 * (mini(5, p.level) - 1)
 	var facing := Vector2.from_angle(p.angle)
 	var tint := Color(0.60, 0.82, 1.0) if sealed else Color.WHITE
-	_armory_part(col, row, Vector2(96,132), pos, Vector2.ONE * sc, 0.0, tint)
-
 	var kick := 0.0 if sealed else _cast_left[pi] / CAST_SECONDS
+	var growth := 0.0 if sealed else _growth_left[pi] / GROWTH_SECONDS
 	var spring := kick * kick
+	var pose := _tower_action_pose(kick)
+	pose *= 1.0 + sin(growth * PI) * 0.11
+	_armory_part(col, row, Vector2(96,132), pos, pose * sc, 0.0, tint)
+
 	var sway := 0.0 if sealed else sin(_forge_clock * 2.8 + pi * 2.01)
 	var tilt := 0.0
 	var mirror := 1.0
-	var crown := pos - Vector2(0, 53.0 * sc)
-	var stretch := Vector2.ONE
+	var crown := pos - Vector2(0, 53.0 * sc * pose.y)
+	var stretch := pose
 	match kind:
 		"archer", "cannon", "plague_doom", "cryo_fortress":
-			# Side view: limited elevation keeps the archer upright as the lane turns.
 			mirror = -1.0 if facing.x < 0 else 1.0
-			tilt = mirror * (0.20 * facing.y - spring * 0.21)
+			tilt = mirror * (0.20 * facing.y - spring * 0.18)
 			if kind == "plague_doom":
 				mirror = -mirror
-			crown -= facing * (3.0 if kind == "archer" else 5.0) * spring
+			crown -= facing * (4.0 if kind == "archer" else 7.0) * spring
 			crown.y += sway * (0.75 if kind == "archer" else 0.0)
 		"aura", "poison":
-			stretch += Vector2(0.16, -0.25) * spring
-			crown.y += 3.0 * spring + sway * 0.65
+			stretch += Vector2(0.05, -0.08) * spring
+			crown.y += 2.8 * spring + sway * 0.65
 			tilt = sway * 0.045
 		_:
 			crown.y += sway * 1.45 - 3.5 * spring
 			tilt = sway * 0.055
-			stretch += Vector2(0.09, 0.10) * spring
-	var head_tint := tint.lerp(Color(1.6, 1.55, 1.40), spring)
-	_armory_part(col, crown_row(kind, p.branch), Vector2(96,79), crown, Vector2(mirror,1) * sc * stretch, tilt, head_tint)
+	var head_tint := tint.lerp(Color(1.45, 1.38, 1.27), spring)
+	# Existing branch crowns already supply 12 unique silhouettes. Keep them
+	# untouched; the legacy sprites are the aiming assemblies before promotion.
+	var rendered := false
+	if not mythic and p.branch == "":
+		rendered = _draw_legacy_turret(kind, crown, Vector2(mirror,1) * stretch * (sc / 0.60), tilt, head_tint)
+	if not rendered:
+		_armory_part(col, crown_row(kind, p.branch), Vector2(96,79), crown, Vector2(mirror,1) * sc * stretch, tilt, head_tint)
+	_draw_bastion_trim(pi, p, pos, kind, kick, growth, sealed)
 	if kick > 0.49 and cam_zoom > 0.54:
-		var origin := pos + Vector2(0,-14)
 		var flash := 4 if kind in ["cannon", "archer", "aura"] else 5
-		_armory_part(flash, 4, Vector2(96,96), origin + facing * 17.0, Vector2.ONE * 0.27 * kick,
+		var muzzle := crown + facing * (22.0 if kind in ["cannon", "plague_doom"] else 17.0)
+		_armory_part(flash, 4, Vector2(96,96), muzzle, Vector2.ONE * (0.20 + 0.11 * kick),
 			facing.angle(), Color(1,1,1,(kick - 0.49) * 1.9))
+		draw_circle(muzzle, 2.6 + 3.5 * kick, Color(1.0, 0.86, 0.55, 0.65 * kick))
 
 func _draw_forge_shot(shot: Dictionary, col: int) -> void:
 	var pos: Vector2 = shot.pos
@@ -332,6 +430,8 @@ func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	resized.connect(_on_resized)
+	_biome = BiomeField.new()
+	add_child(_biome)
 
 func _on_resized() -> void:
 	_clamp_camera()
@@ -354,7 +454,7 @@ func get_fit_zoom() -> float:
 	return clampf(minf(fit_w, fit_h), get_min_zoom(), 0.90)
 
 func get_default_zoom() -> float:
-	return 0.88 if chapter_tier == 0 else 0.86
+	return DEFAULT_BATTLE_ZOOM
 
 func get_max_zoom() -> float:
 	return 2.25
@@ -363,7 +463,6 @@ func reset_touch_gestures() -> void:
 	_touches.clear()
 	_gesture_had_multitouch = false
 	_panning_active = false
-	_radar_scrub_touch = -99
 	_mouse_dragging = false
 
 func _clamp_camera() -> void:
@@ -389,14 +488,14 @@ func _clamp_camera() -> void:
 
 func world_to_screen(wpos: Vector2) -> Vector2:
 	var vp_c: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
-	return (wpos - cam_center) * cam_zoom + vp_c
+	return (wpos - cam_center) * cam_zoom + vp_c + _draw_kick_px
 
 func screen_to_world(spos: Vector2) -> Vector2:
 	var vp_c: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
 	return (spos - vp_c) / cam_zoom + cam_center
 
 func _world_xform_origin() -> Vector2:
-	return Vector2(_vp_w() * 0.5, _vp_h() * 0.5) - cam_center * cam_zoom
+	return Vector2(_vp_w() * 0.5, _vp_h() * 0.5) - cam_center * cam_zoom + _draw_kick_px
 
 func _apply_world_draw_xform() -> void:
 	draw_set_transform(_world_xform_origin(), 0.0, Vector2(cam_zoom, cam_zoom))
@@ -421,20 +520,15 @@ func cycle_zoom_preset() -> void:
 	var center_scr: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
 	var target_z: float = std_z
 	var toast_key: String = "zoom_std_toast"
-	if cam_zoom >= 1.12:
+	if cam_zoom >= close_z - 0.015:
 		target_z = fit_z
 		toast_key = "zoom_fit_toast"
 		cam_center = Vector2(world_w, world_h) * 0.5
-	elif is_equal_approx(cam_zoom, std_z):
+	elif absf(cam_zoom - std_z) <= 0.015:
 		target_z = close_z
 		toast_key = "zoom_close_toast"
 	set_zoom_at_screen(target_z, center_scr)
 	toast_requested.emit(I18n.tf(toast_key, [int(round(cam_zoom * 100.0))]), Color(0.58, 0.94, 1.0))
-
-func _is_radar_visible() -> bool:
-	var vis_w: float = _vp_w() / maxf(0.1, cam_zoom)
-	var vis_h: float = _vp_h() / maxf(0.1, cam_zoom)
-	return vis_w < world_w - 32.0 or vis_h < world_h - 32.0
 
 func _get_tex(path: String) -> Texture2D:
 	if path == "":
@@ -489,6 +583,9 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 	skill_cds = {"blizzard": 0.0, "thunder": 0.0}
 	relics_owned.clear()
 	enemies.clear()
+	corpses.clear()
+	_death_shake_left = 0.0
+	_draw_kick_px = Vector2.ZERO
 	spawn_queue.clear()
 	projectiles.clear()
 	floating_texts.clear()
@@ -501,7 +598,13 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 	_build_chapter_layout(chapter_tier)
 	_cast_left.resize(pads.size())
 	_cast_left.fill(0.0)
+	_shot_cycle.resize(pads.size())
+	_shot_cycle.fill(0.0)
+	_growth_left.resize(pads.size())
+	_growth_left.fill(0.0)
 	_forge_clock = 0.0
+	if _biome != null:
+		_biome.elapsed = 0.0
 	var econ_lv: int = GameData.get_talent_level("econ_mastery")
 	gold = int(cmeta["start_gold"]) + econ_lv * 25 + ascension_lv * 32
 	run_souls = 4
@@ -1006,6 +1109,8 @@ func _spawn_enemy(spec: Dictionary) -> void:
 		"recoil": 0.0,
 		"facing": 1.0
 	}
+	if is_boss:
+		en.cast_anim_timer = 0.0
 	if spec.get("frost_ward", false):
 		en.slow_pct = 0.5
 		en.slow_timer = 3.0
@@ -1019,6 +1124,8 @@ func _process(delta: float) -> void:
 	if battle_paused_by_modal:
 		queue_redraw()
 		return
+	if biome_quality > 0:
+		_biome.elapsed += delta
 	var eff_speed: float = 0.25 if bullet_time_active else game_speed
 	var dt: float = delta * eff_speed
 	if dt <= 0.0:
@@ -1038,6 +1145,8 @@ func _update_timers(dt: float) -> void:
 	for pi in _cast_left.size():
 		if _cast_left[pi] > 0.0:
 			_cast_left[pi] = maxf(0.0, _cast_left[pi] - dt)
+		if _growth_left[pi] > 0.0:
+			_growth_left[pi] = maxf(0.0, _growth_left[pi] - dt)
 	if soul_overdrive_timer > 0.0:
 		soul_overdrive_timer = maxf(0.0, soul_overdrive_timer - dt)
 	if bounty_cd > 0.0:
@@ -1093,6 +1202,7 @@ func _sample_loop_pos(loop_idx: int, dist: float) -> Vector2:
 	return pts[0]
 
 func _update_enemies(dt: float) -> void:
+	_age_corpses(dt)
 	var i: int = enemies.size() - 1
 	while i >= 0:
 		var en: Dictionary = enemies[i]
@@ -1141,6 +1251,7 @@ func _update_enemies(dt: float) -> void:
 				en["facing"] = -1.0 if next_pos.x < prev_pos.x else 1.0
 			en["pos"] = next_pos
 		if bool(en["boss"]) and float(en["hp"]) > 0.0:
+			en.cast_anim_timer = maxf(0.0, float(en.get("cast_anim_timer", 0.0)) - dt)
 			en["cast_cd"] = float(en["cast_cd"]) - dt
 			if float(en["cast_cd"]) <= 0.0:
 				en["cast_cd"] = 8.0
@@ -1151,6 +1262,7 @@ func _update_enemies(dt: float) -> void:
 		i -= 1
 
 func _boss_cast_mechanic(en: Dictionary) -> void:
+	en.cast_anim_timer = BOSS_CAST_TIME
 	var eid: String = str(en["id"])
 	var bpos: Vector2 = en["pos"]
 	telegraphs.append({"pos": bpos, "radius": 170.0, "t": 1.2, "max_t": 1.2, "ice": (eid == "lich_lord")})
@@ -1503,7 +1615,7 @@ func cast_hero_ultimate_at(cast_pos: Vector2) -> bool:
 	if float(hero["ult_cd"]) > 0.0:
 		return false
 	hero["ult_cd"] = float(hero["ult_max_cd"])
-	hero["ult_fx_timer"] = 1.65
+	hero["ult_fx_timer"] = HERO_CAST_FX_TIME
 	hero["ult_tick_cd"] = 0.34
 	var hid: String = str(hero["id"])
 	var center: Vector2 = hero["pos"] if hid == "blademaster" else cast_pos
@@ -1832,6 +1944,7 @@ func _fire_tower_attack(pad_idx: int, p: Dictionary, target: Dictionary, dmg: fl
 	var tid: String = str(p["tower_id"])
 	var origin: Vector2 = p["pos"] + Vector2(0.0, -14.0)
 	_cast_left[pad_idx] = CAST_SECONDS
+	_shot_cycle[pad_idx] = float(p["cd"])
 	_active_pad_idx_for_credit = pad_idx
 	if mid != "":
 		var p1: String = str(p["p1"])
@@ -2140,6 +2253,7 @@ func _apply_damage_internal(en: Dictionary, raw_dmg: float, is_true: bool, pen: 
 		en["recoil"] = 1.0
 
 func _on_enemy_killed(en: Dictionary) -> void:
+	_leave_corpse(en)
 	var pos: Vector2 = en["pos"]
 	combo_count += 1
 	combo_timer = 4.2
@@ -2288,6 +2402,7 @@ func _trigger_holy_redemption() -> void:
 	var rem: Array[Dictionary] = []
 	for i in range(enemies.size()):
 		if kill_set.has(i):
+			_leave_corpse(enemies[i]) # Redemption removes without kill credit.
 			continue
 		enemies[i]["freeze_timer"] = 5.0
 		rem.append(enemies[i])
@@ -2439,6 +2554,8 @@ func build_tower(pad_idx: int, tower_id: String) -> bool:
 		return false
 	gold -= cost
 	_cast_left[pad_idx] = 0.0
+	_shot_cycle[pad_idx] = 0.0
+	_growth_left[pad_idx] = GROWTH_SECONDS * 0.60
 	p["tower_id"] = tower_id
 	p["level"] = 1
 	p["spent"] = cost
@@ -2487,6 +2604,7 @@ func upgrade_tower(pad_idx: int, use_hammer: bool = false, emit_branch_signal: b
 		gold -= cost
 		p["spent"] = int(p["spent"]) + cost
 	p["level"] = int(p["level"]) + 1
+	_growth_left[pad_idx] = GROWTH_SECONDS * 0.70
 	pending_sell_pad = -1
 	_spawn_ring_fx(p["pos"], 46.0, Color(0.45, 0.96, 0.58, 0.78), 0.24)
 	AudioManager.play_sfx("upgrade", -3.5)
@@ -2499,6 +2617,7 @@ func choose_branch(pad_idx: int, branch_id: String) -> void:
 	if pad_idx < 0 or pad_idx >= pads.size():
 		return
 	pads[pad_idx]["branch"] = branch_id
+	_growth_left[pad_idx] = GROWTH_SECONDS
 	# Use boss priority as a starting choice, not a hidden override of First.
 	if branch_id == "thunder_orb" and pads[pad_idx].prio == "first":
 		pads[pad_idx].prio = "boss"
@@ -2589,6 +2708,10 @@ func fuse_mythic(pad_idx: int, partner_idx: int, mythic_id: String) -> bool:
 	var m: Dictionary = GameData.MYTHIC_TOWERS[mythic_id]
 	_cast_left[pad_idx] = 0.0
 	_cast_left[partner_idx] = 0.0
+	_shot_cycle[pad_idx] = 0.0
+	_shot_cycle[partner_idx] = 0.0
+	_growth_left[pad_idx] = GROWTH_SECONDS
+	_growth_left[partner_idx] = 0.0
 	p["mythic_id"] = mythic_id
 	p["p1"] = str(m["p1"])
 	p["p2"] = str(m["p2"])
@@ -2626,6 +2749,8 @@ func sell_tower(pad_idx: int) -> bool:
 	var refund: int = int(round(float(p["spent"]) * get_sell_refund_ratio()))
 	gold += refund
 	_cast_left[pad_idx] = 0.0
+	_shot_cycle[pad_idx] = 0.0
+	_growth_left[pad_idx] = 0.0
 	pads[pad_idx] = _make_pad(p["pos"], bool(p["vip"]), bool(p["econ_zone"]))
 	pending_sell_pad = -1
 	selected_pad = -1
@@ -2885,17 +3010,6 @@ func _find_enemy_by_uid(uid: int) -> Dictionary:
 func _spawn_float_text(pos: Vector2, txt: String, col: Color) -> void:
 	floating_texts.append({"pos": pos, "txt": txt, "col": col, "t": 1.1})
 
-func _get_radar_rect() -> Rect2:
-	return Rect2(266.0, 16.0, 224.0, 26.0)
-
-func _scrub_radar_at(spos: Vector2) -> void:
-	var rr: Rect2 = _get_radar_rect()
-	var rx: float = clampf((spos.x - rr.position.x) / maxf(1.0, rr.size.x), 0.0, 1.0)
-	var ry: float = clampf((spos.y - rr.position.y) / maxf(1.0, rr.size.y), 0.0, 1.0)
-	cam_center = Vector2(rx * world_w, ry * world_h)
-	_clamp_camera()
-	queue_redraw()
-
 func _refresh_pinch_anchors() -> void:
 	var keys: Array = _touches.keys()
 	if keys.size() >= 2:
@@ -2910,10 +3024,6 @@ func _on_pointer_down(idx: int, pos: Vector2) -> void:
 		AudioManager.play_sfx("click", -5.0)
 		focus_active_boss()
 		return
-	if _is_radar_visible() and _get_radar_rect().grow(8.0).has_point(pos):
-		_radar_scrub_touch = idx
-		_scrub_radar_at(pos)
-		return
 	_touches[idx] = pos
 	if _touches.size() == 1 and not _gesture_had_multitouch:
 		_tap_start_pos = pos
@@ -2926,9 +3036,6 @@ func _on_pointer_down(idx: int, pos: Vector2) -> void:
 		_refresh_pinch_anchors()
 
 func _on_pointer_move(idx: int, pos: Vector2) -> void:
-	if idx == _radar_scrub_touch:
-		_scrub_radar_at(pos)
-		return
 	if not _touches.has(idx):
 		return
 	_touches[idx] = pos
@@ -2956,9 +3063,6 @@ func _on_pointer_move(idx: int, pos: Vector2) -> void:
 			queue_redraw()
 
 func _on_pointer_up(idx: int, pos: Vector2, canceled: bool = false) -> void:
-	if idx == _radar_scrub_touch:
-		_radar_scrub_touch = -99
-		return
 	if not _touches.has(idx):
 		return
 	_touches.erase(idx)
@@ -3152,7 +3256,7 @@ func _draw_tex_keep_aspect(tex: Texture2D, center: Vector2, target_h: float, fli
 	draw_texture_rect(tex, Rect2(-w * 0.5, -target_h * anchor_y, w, target_h), false, mod)
 	_apply_world_draw_xform()
 
-func _draw_strip_frame(tex: Texture2D, center: Vector2, frames: int, frame_idx: int, target_h: float, flip_x: bool = false, mod: Color = Color.WHITE) -> void:
+func _draw_strip_frame(tex: Texture2D, center: Vector2, frames: int, frame_idx: int, target_h: float, flip_x: bool = false, mod: Color = Color.WHITE, angle: float = 0.0, stretch: Vector2 = Vector2.ONE) -> void:
 	if tex == null:
 		return
 	var f_cnt: int = maxi(1, frames)
@@ -3161,7 +3265,7 @@ func _draw_strip_frame(tex: Texture2D, center: Vector2, frames: int, frame_idx: 
 	var src_r: Rect2 = Rect2(float(frame_idx % f_cnt) * fw, 0.0, fw, fh)
 	var w: float = target_h * (fw / fh)
 	var s_center: Vector2 = world_to_screen(center)
-	draw_set_transform(s_center, 0.0, Vector2((-1.0 if flip_x else 1.0) * cam_zoom, cam_zoom))
+	draw_set_transform(s_center, angle, Vector2((-1.0 if flip_x else 1.0) * cam_zoom, cam_zoom) * stretch)
 	draw_texture_rect_region(tex, Rect2(-w * 0.5, -target_h * 0.58, w, target_h), src_r, mod)
 	_apply_world_draw_xform()
 
@@ -3945,6 +4049,121 @@ func _draw_ice_sealed_hud(font: Font, spt: Vector2, p: Dictionary) -> void:
 		draw_string_outline(font, Vector2(spt.x - 110.0, ib_y - 5.0), seal_lbl, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 13, 3, Color(0.06, 0.12, 0.22, 0.98))
 		draw_string(font, Vector2(spt.x - 110.0, ib_y - 5.0), seal_lbl, HORIZONTAL_ALIGNMENT_CENTER, 220.0, 13, Color(0.74, 0.97, 1.0))
 
+# A snapshot never keeps the combat dictionary or a target UID alive. Evict
+# the oldest ordinary silhouette first, even during an entire lane wipe.
+func _leave_corpse(en: Dictionary) -> void:
+	var boss: bool = en.boss
+	if corpses.size() >= CORPSE_LIMIT:
+		var oldest := 0
+		while oldest < corpses.size() and corpses[oldest].boss:
+			oldest += 1
+		if oldest == corpses.size() and not boss:
+			return
+		corpses.remove_at(oldest if oldest < corpses.size() else 0)
+	var span := _enemy_span(en)
+	var meta: Dictionary = GameData.ENEMIES[en.id]
+	var strip := str(meta.get("death_sprite", "")) if boss else ""
+	corpses.append({
+		"age": 0.0, "pos": en.pos, "start": _enemy_draw_position(en, span),
+		"facing": en.facing, "span": span, "boss": boss, "frame": int(en.anim_t) % 6,
+		"strip": strip, "walk": meta.sprite, "color": SOUL_INK.get(en.id, Color("6cffe8"))
+	})
+	if boss:
+		_death_shake_left = DEATH_SHAKE_TIME
+
+func _age_corpses(dt: float) -> void:
+	_death_shake_left = maxf(0.0, _death_shake_left - dt)
+	for i in range(corpses.size() - 1, -1, -1):
+		var c := corpses[i]
+		c.age += dt
+		if c.age >= CORPSE_TIME:
+			corpses.remove_at(i)
+
+# Draw offset in logical pixels, never a camera mutation. Suppress it while
+# aiming, scrubbing the map or holding any pointer. Multiple hits never stack.
+func _death_kick_pixels() -> Vector2:
+	if _death_shake_left <= 0.0 or battle_paused_by_modal or bullet_time_active:
+		return Vector2.ZERO
+	if not _touches.is_empty() or _mouse_dragging or selected_pad >= 0:
+		return Vector2.ZERO
+	var strength := 0.5 * clampi(int(get("biome_quality")), 0, 2) if "biome_quality" in self else 1.0
+	var t := 1.0 - _death_shake_left / DEATH_SHAKE_TIME
+	return Vector2(cos(t * TAU * 2.0) * 1.6, sin(t * TAU * 2.5) * 2.1) * (1.0 - t) * strength
+
+func _enemy_span(en: Dictionary) -> float:
+	return 86.0 if en.boss else (62.0 if en.elite else 52.0)
+
+func _cast_frame(en: Dictionary) -> int:
+	var left: float = en.get("cast_anim_timer", 0.0)
+	if left <= 0.0:
+		return -1
+	return clampi(floori((1.0 - left / BOSS_CAST_TIME) * 6.0 + 0.00001), 0, 5)
+
+func _draw_cast_light(en: Dictionary, center: Vector2, span: float) -> float:
+	# No extra threat circle: the existing seal clock is the only warning
+	# for the ice mechanic. These short strokes stay near the silhouette.
+	var left: float = en.get("cast_anim_timer", 0.0)
+	var power := left / BOSS_CAST_TIME if left > 0.0 else clampf(1.0 - float(en.cast_cd) / 0.48, 0.0, 1.0)
+	if power <= 0.0:
+		return 0.0
+	var ink: Color = SOUL_INK.get(en.id, Color("fff482"))
+	var glow := power * (0.83 + 0.17 * cos(12.0 * power))
+	draw_circle(center, span * (0.42 + glow * 0.16), Color(ink, glow * 0.25))
+	for j in 6:
+		var ray := Vector2.from_angle(TAU * float(j) / 6.0 + power * 0.5)
+		var tip := center + ray * span * (0.62 - power * 0.09)
+		draw_line(tip, tip - ray * (7.0 + glow * 14.0), Color(ink, glow * 0.95), 3.0, true)
+		_draw_world_diamond(tip, 4.6 * glow, Color(Color.WHITE, glow))
+	return glow
+
+func _draw_corpses(cull: Rect2) -> void:
+	for c in corpses:
+		if not cull.has_point(c.pos):
+			continue
+		var t := clampf(float(c.age) / CORPSE_TIME, 0.0, 1.0)
+		var span: float = c.span
+		var face: float = c.facing
+		var ink: Color = c.color
+		var ground: Vector2 = c.pos + Vector2.DOWN * (span * 0.29)
+		var landing := smoothstep(0.12, 0.66, t)
+		var fade := 1.0 - smoothstep(0.56, 1.0, t)
+		var pos: Vector2 = c.start.lerp(c.pos, landing)
+		pos.x -= face * span * 0.21 * (1.0 - pow(1.0 - t, 3.0))
+		pos.y -= span * 0.10 * sin(PI * minf(1.0, t / 0.58))
+		var strip := _get_tex(c.strip)
+		var has_death := strip != null
+		var frame := mini(5, int(6.0 * t)) if has_death else int(c.frame)
+		var squash := sin(PI * minf(t / 0.30, 1.0))
+		var stretch := Vector2(1.0 + squash * 0.14, 1.0 - squash * 0.24)
+		var spin := 0.0
+		if not has_death:
+			# A regular fall pivots onto the side; boss rigs fold in the art.
+			strip = _get_tex(c.walk)
+			spin = -face * landing * 1.36
+			stretch.x -= landing * 0.44
+			pos.y += span * landing * 0.16
+		_draw_world_ellipse(Vector2(pos.x, ground.y), span * 0.30, span * 0.09, Color(0.10,0.05,0.14,0.36 * fade))
+		var tint := Color.WHITE.lerp(Color(1.65,1.38,1.12), maxf(0.0, 1.0 - t * 5.0))
+		_draw_strip_frame(strip, pos, 6, frame, span, face < 0, Color(tint, fade), spin, stretch)
+		if c.boss:
+			var wave_r := lerpf(22.0, 126.0, 1.0 - pow(1.0 - t, 2.0))
+			_draw_world_ellipse_arc(ground, wave_r, wave_r * PERSP_Y, Color(ink, 0.94 * (1.0 - t)), 4.0, 48)
+			_draw_world_ellipse_arc(ground, wave_r * 0.86, wave_r * 0.86 * PERSP_Y, Color(1,1,1,0.70 * fade), 1.8, 36)
+		# Dust and soul wisps are computed from the same age. No allocations
+		# into the gameplay particle list and no draws from the loot RNG.
+		var puff := clampf((t - 0.34) / 0.66, 0.0, 1.0)
+		if puff > 0.0:
+			for side in range(-1, 2, 2):
+				var dust := Vector2(pos.x + side * span * (0.14 + 0.32 * puff), ground.y - 7.0 * puff)
+				draw_circle(dust, span * 0.14 * sin(puff * PI), Color(1.0,0.86,0.62,0.6 * (1.0 - puff)))
+		for j in (5 if c.boss else 2):
+			var angle := -2.55 + (2.0 if not c.boss else 0.50) * j
+			var spark := ground + Vector2.from_angle(angle) * span * (0.21 + t * 0.55)
+			spark.y -= span * t * 0.37
+			var r := sin(t * PI) * span * 0.076
+			draw_circle(spark, r * 1.5, Color(ink, 0.46 * fade))
+			_draw_world_diamond(spark, r, Color(ink.lightened(0.5), fade))
+
 func _enemy_draw_position(en: Dictionary, scale_px: float) -> Vector2:
 	var t: float = float(en["anim_t"])
 	var kick: float = float(en["recoil"]) * scale_px * 0.065
@@ -3972,7 +4191,7 @@ func _draw_enemy_bars_and_status(font: Font, en: Dictionary, draw_epos: Vector2,
 		var bw: float = 84.0
 		var bh: float = 8.0
 		var bx: float = draw_epos.x - bw * 0.5 + 4.0
-		var bar_y: float = draw_epos.y - esz * 0.65
+		var bar_y: float = draw_epos.y - esz * 0.79 # Headroom for the crown and cast pulse.
 		draw_rect(Rect2(bx - 3.0, bar_y - 1.0, bw + 6.0, bh + 6.0), Color(0.0, 0.0, 0.0, 0.42))
 		draw_rect(Rect2(bx - 3.0, bar_y - 3.0, bw + 6.0, bh + 6.0), Color(0.96, 0.78, 0.28, 0.94))
 		draw_rect(Rect2(bx - 2.0, bar_y - 2.0, bw + 4.0, bh + 4.0), Color(0.12, 0.06, 0.02, 0.96))
@@ -4104,6 +4323,29 @@ func _draw_hero_ground_crest(hid_cur: String, hpos_s: Vector2, build_pulse: floa
 			var v_pt: Vector2 = h_foot + Vector2(cos(v_ang) * 27.0, sin(v_ang) * (27.0 * PERSP_Y))
 			_draw_world_diamond(v_pt, 4.4, crest_hi, Color(0.18, 0.05, 0.24, 0.92), 1.2, v_ang)
 
+# Read only simulation clocks. No pose can start a cast or affect its cooldown.
+# Ranged strips: idle 0–1, stride 2–3, shot/recoil 4–5, invoke/lift/release 6–8.
+func _hero_frame(hid: String, frames: int, moving: bool, attack_left: float) -> int:
+	var clock := float(hero["anim_t"])
+	var cast_left := float(hero.get("ult_fx_timer", 0.0))
+	if frames == 9 and hid in ["archmage", "shadow_hunter"]:
+		if cast_left > 0.0:
+			# Three pulses, measured from the *successful cast*, not global walk phase.
+			var phase := fposmod(HERO_CAST_FX_TIME - cast_left, HERO_CAST_FX_TIME / 3.0)
+			return 6 if phase < 0.13 else (7 if phase < 0.34 else 8)
+		if attack_left > 0.0:
+			return 4 if attack_left > 0.12 else 5
+		if moving:
+			return 2 + (int(clock * (1.55 if hero.get("dashing", false) else 1.0)) % 2)
+		return int(clock * 0.20) % 2
+
+	# Original blade spin and three-cell compatibility.
+	if hid == "blademaster" and cast_left > 0.0 and frames >= 6:
+		return 3 + (int(clock * 2.1) % 3)
+	if attack_left > 0.0:
+		return mini(1 if attack_left > 0.12 else 2, frames - 1)
+	return (int(clock) % mini(3, frames)) if moving else 0
+
 func _draw_hero_upright(hid_cur: String, hmeta: Dictionary, hpos_s: Vector2, hpos_draw: Vector2, htgt_s: Vector2, hero_moving: bool, atk_anim_t: float) -> void:
 	var crest_main: Color = Color(1.0, 0.34, 0.18)
 	var crest_hi: Color = Color(1.0, 0.88, 0.34)
@@ -4133,15 +4375,7 @@ func _draw_hero_upright(hid_cur: String, hmeta: Dictionary, hpos_s: Vector2, hpo
 	var hanim: Texture2D = _get_tex(str(hmeta["anim"]))
 	if hanim != null:
 		var hframes: int = maxi(1, int(round(float(hanim.get_width()) / maxf(1.0, float(hanim.get_height())))))
-		var hf_idx: int = 0
-		if hid_cur == "blademaster" and float(hero.get("ult_fx_timer", 0.0)) > 0.0 and hframes >= 6:
-			hf_idx = 3 + (int(floor(float(hero["anim_t"]) * 2.1)) % 3)
-		elif atk_anim_t > 0.0:
-			var swing_cnt: int = mini(3, hframes)
-			hf_idx = 1 if (atk_anim_t > 0.12 and swing_cnt >= 2) else mini(2, swing_cnt - 1)
-		else:
-			var walk_cnt: int = mini(3, hframes)
-			hf_idx = (int(floor(float(hero["anim_t"]))) % walk_cnt) if hero_moving else 0
+		var hf_idx := _hero_frame(hid_cur, hframes, hero_moving, atk_anim_t)
 		_draw_strip_frame(hanim, hpos_draw, hframes, hf_idx, 66.0, float(hero["facing"]) < 0.0, Color.WHITE)
 	else:
 		_draw_tex_keep_aspect(_get_tex(str(hmeta["portrait"])), hpos_draw, 64.0, float(hero["facing"]) < 0.0, Color.WHITE, 0.58)
@@ -4210,12 +4444,17 @@ func _draw() -> void:
 		curb_col = Color(0.16, 0.08, 0.07, 0.95)
 		road_tint = Color(0.86, 0.68, 0.62)
 
+	_draw_kick_px = _death_kick_pixels()
 	_apply_world_draw_xform()
 
 	var bg_tex: Texture2D = _get_tex(terrain_path)
-	if bg_tex != null:
-		var tw: float = 512.0 if cam_zoom < 0.58 else 256.0
-		var bg_tint: Color = FIELD_TINT[chapter_tier]
+	var tw: float = 512.0 if cam_zoom < 0.58 else 256.0
+	var bg_tint: Color = FIELD_TINT[chapter_tier]
+	var view := Rect2(vis_tl, vis_br - vis_tl)
+	if _biome.place_tile(bg_tex, view, Vector2(vw, vh), tw, bg_tint, chapter_tier, biome_quality):
+		if chapter_tier == 0 and cam_zoom >= 0.36:
+			_biome.draw_leaves(self, view, biome_quality)
+	elif bg_tex != null:
 		var start_tx: int = int(floor(vis_tl.x / tw)) - 1
 		var end_tx: int = int(ceil(vis_br.x / tw)) + 1
 		var start_ty: int = int(floor(vis_tl.y / tw)) - 1
@@ -4373,6 +4612,7 @@ func _draw() -> void:
 		_draw_world_ellipse_arc(sw_base, sw_rx, sw_rx * PERSP_Y, Color(0.55, 1.0, 0.44, 0.82), 2.0, 24)
 		_ysort_keys.append(_pack_ysort_key(sw_base.y, 2, swi))
 
+	_draw_corpses(cull_rect)
 	for ldi in range(loot_drops.size()):
 		var ld: Dictionary = loot_drops[ldi]
 		var lpos: Vector2 = ld["pos"]
@@ -4393,7 +4633,7 @@ func _draw() -> void:
 		var is_boss_e: bool = bool(en["boss"])
 		var is_elite_e: bool = bool(en["elite"])
 		var is_flying_e: bool = bool(en.get("flying", false))
-		var esz: float = 86.0 if is_boss_e else (62.0 if is_elite_e else 52.0)
+		var esz := _enemy_span(en)
 		if is_flying_e:
 			var sh_fly: Vector2 = epos + Vector2(6.0, esz * 0.44)
 			var fly_rx: float = esz * 0.26
@@ -4469,18 +4709,30 @@ func _draw() -> void:
 			var lkind_u: String = str(ld_u["kind"])
 			var lbob_u: float = sin(_pulse_t * 4.6 + lpos_u.x * 0.05) * 2.8
 			var ltex_u: Texture2D = _get_tex("res://assets/sprites/loot/loot_" + lkind_u + ".png")
-			_draw_tex_keep_aspect(ltex_u, lpos_u + Vector2(0.0, lbob_u), 38.0, false, Color.WHITE, 0.5)
+			# Keep the fall visible beneath instant rewards. The whole icon stays
+			# inside its original 52+ unit tap radius, even at the arc's peak.
+			var reveal := 1.0
+			if lkind_u == "hammer" or (lkind_u == "gold" and ld_u.val == 85):
+				var age := (9.0 if lkind_u == "hammer" else 8.0) - float(ld_u.ttl)
+				reveal = smoothstep(0.12, CORPSE_TIME, age)
+				lbob_u -= 12.0 * sin(PI * clampf(age / CORPSE_TIME, 0.0, 1.0))
+			var loot_h := lerpf(14.0, 38.0, reveal)
+			var loot_tint := Color(1, 1, 1, lerpf(0.58, 1.0, reveal))
+			_draw_tex_keep_aspect(ltex_u, lpos_u + Vector2(0.0, lbob_u), loot_h, false, loot_tint, 0.5)
 		elif k_code == 4 or k_code == 6:
 			var en_u: Dictionary = enemies[k_idx]
 			var emeta_u: Dictionary = GameData.ENEMIES[str(en_u["id"])]
-			var etex_u: Texture2D = _get_tex(str(emeta_u["sprite"]))
-			var is_boss_u: bool = bool(en_u["boss"])
-			var is_elite_u: bool = bool(en_u["elite"])
-			var esz_u: float = 86.0 if is_boss_u else (62.0 if is_elite_u else 52.0)
-			var draw_epos_u: Vector2 = _enemy_draw_position(en_u, esz_u)
+			var esz_u := _enemy_span(en_u)
+			var draw_epos_u := _enemy_draw_position(en_u, esz_u)
+			var glow := _draw_cast_light(en_u, draw_epos_u, esz_u) if en_u.boss else 0.0
+			var cast_idx := _cast_frame(en_u) if en_u.boss else -1
+			var etex_u := _get_tex(str(emeta_u.get("cast_sprite", ""))) if cast_idx >= 0 else null
+			if etex_u == null:
+				cast_idx = -1
+				etex_u = _get_tex(str(emeta_u.sprite))
 			if etex_u != null:
 				var frames_u: int = maxi(1, int(round(float(etex_u.get_width()) / maxf(1.0, float(etex_u.get_height())))))
-				var f_idx_u: int = int(floor(float(en_u["anim_t"]))) % frames_u
+				var f_idx_u: int = cast_idx if cast_idx >= 0 else int(floor(float(en_u["anim_t"]))) % frames_u
 				var mod_u: Color = Color.WHITE
 				if float(en_u["freeze_timer"]) > 0.0:
 					mod_u = Color(0.52, 0.92, 1.0)
@@ -4489,7 +4741,11 @@ func _draw() -> void:
 				elif float(en_u["poison_timer"]) > 0.0:
 					mod_u = Color(0.76, 1.0, 0.68)
 				mod_u = mod_u.lerp(Color(1.65, 1.40, 1.18), float(en_u["recoil"]) * 0.85)
-				_draw_strip_frame(etex_u, draw_epos_u, frames_u, f_idx_u, esz_u, float(en_u.get("facing", 1.0)) < 0.0, mod_u)
+				mod_u *= 1.0 + 0.23 * glow
+				mod_u.a = 1.0
+				var size_u := esz_u * (1.0 + 0.08 * glow)
+				var anchor_u := draw_epos_u - Vector2.DOWN * (size_u - esz_u) * 0.32
+				_draw_strip_frame(etex_u, anchor_u, frames_u, f_idx_u, size_u, float(en_u.get("facing", 1.0)) < 0.0, mod_u)
 			else:
 				draw_circle(draw_epos_u, esz_u * 0.35, Color(0.92, 0.28, 0.26))
 			if int(en_u.get("shield_taps", 0)) > 0 or float(en_u.get("shield", 0.0)) > 0.0:
@@ -4531,9 +4787,7 @@ func _draw() -> void:
 		var epos_h: Vector2 = en_h["pos"]
 		if not cull_rect.has_point(epos_h):
 			continue
-		var is_boss_h: bool = bool(en_h["boss"])
-		var is_elite_h: bool = bool(en_h["elite"])
-		var esz_h: float = 86.0 if is_boss_h else (62.0 if is_elite_h else 52.0)
+		var esz_h := _enemy_span(en_h)
 		var draw_epos_h: Vector2 = _enemy_draw_position(en_h, esz_h)
 		_draw_enemy_bars_and_status(font, en_h, draw_epos_h, esz_h)
 
@@ -4621,45 +4875,11 @@ func _draw() -> void:
 			draw_string(font, Vector2(-220.0, 6.5), ftxt, HORIZONTAL_ALIGNMENT_CENTER, 440.0, f_sz, Color(base_fc.r, base_fc.g, base_fc.b, fade_a))
 		_apply_world_draw_xform()
 
+	_draw_kick_px = Vector2.ZERO # HUD and input never inherit the impact.
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_biome.draw_paper_light(self, Vector2(vw, vh), chapter_tier, biome_quality)
 	_boss_alert_rect = Rect2()
 
-	if _is_radar_visible():
-		var rr: Rect2 = _get_radar_rect()
-		var r_frame: Rect2 = rr.grow(5.0)
-		draw_rect(Rect2(r_frame.position + Vector2(0.0, 3.0), r_frame.size), Color(0.08, 0.04, 0.01, 0.58))
-		var r_dock_tex: Texture2D = _get_tex("res://assets/ui/kr_wood_dock.png")
-		if r_dock_tex != null:
-			draw_texture_rect(r_dock_tex, r_frame, false)
-		else:
-			draw_rect(r_frame, Color(0.38, 0.23, 0.11, 0.96))
-		draw_rect(rr, Color(0.91, 0.82, 0.64, 0.96))
-		draw_rect(rr, Color(0.42, 0.26, 0.12, 0.92), false, 1.6)
-		for lr_m in loop_rects:
-			var m_pos: Vector2 = rr.position + Vector2((lr_m.position.x / world_w) * rr.size.x, (lr_m.position.y / world_h) * rr.size.y)
-			var m_sz: Vector2 = Vector2((lr_m.size.x / world_w) * rr.size.x, (lr_m.size.y / world_h) * rr.size.y)
-			draw_rect(Rect2(m_pos, m_sz), Color(0.56, 0.38, 0.20, 0.72), false, 2.2)
-		for p in pads:
-			if str(p["tower_id"]) != "":
-				var px_r: float = rr.position.x + ((p["pos"] as Vector2).x / world_w) * rr.size.x
-				var py_r: float = rr.position.y + ((p["pos"] as Vector2).y / world_h) * rr.size.y
-				var r_dot_c: Color = Color(1.0, 0.82, 0.28) if str(p["mythic_id"]) != "" else Color(0.38, 0.96, 0.56)
-				draw_circle(Vector2(px_r, py_r), 2.4 if str(p["mythic_id"]) != "" else 2.1, r_dot_c)
-		for en in enemies:
-			var ex_r: float = rr.position.x + ((en["pos"] as Vector2).x / world_w) * rr.size.x
-			var ey_r: float = rr.position.y + ((en["pos"] as Vector2).y / world_h) * rr.size.y
-			draw_circle(Vector2(ex_r, ey_r), 3.6 if bool(en["boss"]) else 1.8, Color(1.0, 0.84, 0.22) if bool(en["boss"]) else Color(1.0, 0.3, 0.3))
-		var bx0: float = clampf(vis_tl.x / world_w, 0.0, 1.0)
-		var bx1: float = clampf(vis_br.x / world_w, 0.0, 1.0)
-		var by0: float = clampf(vis_tl.y / world_h, 0.0, 1.0)
-		var by1: float = clampf(vis_br.y / world_h, 0.0, 1.0)
-		var vp_box: Rect2 = Rect2(
-			rr.position.x + bx0 * rr.size.x,
-			rr.position.y + by0 * rr.size.y,
-			maxf(8.0, (bx1 - bx0) * rr.size.x),
-			maxf(5.0, (by1 - by0) * rr.size.y)
-		)
-		draw_rect(vp_box, Color(0.76, 0.18, 0.14, 0.92), false, 1.8)
 
 	var boss_en: Dictionary = get_active_boss()
 	if not boss_en.is_empty() and font != null:

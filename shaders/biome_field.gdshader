@@ -1,0 +1,59 @@
+shader_type canvas_item;
+render_mode unshaded;
+
+// Only the original, repeating ground tile is sampled. No copy of the screen,
+// depth, postprocessing or distortion of the route and characters.
+uniform vec4 field;
+uniform float tile_span;
+uniform float elapsed;
+uniform int chapter;
+uniform bool high_detail;
+varying vec3 tint;
+varying vec2 place;
+
+void vertex() {
+	tint = COLOR.rgb;
+	place = field.xy + UV * field.zw;
+}
+
+void fragment() {
+	vec2 uv = place / tile_span;
+	vec3 ink;
+	if (chapter == 2) {
+		// Refract by less than one world pixel. Red/orange channels pick out
+		// the original hot seams; the violet plates stay dark and readable.
+		float ripple = sin(place.y * 0.081 + elapsed * 2.15 + sin(place.x * 0.038));
+		if (high_detail) {
+			uv.x += ripple * 0.82 / tile_span;
+		}
+		ink = texture(TEXTURE, uv).rgb * tint;
+		float molten = smoothstep(0.075, 0.50, ink.r - ink.b);
+		float flow = 0.5 + 0.5 * sin(dot(place, vec2(0.029, -0.041)) - elapsed * 1.60 + 0.46 * ripple);
+		float pulse = 0.5 + 0.5 * sin(1.13 * elapsed + place.x * 0.006);
+		ink += vec3(1.0, 0.53, 0.09) * molten * (0.043 + 0.084 * pulse + 0.138 * flow * flow);
+	} else if (chapter == 1) {
+		ink = texture(TEXTURE, uv).rgb * tint;
+		// Long wisps curl over the snow, crossing the ground at two speeds.
+		float bend = sin(place.x * 0.019 - elapsed * 0.52);
+		float drift = sin(dot(place, vec2(0.010, 0.049)) - elapsed * 0.73 + 0.86 * bend);
+		float bank = sin(dot(place, vec2(0.014, -0.024)) - elapsed * 0.36);
+		float frost = smoothstep(0.02, 1.15, drift + 0.53 * bank);
+		if (high_detail) {
+			frost += 0.28 * smoothstep(0.62, 1.0, sin(place.y * 0.12 + 1.6 * bank + bend - elapsed));
+		}
+		ink = mix(ink, vec3(0.37, 0.68, 0.88), 0.089 * (1.0 - frost));
+		ink = mix(ink, vec3(0.98, 1.0, 1.0), 0.31 * frost);
+	} else {
+		ink = texture(TEXTURE, uv).rgb * tint;
+		// The sun patches sway in place rather than sliding with the camera.
+		float wind = sin(0.65 * elapsed + dot(place, vec2(-0.009, 0.021)));
+		float dapple = sin(place.x * 0.037 + 0.90 * wind) + sin(place.y * 0.053 + place.x * 0.011 - wind);
+		if (high_detail) {
+			dapple += 0.52 * sin(dot(place, vec2(-0.081, 0.072)) + elapsed * 0.54);
+		}
+		float sun = smoothstep(0.64, 1.94, dapple);
+		ink += vec3(0.118, 0.090, 0.022) * sun - vec3(0.014, 0.017, 0.003);
+	}
+
+	COLOR = vec4(ink, 1.0);
+}
