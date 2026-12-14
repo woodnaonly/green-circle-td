@@ -12,18 +12,23 @@ class SpellOrbWidget extends Control:
 		var sz: Vector2 = size
 		var center: Vector2 = sz * 0.5
 		var rad: float = minf(sz.x, sz.y) * 0.45
+		# Soft warm golden halo when skill is ready
 		if pulse_ready and cd_rem <= 0.0 and not dimmed:
-			draw_circle(center, rad + 3.0, Color(1.0, 0.9, 0.38, 0.24))
+			draw_circle(center, rad + 4.0, Color(0.98, 0.88, 0.42, 0.28))
+		# Subtle grounded drop shadow + antique gold bezel ring
+		draw_circle(center + Vector2(0.0, 2.0), rad + 1.5, Color(0.18, 0.12, 0.05, 0.28))
+		draw_circle(center, rad + 1.5, Color(0.76, 0.56, 0.24, 0.95))
+		draw_circle(center, rad - 1.0, Color(0.98, 0.94, 0.84, 0.95))
 		if orb_tex != null:
-			var mod: Color = Color(0.56, 0.54, 0.52, 0.94) if dimmed else Color.WHITE
-			draw_texture_rect(orb_tex, Rect2(Vector2.ZERO, sz), false, mod)
+			var mod: Color = Color(0.58, 0.56, 0.54, 0.92) if dimmed else Color.WHITE
+			draw_texture_rect(orb_tex, Rect2(Vector2(2.0, 2.0), sz - Vector2(4.0, 4.0)), false, mod)
 		else:
-			draw_circle(center, rad, Color(0.24, 0.52, 0.86))
+			draw_circle(center, rad - 2.0, Color(0.24, 0.56, 0.86))
 
 		var font: Font = I18n.main_font if I18n.main_font != null else ThemeDB.fallback_font
 		if cd_rem > 0.0 and cd_max > 0.0:
 			var ratio: float = clampf(cd_rem / maxf(0.01, cd_max), 0.0, 1.0)
-			var inner_r: float = minf(sz.x, sz.y) * 0.38
+			var inner_r: float = minf(sz.x, sz.y) * 0.40
 			var steps: int = maxi(6, int(ceil(ratio * 32.0)))
 			var pts: PackedVector2Array = PackedVector2Array()
 			pts.append(center)
@@ -31,21 +36,281 @@ class SpellOrbWidget extends Control:
 				var ang: float = -PI * 0.5 + (ratio * TAU) * (float(i) / float(steps))
 				pts.append(center + Vector2(cos(ang), sin(ang)) * inner_r)
 			if pts.size() >= 3:
-				draw_colored_polygon(pts, Color(0.08, 0.05, 0.03, 0.72))
+				draw_colored_polygon(pts, Color(0.12, 0.09, 0.05, 0.70))
 			if font != null:
 				var stxt: String = "%ds" % maxi(1, int(ceil(cd_rem)))
 				var ty: float = center.y + 6.0
-				draw_string_outline(font, Vector2(0.0, ty), stxt, HORIZONTAL_ALIGNMENT_CENTER, sz.x, 17, 4, Color(0.14, 0.07, 0.02, 0.98))
-				draw_string(font, Vector2(0.0, ty), stxt, HORIZONTAL_ALIGNMENT_CENTER, sz.x, 17, Color(1.0, 0.95, 0.78))
+				draw_string_outline(font, Vector2(0.0, ty), stxt, HORIZONTAL_ALIGNMENT_CENTER, sz.x, 16, 4, Color(0.16, 0.10, 0.04, 0.96))
+				draw_string(font, Vector2(0.0, ty), stxt, HORIZONTAL_ALIGNMENT_CENTER, sz.x, 16, Color(1.0, 0.96, 0.82))
 
 		if badge_txt != "" and font != null:
-			var label_w := font.get_string_size(badge_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 10.0
-			var pill_w := clampf(maxf(sz.x * 0.68, label_w), 38.0, sz.x - 2.0)
-			var pill_r: Rect2 = Rect2(center.x - pill_w * 0.5, sz.y - 18.0, pill_w, 17.0)
-			draw_rect(pill_r, Color(0.24, 0.13, 0.06, 0.94))
-			draw_rect(pill_r, Color(0.92, 0.72, 0.26, 0.92), false, 1.4)
-			draw_string_outline(font, Vector2(pill_r.position.x + 2.0, pill_r.position.y + 13.0), badge_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 4.0, 11, 3, Color(0.14, 0.07, 0.02, 0.98))
-			draw_string(font, Vector2(pill_r.position.x + 2.0, pill_r.position.y + 13.0), badge_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 4.0, 11, Color(1.0, 0.92, 0.48))
+			var label_w := font.get_string_size(badge_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
+			var pill_w := clampf(maxf(sz.x * 0.64, label_w), 34.0, sz.x - 2.0)
+			var pill_r: Rect2 = Rect2(center.x - pill_w * 0.5, sz.y - 16.0, pill_w, 16.0)
+			draw_rect(pill_r, Color(0.97, 0.93, 0.82, 0.96) if not dimmed else Color(0.32, 0.28, 0.22, 0.92))
+			draw_rect(pill_r, Color(0.76, 0.56, 0.24, 0.96), false, 1.4)
+			if not dimmed:
+				draw_string(font, Vector2(pill_r.position.x + 2.0, pill_r.position.y + 12.0), badge_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 4.0, 10, Color(0.14, 0.44, 0.18))
+			else:
+				draw_string(font, Vector2(pill_r.position.x + 2.0, pill_r.position.y + 12.0), badge_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 4.0, 10, Color(0.88, 0.84, 0.76))
+
+class StorybookLeafDecor extends Control:
+	# Draws delicate hand-painted emerald ivy leaves & warm gold ribbon flourishes
+	var mode: String = "ribbon" # "ribbon", "dock", "hero_ring"
+
+	func _draw_leaf(origin: Vector2, angle: float, length: float, width: float, flip: bool = false) -> void:
+		var dir: Vector2 = Vector2(cos(angle), sin(angle))
+		var perp: Vector2 = Vector2(-dir.y, dir.x) * (-1.0 if flip else 1.0)
+		var pts := PackedVector2Array([
+			origin,
+			origin + dir * (length * 0.35) + perp * (width * 0.55),
+			origin + dir * (length * 0.72) + perp * (width * 0.42),
+			origin + dir * length,
+			origin + dir * (length * 0.68) - perp * (width * 0.36),
+			origin + dir * (length * 0.30) - perp * (width * 0.44),
+		])
+		draw_colored_polygon(pts, Color(0.28, 0.66, 0.30, 0.96))
+		# Lighter sunlit upper half highlight
+		var hi_pts := PackedVector2Array([
+			origin + dir * (length * 0.12),
+			origin + dir * (length * 0.40) + perp * (width * 0.42),
+			origin + dir * (length * 0.85),
+			origin + dir * (length * 0.45) + perp * (width * 0.05),
+		])
+		draw_colored_polygon(hi_pts, Color(0.54, 0.84, 0.42, 0.72))
+		# Crisp forest outline & central vein
+		pts.append(origin)
+		draw_polyline(pts, Color(0.12, 0.32, 0.14, 0.92), 1.4, true)
+		draw_line(origin + dir * 2.0, origin + dir * (length * 0.82), Color(0.76, 0.94, 0.58, 0.82), 1.0, true)
+
+	func _draw() -> void:
+		var w: float = size.x
+		var h: float = size.y
+		if mode == "ribbon":
+			# Curled ivory parchment ribbon tails on left & right ends
+			var tail_col := Color(0.90, 0.83, 0.68, 0.96)
+			var tail_edge := Color(0.68, 0.49, 0.22, 0.96)
+			var l_pts := PackedVector2Array([
+				Vector2(18.0, 9.0), Vector2(0.0, 12.0), Vector2(8.0, h * 0.52),
+				Vector2(1.0, h - 6.0), Vector2(22.0, h - 8.0)
+			])
+			draw_colored_polygon(l_pts, tail_col)
+			l_pts.append(l_pts[0])
+			draw_polyline(l_pts, tail_edge, 1.8, true)
+			var r_pts := PackedVector2Array([
+				Vector2(w - 18.0, 9.0), Vector2(w, 12.0), Vector2(w - 8.0, h * 0.52),
+				Vector2(w - 1.0, h - 6.0), Vector2(w - 22.0, h - 8.0)
+			])
+			draw_colored_polygon(r_pts, tail_col)
+			r_pts.append(r_pts[0])
+			draw_polyline(r_pts, tail_edge, 1.8, true)
+			# Emerald ivy leaf clusters framing both ribbon corners
+			_draw_leaf(Vector2(24.0, 11.0), -2.45, 16.0, 8.5, false)
+			_draw_leaf(Vector2(29.0, 8.0), -1.75, 13.0, 7.2, true)
+			_draw_leaf(Vector2(w - 24.0, 11.0), -0.68, 16.0, 8.5, true)
+			_draw_leaf(Vector2(w - 29.0, 8.0), -1.38, 13.0, 7.2, false)
+		elif mode == "dock":
+			# Delicate vine tendrils & emerald leaves hugging the floating dock edges
+			var vine_c := Color(0.22, 0.50, 0.24, 0.88)
+			draw_arc(Vector2(82.0, 14.0), 12.0, PI * 0.9, PI * 1.6, 12, vine_c, 1.8, true)
+			draw_arc(Vector2(w - 92.0, 14.0), 12.0, -PI * 0.6, PI * 0.1, 12, vine_c, 1.8, true)
+			_draw_leaf(Vector2(86.0, 9.0), -2.55, 15.0, 8.0, false)
+			_draw_leaf(Vector2(95.0, 8.0), -1.90, 12.0, 6.8, true)
+			_draw_leaf(Vector2(w - 94.0, 9.0), -0.55, 15.0, 8.0, true)
+			_draw_leaf(Vector2(w - 103.0, 8.0), -1.25, 12.0, 6.8, false)
+			_draw_leaf(Vector2(w - 90.0, h - 10.0), 0.58, 14.0, 7.5, false)
+		elif mode == "hero_ring":
+			var c := Vector2(w * 0.5, h * 0.5)
+			var r := minf(w, h) * 0.45
+			# Outer warm gold medallion bezel + inner emerald accent
+			draw_arc(c, r, 0.0, TAU, 48, Color(0.76, 0.56, 0.24, 0.98), 4.2, true)
+			draw_arc(c, r + 2.2, 0.0, TAU, 48, Color(0.46, 0.30, 0.12, 0.90), 1.5, true)
+			draw_arc(c, r - 2.6, 0.0, TAU, 48, Color(0.98, 0.92, 0.72, 0.90), 1.4, true)
+			# Small emerald ivy leaves sprouting around lower-left & upper-right of the portrait
+			_draw_leaf(c + Vector2(-r * 0.76, r * 0.56), 2.55, 15.0, 8.0, false)
+			_draw_leaf(c + Vector2(-r * 0.86, r * 0.28), 2.95, 12.5, 6.8, true)
+			_draw_leaf(c + Vector2(r * 0.70, -r * 0.66), -0.75, 14.0, 7.4, true)
+			_draw_leaf(c + Vector2(r * 0.48, -r * 0.82), -1.20, 11.5, 6.4, false)
+
+class WorldMapStrip extends Control:
+	# Scalable horizontal storybook overworld map driven purely by GameData.CHAPTERS
+	const SEG_W: float = 432.0
+	const FUTURE_W: float = 360.0
+	var selected_tier: int = 0
+	var tex_loader: Callable
+	var _t: float = 0.0
+
+	func _process(delta: float) -> void:
+		if is_visible_in_tree():
+			_t += delta
+			queue_redraw()
+
+	func get_node_center(tier: int) -> Vector2:
+		var h: float = maxf(540.0, size.y)
+		var x: float = float(tier) * SEG_W + SEG_W * 0.5
+		return Vector2(x, h * 0.42)
+
+	func _draw_prop(tex: Texture2D, pos: Vector2, sz: float, mod: Color = Color.WHITE) -> void:
+		if tex == null:
+			return
+		var aspect: float = float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+		var dw: float = sz * aspect if aspect >= 1.0 else sz
+		var dh: float = sz if aspect >= 1.0 else sz / maxf(0.1, aspect)
+		draw_texture_rect(tex, Rect2(pos.x - dw * 0.5, pos.y - dh * 0.5, dw, dh), false, mod)
+
+	func _draw_cover_art(tex: Texture2D, rect: Rect2, mod: Color = Color.WHITE) -> void:
+		if tex == null:
+			return
+		var tw: float = maxf(1.0, float(tex.get_width()))
+		var th: float = maxf(1.0, float(tex.get_height()))
+		var dst_ar: float = rect.size.x / maxf(1.0, rect.size.y)
+		var src_ar: float = tw / th
+		var src_r: Rect2
+		if src_ar > dst_ar:
+			var crop_w: float = th * dst_ar
+			src_r = Rect2((tw - crop_w) * 0.5, 0.0, crop_w, th)
+		else:
+			var crop_h: float = tw / maxf(0.01, dst_ar)
+			src_r = Rect2(0.0, (th - crop_h) * 0.5, tw, crop_h)
+		draw_texture_rect_region(tex, rect, src_r, mod)
+
+	func _draw() -> void:
+		var count: int = GameData.CHAPTERS.size()
+		var h: float = maxf(540.0, size.y)
+		var pulse: float = 0.5 + 0.5 * sin(_t * 3.2)
+		var pine_tex: Texture2D = tex_loader.call("res://assets/maps/props/prop_pine.png")
+		var rock_tex: Texture2D = tex_loader.call("res://assets/maps/props/prop_rock.png")
+		var torch_tex: Texture2D = tex_loader.call("res://assets/maps/props/prop_torch.png")
+		var pad_gold: Texture2D = tex_loader.call("res://assets/maps/props/prop_pad_gold.png")
+		var portal_tex: Texture2D = tex_loader.call("res://assets/maps/props/prop_portal.png")
+		var citadel_sprites: Array[String] = [
+			"res://assets/sprites/towers/tower_lunar_temple.png",
+			"res://assets/sprites/towers/tower_cryo_fortress.png",
+			"res://assets/sprites/towers/tower_wither_altar.png"
+		]
+		var has_art_flags: Array[bool] = []
+		var any_fallback: bool = false
+
+		# 1. Per-chapter biome segments (hand-painted illustration if available, graceful tile fallback otherwise)
+		for i in range(count):
+			var cm: Dictionary = GameData.CHAPTERS[i]
+			var unlocked: bool = GameData.is_chapter_unlocked(i)
+			var seg_r: Rect2 = Rect2(float(i) * SEG_W, 0.0, SEG_W + 2.0, h)
+			var art_path: String = str(cm.get("map_art", ""))
+			var art_tex: Texture2D = tex_loader.call(art_path) if art_path != "" else null
+			if art_tex != null:
+				has_art_flags.append(true)
+				var art_mod: Color = Color.WHITE if unlocked else Color(0.84, 0.87, 0.93, 1.0)
+				_draw_cover_art(art_tex, seg_r, art_mod)
+				# Subtle warm bottom vignette to keep floating Dock & Launch Card effortlessly readable
+				for step_b in range(4):
+					var b_top: float = h * (0.80 + float(step_b) * 0.045)
+					draw_rect(Rect2(seg_r.position.x, b_top, seg_r.size.x, h - b_top), Color(0.10, 0.12, 0.08, 0.035))
+			else:
+				has_art_flags.append(false)
+				any_fallback = true
+				var ft_tex: Texture2D = tex_loader.call(str(cm.get("fallback_tile", "res://assets/maps/tile_grass.png")))
+				if ft_tex != null:
+					draw_texture_rect(ft_tex, seg_r, true)
+				else:
+					draw_rect(seg_r, cm.get("biome_accent", Color(0.24, 0.58, 0.28)))
+				var tint: Color = cm.get("biome_accent", Color(0.24, 0.62, 0.30))
+				for step_t in range(6):
+					var band_h: float = h * (0.20 - float(step_t) * 0.03)
+					draw_rect(Rect2(seg_r.position.x, 0.0, seg_r.size.x, band_h), Color(tint.r * 0.25 + 0.72, tint.g * 0.25 + 0.74, tint.b * 0.25 + 0.66, 0.045))
+				var seed_x: float = seg_r.position.x
+				if i == 0:
+					_draw_prop(pine_tex, Vector2(seed_x + 68.0, h * 0.26), 82.0)
+					_draw_prop(pine_tex, Vector2(seed_x + 334.0, h * 0.28), 76.0)
+					_draw_prop(rock_tex, Vector2(seed_x + 318.0, h * 0.65), 48.0)
+				elif i == 1:
+					_draw_prop(pine_tex, Vector2(seed_x + 76.0, h * 0.25), 76.0, Color(0.76, 0.92, 1.0))
+					_draw_prop(rock_tex, Vector2(seed_x + 312.0, h * 0.59), 46.0, Color(0.82, 0.94, 1.0))
+				else:
+					_draw_prop(torch_tex, Vector2(seed_x + 114.0, h * 0.52), 46.0)
+					_draw_prop(portal_tex, Vector2(seed_x + 334.0, h * 0.61), 54.0, Color(1.0, 0.72, 0.46, 0.88))
+
+		# 2. Future Continent Segment ("Ch.N+1 ? — New Realm Soon") at the far right
+		var fx: float = float(count) * SEG_W
+		var fut_r: Rect2 = Rect2(fx, 0.0, FUTURE_W, h)
+		var soon_tex: Texture2D = tex_loader.call("res://assets/ui/lobby_map_soon.jpg")
+		if soon_tex != null:
+			_draw_cover_art(soon_tex, fut_r, Color(1.0, 0.98, 0.93, 0.94))
+			# Gentle dreamy golden veil on the future realm
+			draw_rect(fut_r, Color(0.98, 0.94, 0.82, 0.18))
+		else:
+			draw_rect(fut_r, Color(0.92, 0.86, 0.72, 0.96))
+			draw_circle(Vector2(fx + FUTURE_W * 0.55, h * 0.40), 118.0, Color(0.98, 0.94, 0.82, 0.72))
+
+		# 3. Soft feathered watercolor mist seams between adjacent continents
+		for b in range(1, count + 1):
+			var seam_x: float = float(b) * SEG_W
+			var mist_col: Color = Color(0.97, 0.93, 0.82) if b == count else Color(0.95, 0.94, 0.89)
+			for k in range(7):
+				var half_w: float = 34.0 - float(k) * 4.5
+				var alpha: float = 0.055 + float(k) * 0.025
+				draw_rect(Rect2(seam_x - half_w, 0.0, half_w * 2.0, h), Color(mist_col.r, mist_col.g, mist_col.b, alpha))
+
+		# 4. Procedural adventure road only if fallback tiles are being used
+		if any_fallback:
+			var road_pts: PackedVector2Array = PackedVector2Array()
+			road_pts.append(Vector2(0.0, h * 0.47))
+			for i in range(count):
+				road_pts.append(get_node_center(i) + Vector2(0.0, 32.0))
+			road_pts.append(Vector2(fx + FUTURE_W * 0.50, h * 0.47))
+			if road_pts.size() >= 2:
+				draw_polyline(road_pts, Color(0.28, 0.18, 0.08, 0.48), 22.0, true)
+				draw_polyline(road_pts, Color(0.93, 0.86, 0.70, 0.88), 14.0, true)
+
+		# 5. Chapter Selection Halo / Padlock Medallion (respects hand-painted castles when map_art is loaded!)
+		var font: Font = I18n.main_font if I18n.main_font != null else ThemeDB.fallback_font
+		for i in range(count):
+			var c: Vector2 = get_node_center(i)
+			var unlocked: bool = GameData.is_chapter_unlocked(i)
+			var is_sel: bool = (i == selected_tier)
+			var has_art: bool = has_art_flags[i]
+			if not has_art:
+				if pad_gold != null:
+					_draw_prop(pad_gold, c + Vector2(0.0, 26.0), 124.0 if is_sel else 104.0, Color.WHITE if unlocked else Color(0.68, 0.68, 0.72, 0.85))
+				var cit_path: String = citadel_sprites[i % citadel_sprites.size()]
+				var cit_tex: Texture2D = tex_loader.call(cit_path)
+				_draw_prop(cit_tex, c + Vector2(0.0, -8.0), 118.0 if is_sel else 98.0, Color.WHITE if unlocked else Color(0.62, 0.65, 0.72, 0.88))
+			# Glowing elliptical emerald selection aura framing the castle
+			if is_sel:
+				var ring_c: Vector2 = c + Vector2(0.0, 22.0)
+				var rx: float = 96.0 + 6.0 * pulse
+				var ry: float = 48.0 + 3.0 * pulse
+				var e_pts := PackedVector2Array()
+				var e_inner := PackedVector2Array()
+				for s in range(49):
+					var ang: float = TAU * (float(s) / 48.0)
+					e_pts.append(ring_c + Vector2(cos(ang) * rx, sin(ang) * ry))
+					e_inner.append(ring_c + Vector2(cos(ang) * (rx - 10.0), sin(ang) * (ry - 5.0)))
+				draw_colored_polygon(e_pts, Color(0.28, 0.94, 0.50, 0.14 + 0.07 * pulse))
+				draw_polyline(e_pts, Color(0.42, 0.98, 0.58, 0.94), 3.6, true)
+				draw_polyline(e_inner, Color(1.0, 0.92, 0.46, 0.82), 2.0, true)
+			# Padlock medallion on locked chapters
+			if not unlocked and font != null:
+				var lc: Vector2 = c + Vector2(0.0, 44.0)
+				draw_circle(lc + Vector2(0.0, 2.0), 21.0, Color(0.08, 0.06, 0.03, 0.48))
+				draw_circle(lc, 20.0, Color(0.98, 0.94, 0.83, 0.96))
+				draw_arc(lc, 20.0, 0.0, TAU, 32, Color(0.76, 0.57, 0.26, 0.98), 2.8, true)
+				draw_string(font, Vector2(lc.x - 16.0, lc.y + 7.0), "🔒", HORIZONTAL_ALIGNMENT_CENTER, 32.0, 18, Color(0.32, 0.20, 0.08))
+
+		# Future continent floating badge ("Ch.N+1 · New Realm Soon")
+		if font != null:
+			var fc: Vector2 = Vector2(fx + FUTURE_W * 0.50, h * 0.42)
+			var ft_lbl: String = "Ch.%d ? · %s" % [count + 1, I18n.t("lobby_future_realm")]
+			var pill_r: Rect2 = Rect2(fc.x - 116.0, fc.y + 68.0, 232.0, 34.0)
+			var psb := StyleBoxFlat.new()
+			psb.bg_color = Color(0.98, 0.94, 0.85, 0.94)
+			psb.border_color = Color(0.76, 0.57, 0.26, 0.96)
+			psb.set_border_width_all(2)
+			psb.set_corner_radius_all(16)
+			psb.shadow_color = Color(0.14, 0.10, 0.04, 0.22)
+			psb.shadow_size = 5
+			draw_style_box(psb, pill_r)
+			draw_string(font, Vector2(pill_r.position.x, pill_r.position.y + 22.0), ft_lbl, HORIZONTAL_ALIGNMENT_CENTER, pill_r.size.x, 13, Color(0.32, 0.20, 0.09))
 
 var lobby_layer: Control
 var battle_layer: Control
@@ -55,6 +320,7 @@ var toast_label: Label
 var arena: Arena
 
 var selected_chapter: int = 0
+var lobby_world_scroll: ScrollContainer = null
 var dps_panel_open: bool = false
 var dps_panel: PanelContainer
 
@@ -71,6 +337,7 @@ var hud_boss_wrap: Control
 var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
 var hud_bounty_btn: Button
+var hud_xp_btn: Button
 var hud_next_wave_btn: Button
 var hud_quick_btn: Button
 var hud_quick_label: Label
@@ -111,15 +378,23 @@ var _pad_dialog_gold_lbl: Label = null
 var _pad_focus_lbl: Label
 var _tex_cache: Dictionary = {}
 
-const INK_DARK: Color = Color(0.22, 0.12, 0.05)
-const INK_MID: Color = Color(0.38, 0.23, 0.11)
-const INK_GREEN: Color = Color(0.11, 0.44, 0.16)
-const INK_RED: Color = Color(0.68, 0.15, 0.12)
-const INK_BLUE: Color = Color(0.12, 0.34, 0.56)
-const INK_PURPLE: Color = Color(0.42, 0.16, 0.58)
-const OUTLINE_DARK: Color = Color(0.16, 0.08, 0.03, 0.96)
-const CREAM_TEXT: Color = Color(0.99, 0.95, 0.84)
-const GOLD_TEXT: Color = Color(1.0, 0.88, 0.38)
+const INK_DARK: Color = Color(0.24, 0.14, 0.06)
+const INK_MID: Color = Color(0.42, 0.27, 0.13)
+const INK_GREEN: Color = Color(0.11, 0.46, 0.18)
+const INK_RED: Color = Color(0.72, 0.18, 0.14)
+const INK_BLUE: Color = Color(0.12, 0.38, 0.58)
+const INK_PURPLE: Color = Color(0.44, 0.18, 0.58)
+const OUTLINE_DARK: Color = Color(0.20, 0.11, 0.04, 0.94)
+const CREAM_TEXT: Color = Color(0.99, 0.96, 0.88)
+const GOLD_TEXT: Color = Color(1.0, 0.90, 0.42)
+# Plan E: Cozy Emerald Storybook palette
+const IVORY_BG: Color = Color(0.98, 0.94, 0.85, 0.97)
+const IVORY_SOFT: Color = Color(0.95, 0.90, 0.78, 0.95)
+const GOLD_TRIM: Color = Color(0.76, 0.57, 0.26, 0.98)
+const OAK_FRAME_BG: Color = Color(0.47, 0.33, 0.18, 0.96)
+const OAK_DOCK_BG: Color = Color(0.42, 0.29, 0.16, 0.95)
+const IVY_GREEN: Color = Color(0.24, 0.64, 0.30, 0.98)
+const CORAL_RED: Color = Color(0.84, 0.27, 0.20, 0.98)
 
 func _ready() -> void:
 	if OS.has_feature("mobile") or OS.get_name() == "Android":
@@ -218,10 +493,62 @@ func _make_style(bg: Color, border: Color, radius: int = 10, bw: int = 2, pad_x:
 	sb.content_margin_bottom = pad_y
 	return sb
 
+func _make_storybook_panel(bg: Color, border: Color, radius: int, bw: int, pad_x: int, pad_y: int, shadow_sz: int = 6) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = _make_style(bg, border, radius, bw, pad_x, pad_y)
+	sb.shadow_color = Color(0.14, 0.10, 0.04, 0.24)
+	sb.shadow_size = shadow_sz
+	sb.shadow_offset = Vector2(0.0, 3.0)
+	sb.anti_aliasing = true
+	return sb
+
+func _make_ivory_ribbon_style(pad_x: int = 20, pad_y: int = 6) -> StyleBoxFlat:
+	return _make_storybook_panel(IVORY_BG, GOLD_TRIM, 22, 3, pad_x, pad_y, 7)
+
+func _make_ivory_dock_style(pad_x: int = 14, pad_y: int = 6) -> StyleBoxFlat:
+	return _make_storybook_panel(IVORY_BG, GOLD_TRIM, 38, 3, pad_x, pad_y, 10)
+
+func _make_ivory_pill_style(pad_x: int = 10, pad_y: int = 4, active_green: bool = false) -> StyleBoxFlat:
+	if active_green:
+		return _make_storybook_panel(Color(0.22, 0.64, 0.30, 0.96), Color(0.86, 0.72, 0.32), 18, 2, pad_x, pad_y, 4)
+	return _make_storybook_panel(Color(0.98, 0.94, 0.85, 0.94), GOLD_TRIM, 18, 2, pad_x, pad_y, 4)
+
+func _make_ivory_round_btn(txt: String, dia: float = 48.0, font_sz: int = 14) -> Button:
+	var b: Button = Button.new()
+	b.text = txt
+	b.custom_minimum_size = Vector2(dia, dia)
+	b.add_theme_font_size_override("font_size", font_sz)
+	b.add_theme_color_override("font_color", INK_DARK)
+	b.add_theme_color_override("font_hover_color", Color(0.14, 0.36, 0.16))
+	b.add_theme_color_override("font_pressed_color", INK_DARK)
+	b.add_theme_color_override("font_disabled_color", Color(0.62, 0.56, 0.46))
+	var rad: int = int(ceil(dia * 0.5))
+	b.add_theme_stylebox_override("normal", _make_storybook_panel(IVORY_BG, GOLD_TRIM, rad, 3, 4, 2, 5))
+	b.add_theme_stylebox_override("hover", _make_storybook_panel(Color(1.0, 0.98, 0.91, 0.99), Color(0.84, 0.64, 0.28), rad, 3, 4, 2, 6))
+	b.add_theme_stylebox_override("pressed", _make_storybook_panel(Color(0.92, 0.86, 0.73, 0.98), Color(0.66, 0.48, 0.20), rad, 3, 4, 4, 2))
+	b.add_theme_stylebox_override("disabled", _make_storybook_panel(Color(0.84, 0.80, 0.72, 0.86), Color(0.64, 0.58, 0.48), rad, 2, 4, 2, 2))
+	return b
+
+func _apply_toggle_pill_style(b: Button, active: bool) -> void:
+	if active:
+		b.add_theme_color_override("font_color", Color(1.0, 0.99, 0.94))
+		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		b.add_theme_color_override("font_outline_color", OUTLINE_DARK)
+		b.add_theme_constant_override("outline_size", 3)
+		b.add_theme_stylebox_override("normal", _make_storybook_btn_style(Color(0.22, 0.64, 0.30, 0.98), Color(0.88, 0.74, 0.32), 20, 10, 4, false))
+		b.add_theme_stylebox_override("hover", _make_storybook_btn_style(Color(0.28, 0.72, 0.36, 0.99), Color(0.94, 0.80, 0.38), 20, 10, 4, false))
+		b.add_theme_stylebox_override("pressed", _make_storybook_btn_style(Color(0.16, 0.52, 0.24, 0.98), Color(0.76, 0.62, 0.24), 20, 10, 4, true))
+	else:
+		b.add_theme_color_override("font_color", INK_DARK)
+		b.add_theme_color_override("font_hover_color", INK_GREEN)
+		b.add_theme_constant_override("outline_size", 0)
+		b.add_theme_stylebox_override("normal", _make_storybook_btn_style(IVORY_BG, GOLD_TRIM, 20, 10, 4, false))
+		b.add_theme_stylebox_override("hover", _make_storybook_btn_style(Color(1.0, 0.98, 0.91, 0.99), Color(0.84, 0.64, 0.28), 20, 10, 4, false))
+		b.add_theme_stylebox_override("pressed", _make_storybook_btn_style(IVORY_SOFT, Color(0.68, 0.50, 0.20), 20, 10, 4, true))
+
 func _make_tex_style(tex_path: String, slice_px: int, pad_x: int, pad_y: int, mod: Color = Color.WHITE) -> StyleBox:
 	var tex: Texture2D = _get_tex(tex_path)
 	if tex == null:
-		return _make_style(Color(0.38, 0.24, 0.12), Color(0.18, 0.09, 0.04), 12, 3, pad_x, pad_y)
+		return _make_storybook_panel(OAK_FRAME_BG, GOLD_TRIM, 14, 3, pad_x, pad_y, 6)
 	var sbt: StyleBoxTexture = StyleBoxTexture.new()
 	sbt.texture = tex
 	sbt.texture_margin_left = slice_px
@@ -236,23 +563,23 @@ func _make_tex_style(tex_path: String, slice_px: int, pad_x: int, pad_y: int, mo
 	return sbt
 
 func _make_wood_panel_style(pad_x: int = 18, pad_y: int = 14) -> StyleBox:
-	return _make_tex_style("res://assets/ui/kr_wood_panel.png", 44, pad_x, pad_y)
+	# Plan E: Warm honey-oak storybook frame with gilded trim (brighter & airier than heavy dark wood)
+	return _make_storybook_panel(OAK_FRAME_BG, GOLD_TRIM, 20, 3, pad_x, pad_y, 10)
 
 func _make_wood_dock_style(pad_x: int = 14, pad_y: int = 10) -> StyleBox:
-	return _make_tex_style("res://assets/ui/kr_wood_dock.png", 34, pad_x, pad_y)
+	return _make_storybook_panel(OAK_DOCK_BG, GOLD_TRIM, 18, 3, pad_x, pad_y, 7)
 
 func _make_wood_plaque_style(pad_x: int = 12, pad_y: int = 4) -> StyleBox:
-	return _make_tex_style("res://assets/ui/kr_wood_plaque.png", 12, pad_x, pad_y)
+	return _make_storybook_panel(Color(0.36, 0.25, 0.14, 0.92), Color(0.76, 0.58, 0.28, 0.92), 14, 2, pad_x, pad_y, 3)
 
 func _make_parchment_style(gold_trim: bool = false, pad_x: int = 14, pad_y: int = 10, mod: Color = Color.WHITE) -> StyleBox:
-	var p: String = "res://assets/ui/kr_parchment_gold.png" if gold_trim else "res://assets/ui/kr_parchment_card.png"
-	return _make_tex_style(p, 26, pad_x, pad_y, mod)
+	var bg: Color = Color(0.99, 0.96, 0.87, 0.98) if gold_trim else Color(0.96, 0.92, 0.82, 0.97)
+	var bd: Color = Color(0.28, 0.66, 0.32, 0.98) if gold_trim else Color(0.76, 0.58, 0.28, 0.94)
+	var sb: StyleBoxFlat = _make_storybook_panel(bg * mod, bd * mod, 16, 3 if gold_trim else 2, pad_x, pad_y, 5)
+	return sb
 
 func _make_abyss_parchment_style(pad_x: int = 14, pad_y: int = 10, mod: Color = Color.WHITE) -> StyleBox:
-	var tex: Texture2D = _get_tex("res://assets/ui/kr2_parchment_abyss.png")
-	if tex == null:
-		return _make_style(Color(0.14, 0.08, 0.18, 0.96), Color(0.86, 0.24, 0.28), 12, 3, pad_x, pad_y)
-	return _make_tex_style("res://assets/ui/kr2_parchment_abyss.png", 26, pad_x, pad_y, mod)
+	return _make_storybook_panel(Color(0.18, 0.11, 0.22, 0.96) * mod, Color(0.84, 0.34, 0.34) * mod, 16, 2, pad_x, pad_y, 5)
 
 func _get_gem_tex(rarity: int) -> Texture2D:
 	var r: int = clampi(rarity, 0, 4)
@@ -333,21 +660,8 @@ func _make_wax_seal_stamp(is_red: bool, caption: String = "", seal_sz: float = 3
 		hb.add_child(cl)
 	return hb
 
-func _make_ribbon_style(pad_x: int = 28, pad_y: int = 8) -> StyleBox:
-	var tex: Texture2D = _get_tex("res://assets/ui/kr_parchment_ribbon.png")
-	if tex == null:
-		return _make_parchment_style(true, pad_x, pad_y)
-	var sbt: StyleBoxTexture = StyleBoxTexture.new()
-	sbt.texture = tex
-	sbt.texture_margin_left = 52
-	sbt.texture_margin_right = 52
-	sbt.texture_margin_top = 10
-	sbt.texture_margin_bottom = 14
-	sbt.content_margin_left = pad_x
-	sbt.content_margin_right = pad_x
-	sbt.content_margin_top = pad_y
-	sbt.content_margin_bottom = pad_y + 3
-	return sbt
+func _make_ribbon_style(pad_x: int = 24, pad_y: int = 7) -> StyleBox:
+	return _make_ivory_ribbon_style(pad_x, pad_y)
 
 func _style_outlined_label(lbl: Label, font_sz: int, col: Color, outline_sz: int = 3) -> void:
 	lbl.add_theme_font_size_override("font_size", font_sz)
@@ -372,25 +686,52 @@ func _pick_btn_tex_by_color(accent: Color) -> String:
 		return "res://assets/ui/kr_btn_blue.png"
 	return "res://assets/ui/kr_btn_wood.png"
 
+func _make_storybook_btn_style(base_col: Color, border_col: Color, radius: int, pad_x: int, pad_y: int, pressed: bool = false) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = _make_storybook_panel(base_col, border_col, radius, 2, pad_x, pad_y + (2 if pressed else 0), 2 if pressed else 5)
+	sb.border_width_bottom = 2 if pressed else 4
+	return sb
+
+func _pick_storybook_palette(accent: Color) -> Array[Color]:
+	var r: float = accent.r
+	var g: float = accent.g
+	var b: float = accent.b
+	if maxf(r, maxf(g, b)) < 0.25:
+		return [Color(0.46, 0.34, 0.22, 0.96), Color(0.74, 0.58, 0.32)]
+	if g > r * 1.12 and g >= b * 0.95:
+		return [Color(0.22, 0.64, 0.30, 0.98), Color(0.84, 0.72, 0.30)]
+	if r > g * 1.35 and r > b * 1.25:
+		return [Color(0.80, 0.26, 0.20, 0.98), Color(0.92, 0.72, 0.32)]
+	if r > 0.42 and g > 0.26 and b < 0.24:
+		return [Color(0.82, 0.56, 0.16, 0.98), Color(0.98, 0.84, 0.42)]
+	if b > r * 1.1 and b >= g * 0.95:
+		return [Color(0.22, 0.54, 0.78, 0.98), Color(0.82, 0.72, 0.38)]
+	return [Color(0.50, 0.36, 0.22, 0.96), Color(0.78, 0.60, 0.30)]
+
 func _make_btn(txt: String, min_sz: Vector2 = Vector2(116.0, 48.0), accent: Color = Color(0.2, 0.46, 0.26), font_sz: int = 15, icon_tex: Texture2D = null, square_wood: bool = false) -> Button:
+	if square_wood:
+		var rb: Button = _make_ivory_round_btn(txt, maxf(48.0, minf(min_sz.x, min_sz.y)), font_sz)
+		if icon_tex != null:
+			rb.icon = icon_tex
+			rb.expand_icon = true
+		return rb
 	var b: Button = Button.new()
 	b.text = txt
 	b.custom_minimum_size = Vector2(maxf(48.0, min_sz.x), maxf(48.0, min_sz.y))
 	b.add_theme_font_size_override("font_size", font_sz)
-	b.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92))
-	b.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 0.96))
-	b.add_theme_color_override("font_pressed_color", Color(0.96, 0.9, 0.74))
-	b.add_theme_color_override("font_disabled_color", Color(0.76, 0.72, 0.66))
+	b.add_theme_color_override("font_color", Color(1.0, 0.99, 0.94))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 0.98))
+	b.add_theme_color_override("font_pressed_color", Color(0.96, 0.92, 0.78))
+	b.add_theme_color_override("font_disabled_color", Color(0.76, 0.72, 0.64))
 	b.add_theme_color_override("font_outline_color", OUTLINE_DARK)
 	b.add_theme_constant_override("outline_size", 3)
-	var tpath: String = "res://assets/ui/kr_btn_wood_sq.png" if square_wood else _pick_btn_tex_by_color(accent)
-	var slc: int = 0 if square_wood else 24
-	var px: int = 6 if square_wood else 12
-	var py: int = 4 if square_wood else 7
-	b.add_theme_stylebox_override("normal", _make_tex_style(tpath, slc, px, py, Color.WHITE))
-	b.add_theme_stylebox_override("hover", _make_tex_style(tpath, slc, px, py, Color(1.08, 1.08, 1.04)))
-	b.add_theme_stylebox_override("pressed", _make_tex_style(tpath, slc, px, py + 2, Color(0.88, 0.84, 0.78)))
-	b.add_theme_stylebox_override("disabled", _make_tex_style("res://assets/ui/kr_btn_wood.png", 24, px, py, Color(0.68, 0.66, 0.64, 0.9)))
+	var pal: Array[Color] = _pick_storybook_palette(accent)
+	var bg: Color = pal[0]
+	var bd: Color = pal[1]
+	var rad: int = 16
+	b.add_theme_stylebox_override("normal", _make_storybook_btn_style(bg, bd, rad, 12, 6, false))
+	b.add_theme_stylebox_override("hover", _make_storybook_btn_style(bg.lightened(0.08), bd.lightened(0.10), rad, 12, 6, false))
+	b.add_theme_stylebox_override("pressed", _make_storybook_btn_style(bg.darkened(0.10), bd.darkened(0.08), rad, 12, 6, true))
+	b.add_theme_stylebox_override("disabled", _make_storybook_btn_style(Color(0.56, 0.51, 0.44, 0.88), Color(0.68, 0.62, 0.52, 0.88), rad, 12, 6, true))
 	if icon_tex != null:
 		b.icon = icon_tex
 		b.expand_icon = true
@@ -452,8 +793,8 @@ func _build_root_layers() -> void:
 
 	toast_box = CenterContainer.new()
 	toast_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	toast_box.offset_top = 18.0
-	toast_box.offset_bottom = 72.0
+	toast_box.offset_top = 66.0
+	toast_box.offset_bottom = 116.0
 	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_box.visible = false
 	add_child(toast_box)
@@ -485,344 +826,579 @@ func _show_lobby() -> void:
 	if arena != null:
 		arena.battle_paused_by_modal = false
 	_clear_modals()
+	if not GameData.is_chapter_unlocked(selected_chapter):
+		selected_chapter = 0
 	battle_layer.visible = false
 	lobby_layer.visible = true
 	AudioManager.play_bgm("lobby")
 	_rebuild_lobby_ui()
 
+func _scroll_lobby_world_to(tier: int, animate: bool = true) -> void:
+	if lobby_world_scroll == null or not is_instance_valid(lobby_world_scroll):
+		return
+	var vp_w: float = maxf(640.0, get_viewport_rect().size.x)
+	var target_x: float = float(tier) * WorldMapStrip.SEG_W + WorldMapStrip.SEG_W * 0.5 - vp_w * 0.42
+	var max_x: float = maxf(0.0, float(GameData.CHAPTERS.size()) * WorldMapStrip.SEG_W + WorldMapStrip.FUTURE_W - vp_w)
+	var clamped_x: int = int(round(clampf(target_x, 0.0, max_x)))
+	if animate:
+		var tw: Tween = create_tween()
+		tw.tween_property(lobby_world_scroll, "scroll_horizontal", clamped_x, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	else:
+		lobby_world_scroll.scroll_horizontal = clamped_x
+
+func _make_lobby_ivory_chip(icon_path: String, fallback_sym: String, val_txt: String, col: Color) -> PanelContainer:
+	var pc: PanelContainer = PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.99, 0.96, 0.89, 0.96), GOLD_TRIM, 16, 2, 10, 4, 3))
+	var hb: HBoxContainer = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 5)
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	pc.add_child(hb)
+	var tex: Texture2D = _get_tex(icon_path)
+	if tex != null:
+		hb.add_child(_make_icon_rect(tex, Vector2(20.0, 20.0)))
+	elif fallback_sym != "":
+		var sl: Label = Label.new()
+		sl.text = fallback_sym
+		sl.add_theme_font_size_override("font_size", 14)
+		sl.add_theme_color_override("font_color", col)
+		hb.add_child(sl)
+	var vl: Label = Label.new()
+	vl.text = val_txt
+	vl.add_theme_font_size_override("font_size", 14)
+	vl.add_theme_color_override("font_color", INK_DARK)
+	hb.add_child(vl)
+	return pc
+
+func _make_lobby_dock_icon_btn(icon_path: String, caption: String, on_click: Callable) -> Control:
+	var box: Control = Control.new()
+	box.custom_minimum_size = Vector2(74.0, 68.0)
+
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 2)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(vb)
+
+	var ico_wrap: CenterContainer = CenterContainer.new()
+	ico_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(ico_wrap)
+
+	var ico_circle: PanelContainer = PanelContainer.new()
+	ico_circle.custom_minimum_size = Vector2(44.0, 44.0)
+	ico_circle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ico_circle.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.99, 0.96, 0.88, 0.98), GOLD_TRIM, 22, 2, 6, 6, 3))
+	ico_wrap.add_child(ico_circle)
+
+	var tex: Texture2D = _get_tex(icon_path)
+	if tex != null:
+		ico_circle.add_child(_make_icon_rect(tex, Vector2(28.0, 28.0)))
+
+	var lbl: Label = Label.new()
+	lbl.text = caption
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_color_override("font_color", INK_DARK)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(lbl)
+
+	var hit: Button = Button.new()
+	hit.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hit.flat = true
+	hit.add_theme_stylebox_override("hover", _make_style(Color(0.24, 0.66, 0.30, 0.14), Color(0.24, 0.66, 0.30, 0.45), 14, 1, 0, 0))
+	hit.add_theme_stylebox_override("pressed", _make_style(Color(0.24, 0.66, 0.30, 0.24), Color(0.24, 0.66, 0.30, 0.65), 14, 1, 0, 0))
+	hit.pressed.connect(on_click)
+	box.add_child(hit)
+	return box
+
 func _rebuild_lobby_ui() -> void:
+	var prev_scroll: int = lobby_world_scroll.scroll_horizontal if (lobby_world_scroll != null and is_instance_valid(lobby_world_scroll)) else -1
 	for c in lobby_layer.get_children():
 		c.queue_free()
+	lobby_world_scroll = null
 
-	var bg_tile: TextureRect = TextureRect.new()
-	bg_tile.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg_tile.texture = _get_tex("res://assets/maps/tile_grass.png")
-	bg_tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg_tile.stretch_mode = TextureRect.STRETCH_TILE
-	lobby_layer.add_child(bg_tile)
+	var sm: Dictionary = _get_safe_margins()
+	var sl: int = int(sm["left"])
+	var sr: int = int(sm["right"])
+	var st_top: int = int(sm["top"])
+	var sb_bot: int = int(sm["bottom"])
+	var vp_sz: Vector2 = get_viewport_rect().size
+	var vp_h: float = maxf(540.0, vp_sz.y)
+	var ch_count: int = GameData.CHAPTERS.size()
+	selected_chapter = clampi(selected_chapter, 0, maxi(0, ch_count - 1))
 
-	# Warm sunlit storybook meadow tint instead of cold dark blue
-	var bg_dim: ColorRect = ColorRect.new()
-	bg_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg_dim.color = Color(0.14, 0.17, 0.08, 0.52)
-	lobby_layer.add_child(bg_dim)
+	# =========================================================================
+	# 1. FULL-SCREEN SCALABLE HORIZONTAL SCROLL WORLD MAP (Lobby Plan A!)
+	# =========================================================================
+	lobby_world_scroll = ScrollContainer.new()
+	lobby_world_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lobby_world_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	lobby_world_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lobby_layer.add_child(lobby_world_scroll)
 
-	var root_mc: MarginContainer = MarginContainer.new()
-	root_mc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_apply_safe_margin_container(root_mc)
-	lobby_layer.add_child(root_mc)
+	var total_map_w: float = maxf(vp_sz.x, float(ch_count) * WorldMapStrip.SEG_W + WorldMapStrip.FUTURE_W)
+	var map_strip: WorldMapStrip = WorldMapStrip.new()
+	map_strip.custom_minimum_size = Vector2(total_map_w, vp_h)
+	map_strip.size = Vector2(total_map_w, vp_h)
+	map_strip.selected_tier = selected_chapter
+	map_strip.tex_loader = Callable(self, "_get_tex")
+	lobby_world_scroll.add_child(map_strip)
 
-	var main_vb: VBoxContainer = VBoxContainer.new()
-	main_vb.add_theme_constant_override("separation", 10)
-	root_mc.add_child(main_vb)
+	# Interactive Citadel Landmarks on the World Map (automatically scales with GameData.CHAPTERS!)
+	for tier in range(ch_count):
+		var cmeta: Dictionary = GameData.CHAPTERS[tier]
+		var unlocked: bool = GameData.is_chapter_unlocked(tier)
+		var is_sel: bool = (selected_chapter == tier)
+		var node_c: Vector2 = map_strip.get_node_center(tier)
+		var bw: int = int(GameData.best_waves.get(tier, 0))
 
-	# Top Riveted Oak Signboard Header
+		# Chapter nameplate + wave shield below each citadel
+		var tag_vb: VBoxContainer = VBoxContainer.new()
+		tag_vb.position = Vector2(node_c.x - 118.0, node_c.y + 76.0)
+		tag_vb.size = Vector2(236.0, 68.0)
+		tag_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		tag_vb.add_theme_constant_override("separation", 4)
+		tag_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		map_strip.add_child(tag_vb)
+
+		var nm_pill: PanelContainer = PanelContainer.new()
+		nm_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		nm_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nm_pill.add_theme_stylebox_override("panel", _make_ivory_pill_style(14, 4, is_sel))
+		tag_vb.add_child(nm_pill)
+
+		var nm_lbl: Label = Label.new()
+		nm_lbl.text = I18n.pick(cmeta, "name")
+		nm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if is_sel:
+			_style_outlined_label(nm_lbl, 14, CREAM_TEXT, 3)
+		else:
+			nm_lbl.add_theme_font_size_override("font_size", 14)
+			nm_lbl.add_theme_color_override("font_color", INK_DARK if unlocked else INK_MID)
+		nm_pill.add_child(nm_lbl)
+
+		var sub_pill: PanelContainer = PanelContainer.new()
+		sub_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		sub_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sub_pill.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.99, 0.95, 0.84, 0.94), GOLD_TRIM, 12, 1, 10, 2, 2))
+		tag_vb.add_child(sub_pill)
+
+		var sub_l: Label = Label.new()
+		sub_l.text = ("♛ W%d" % bw) if unlocked else ("🔒 " + I18n.t("lobby_locked_tip"))
+		sub_l.add_theme_font_size_override("font_size", 12)
+		sub_l.add_theme_color_override("font_color", INK_GREEN if unlocked else INK_MID)
+		sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sub_pill.add_child(sub_l)
+
+		# Generous tap zone over each citadel landmark
+		var node_btn: Button = Button.new()
+		node_btn.position = Vector2(node_c.x - 115.0, node_c.y - 88.0)
+		node_btn.size = Vector2(230.0, 232.0)
+		node_btn.flat = true
+		node_btn.set_meta("chapter_node", tier)
+		node_btn.add_theme_stylebox_override("hover", _make_style(Color(0.98, 0.94, 0.80, 0.10), Color(0.92, 0.78, 0.36, 0.45), 28, 2, 0, 0))
+		node_btn.add_theme_stylebox_override("pressed", _make_style(Color(0.28, 0.76, 0.36, 0.16), Color(0.28, 0.76, 0.36, 0.65), 28, 2, 0, 0))
+		var t_cap: int = tier
+		node_btn.pressed.connect(func () -> void:
+			AudioManager.play_sfx("click", -4.0)
+			if selected_chapter != t_cap:
+				selected_chapter = t_cap
+				_rebuild_lobby_ui()
+				_scroll_lobby_world_to(t_cap, true)
+			else:
+				_scroll_lobby_world_to(t_cap, true)
+		)
+		map_strip.add_child(node_btn)
+
+	if prev_scroll >= 0:
+		lobby_world_scroll.scroll_horizontal = prev_scroll
+	else:
+		_scroll_lobby_world_to.call_deferred(selected_chapter, false)
+
+	# =========================================================================
+	# 2. TOP BAR: Cozy Emerald Storybook Ivory Ribbon (Matches Battle Plan E!)
+	# =========================================================================
 	var top_bar: PanelContainer = PanelContainer.new()
-	top_bar.custom_minimum_size = Vector2(0.0, 68.0)
-	top_bar.add_theme_stylebox_override("panel", _make_wood_dock_style(16, 8))
-	main_vb.add_child(top_bar)
+	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar.offset_left = float(sl)
+	top_bar.offset_right = -float(sr)
+	top_bar.offset_top = float(st_top + 4)
+	top_bar.offset_bottom = float(st_top + 60)
+	top_bar.add_theme_stylebox_override("panel", _make_ivory_ribbon_style(16, 6))
+	lobby_layer.add_child(top_bar)
 
 	var top_hb: HBoxContainer = HBoxContainer.new()
-	top_hb.add_theme_constant_override("separation", 10)
+	top_hb.add_theme_constant_override("separation", 8)
+	top_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_bar.add_child(top_hb)
 
 	var crest_tex: Texture2D = _get_tex("res://assets/ui/crest_gold.png")
 	if crest_tex != null:
-		top_hb.add_child(_make_icon_rect(crest_tex, Vector2(42.0, 42.0)))
+		top_hb.add_child(_make_icon_rect(crest_tex, Vector2(36.0, 36.0)))
 
 	var title_vb: VBoxContainer = VBoxContainer.new()
-	title_vb.add_theme_constant_override("separation", 1)
+	title_vb.add_theme_constant_override("separation", 0)
 	title_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_hb.add_child(title_vb)
 
 	var title_lbl: Label = Label.new()
 	title_lbl.text = I18n.t("game_title")
-	_style_outlined_label(title_lbl, 22, GOLD_TEXT, 4)
+	title_lbl.add_theme_font_size_override("font_size", 20)
+	title_lbl.add_theme_color_override("font_color", INK_DARK)
 	title_vb.add_child(title_lbl)
 
 	var sub_lbl: Label = Label.new()
-	sub_lbl.text = "%s  ·  %s" % [I18n.t("version_tag"), I18n.t(GameData.highest_endless_title)]
-	_style_outlined_label(sub_lbl, 12, CREAM_TEXT, 2)
+	sub_lbl.text = "%s · %s" % [I18n.t("version_tag"), I18n.t(GameData.highest_endless_title)]
+	sub_lbl.add_theme_font_size_override("font_size", 11)
+	sub_lbl.add_theme_color_override("font_color", INK_MID)
 	title_vb.add_child(sub_lbl)
 
-	top_hb.add_child(_make_res_chip("", "⚔", "%s %d" % [I18n.t("cp_label"), GameData.get_combat_power()], Color(0.62, 1.0, 0.64)))
-	top_hb.add_child(_make_res_chip("res://assets/sprites/loot/loot_rune.png", "◈", str(GameData.souls), Color(0.86, 0.78, 1.0)))
-	top_hb.add_child(_make_res_chip("res://assets/ui/kr2_star_full.png", "★", str(GameData.stardust), GOLD_TEXT))
-	top_hb.add_child(_make_res_chip("res://assets/ui/chest_silver.png", "🗝", str(GameData.silver_keys), Color(0.92, 0.95, 1.0)))
-	top_hb.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "★", str(GameData.gold_keys), Color(1.0, 0.84, 0.34)))
+	top_hb.add_child(_make_lobby_ivory_chip("", "⚔", "%d" % GameData.get_combat_power(), INK_GREEN))
+	top_hb.add_child(_make_lobby_ivory_chip("res://assets/sprites/loot/loot_rune.png", "◈", str(GameData.souls), INK_PURPLE))
+	top_hb.add_child(_make_lobby_ivory_chip("res://assets/ui/kr2_star_full.png", "★", str(GameData.stardust), Color(0.76, 0.48, 0.06)))
+	top_hb.add_child(_make_lobby_ivory_chip("res://assets/ui/chest_silver.png", "🗝", "%d / %d" % [GameData.silver_keys, GameData.gold_keys], INK_BLUE))
 
-	var lang_b: Button = _make_btn(I18n.t("lang_btn"), Vector2(94.0, 48.0), Color(0.24, 0.44, 0.68), 14)
+	var lang_b: Button = _make_ivory_round_btn(I18n.t("lang_btn"), 44.0, 12)
+	lang_b.custom_minimum_size = Vector2(76.0, 42.0)
 	lang_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		I18n.cycle_lang()
 	)
 	top_hb.add_child(lang_b)
 
-	# 3 Hand-Aged Parchment Chapter Scrolls mounted on Oak Frames
-	var cards_hb: HBoxContainer = HBoxContainer.new()
-	cards_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cards_hb.add_theme_constant_override("separation", 14)
-	main_vb.add_child(cards_hb)
+	# =========================================================================
+	# 3. LEFT / RIGHT EDGE SCROLL ARROWS + BOTTOM PAGE DOT TRACK (1 · 2 · 3 · …)
+	# =========================================================================
+	var left_arrow: Button = _make_ivory_round_btn("◀", 48.0, 18)
+	left_arrow.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	left_arrow.offset_left = float(sl)
+	left_arrow.offset_right = float(sl + 48)
+	left_arrow.offset_top = -74.0
+	left_arrow.offset_bottom = -26.0
+	left_arrow.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click", -5.0)
+		var next_t: int = maxi(0, selected_chapter - 1)
+		if next_t != selected_chapter:
+			selected_chapter = next_t
+			_rebuild_lobby_ui()
+		_scroll_lobby_world_to(selected_chapter, true)
+	)
+	lobby_layer.add_child(left_arrow)
 
-	var biome_tiles: Array[String] = [
-		"res://assets/maps/tile_grass.png",
-		"res://assets/maps/tile_snow.png",
-		"res://assets/maps/tile_lava.png"
-	]
-	var chapter_boss_icons: Array[String] = [
-		"res://assets/sprites/enemies/infernal_walk.png",
-		"res://assets/sprites/enemies/boss_frost_wyrm_walk.png",
-		"res://assets/sprites/enemies/boss_lich_lord_walk.png"
-	]
+	var right_arrow: Button = _make_ivory_round_btn("▶", 48.0, 18)
+	right_arrow.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	right_arrow.offset_left = -float(sr + 48)
+	right_arrow.offset_right = -float(sr)
+	right_arrow.offset_top = -74.0
+	right_arrow.offset_bottom = -26.0
+	right_arrow.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click", -5.0)
+		var next_t: int = mini(ch_count - 1, selected_chapter + 1)
+		if next_t != selected_chapter:
+			selected_chapter = next_t
+			_rebuild_lobby_ui()
+			_scroll_lobby_world_to(selected_chapter, true)
+		else:
+			# Scroll slightly right to reveal the upcoming future continent mist
+			var tw: Tween = create_tween()
+			var max_x: int = int(maxf(0.0, total_map_w - vp_sz.x))
+			tw.tween_property(lobby_world_scroll, "scroll_horizontal", max_x, 0.28).set_trans(Tween.TRANS_SINE)
+	)
+	lobby_layer.add_child(right_arrow)
 
-	for tier in range(3):
-		var cmeta: Dictionary = GameData.CHAPTERS[tier]
-		var unlocked: bool = GameData.is_chapter_unlocked(tier)
-		var is_sel: bool = (selected_chapter == tier)
+	# Bottom-Center Map Index Pill Track (1 · 2 · 3 · ...)
+	var page_pill: PanelContainer = PanelContainer.new()
+	page_pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	page_pill.offset_left = -108.0
+	page_pill.offset_right = 108.0
+	page_pill.offset_top = -float(sb_bot + 130)
+	page_pill.offset_bottom = -float(sb_bot + 92)
+	page_pill.add_theme_stylebox_override("panel", _make_ivory_pill_style(12, 4, false))
+	lobby_layer.add_child(page_pill)
 
-		var outer_wood: PanelContainer = PanelContainer.new()
-		outer_wood.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		outer_wood.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		outer_wood.add_theme_stylebox_override("panel", _make_wood_panel_style(10, 10))
-		cards_hb.add_child(outer_wood)
+	var page_hb: HBoxContainer = HBoxContainer.new()
+	page_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	page_hb.add_theme_constant_override("separation", 6)
+	page_pill.add_child(page_hb)
 
-		var card: PanelContainer = PanelContainer.new()
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", _make_parchment_style(is_sel, 14, 10))
-		outer_wood.add_child(card)
-
-		var vb: VBoxContainer = VBoxContainer.new()
-		vb.add_theme_constant_override("separation", 7)
-		card.add_child(vb)
-
-		var banner: PanelContainer = PanelContainer.new()
-		banner.custom_minimum_size = Vector2(0.0, 128.0)
-		banner.clip_contents = true
-		banner.add_theme_stylebox_override("panel", _make_style(Color(0.2, 0.12, 0.06), Color(0.68, 0.46, 0.18), 12, 3, 0, 0))
-		vb.add_child(banner)
-
-		var b_layer: Control = Control.new()
-		b_layer.custom_minimum_size = Vector2(0.0, 128.0)
-		banner.add_child(b_layer)
-
-		var b_tex: TextureRect = TextureRect.new()
-		b_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
-		b_tex.texture = _get_tex(biome_tiles[tier])
-		b_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		b_tex.stretch_mode = TextureRect.STRETCH_TILE
-		b_layer.add_child(b_tex)
-
-		var b_shade: ColorRect = ColorRect.new()
-		b_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-		b_shade.color = Color(0.11, 0.06, 0.02, 0.38)
-		b_layer.add_child(b_shade)
-
-		var b_hb: HBoxContainer = HBoxContainer.new()
-		b_hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-		b_hb.offset_left = 14.0
-		b_hb.offset_right = -14.0
-		b_hb.add_theme_constant_override("separation", 10)
-		b_layer.add_child(b_hb)
-
-		var b_title_vb: VBoxContainer = VBoxContainer.new()
-		b_title_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b_title_vb.alignment = BoxContainer.ALIGNMENT_CENTER
-		b_title_vb.add_theme_constant_override("separation", 6)
-		b_hb.add_child(b_title_vb)
-
-		var cname: Label = Label.new()
-		cname.text = I18n.pick(cmeta, "name")
-		_style_outlined_label(cname, 20, GOLD_TEXT if is_sel else CREAM_TEXT, 4)
-		b_title_vb.add_child(cname)
-
-		var ring_tags: Array[String] = [
-			"⚔ 24 塔基  ·  ★ 4 黄金高台",
-			"❄ 8字双环互通  ·  ❖ 解锁双宝石槽",
-			"❂ 三环熔岩大回环  ·  ♛ 苦痛 1-10 阶"
-		]
-		var EN_RING_TAGS: Array[String] = [
-			"⚔ 24 Pads  ·  ★ 4 VIP Highgrounds",
-			"❄ Dual-Loop Path  ·  ❖ 2nd Gem Slot",
-			"❂ Triple Lava Loop  ·  ♛ Torment 1-10"
-		]
-		var rtag_l: Label = Label.new()
-		rtag_l.text = EN_RING_TAGS[tier] if I18n.lang == "en" else ring_tags[tier]
-		_style_outlined_label(rtag_l, 13, Color(0.98, 0.92, 0.72), 3)
-		b_title_vb.add_child(rtag_l)
-
-		var boss_ico: Texture2D = _get_strip_icon(chapter_boss_icons[tier])
-		if boss_ico != null:
-			var b_center: CenterContainer = CenterContainer.new()
-			b_center.add_child(_make_icon_rect(boss_ico, Vector2(82.0, 82.0)))
-			b_hb.add_child(b_center)
-
-		var cdesc: Label = Label.new()
-		cdesc.text = I18n.pick(cmeta, "desc")
-		cdesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cdesc.add_theme_font_size_override("font_size", 14)
-		cdesc.add_theme_color_override("font_color", INK_DARK)
-		vb.add_child(cdesc)
-
-		# Storybook Chapter Feature & Spoils Parchment Inset (eliminates empty beige void!)
-		var lore_box: PanelContainer = PanelContainer.new()
-		lore_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		lore_box.add_theme_stylebox_override("panel", _make_style(Color(0.86, 0.77, 0.58, 0.52), Color(0.62, 0.43, 0.20, 0.72), 8, 1, 12, 8))
-		vb.add_child(lore_box)
-
-		var lore_vb: VBoxContainer = VBoxContainer.new()
-		lore_vb.alignment = BoxContainer.ALIGNMENT_CENTER
-		lore_vb.add_theme_constant_override("separation", 5)
-		lore_box.add_child(lore_vb)
-
-		var boss_names_zh: Array[String] = ["♛ 守关首领: 炼狱炎魔 / 恐惧魔王", "♛ 守关首领: 冰霜骨龙 / 巫妖冰封", "♛ 守关首领: 巫妖之王 / 熔核领主"]
-		var boss_names_en: Array[String] = ["♛ Bosses: Infernal & Dreadlord", "♛ Bosses: Frost Wyrm & Ice Seal", "♛ Bosses: Lich Lord & Magma Core"]
-		var drop_zh: Array[String] = [
-			"❖ 战利品: 精良/稀有宝石 · 银钥匙 · 灵魂水晶",
-			"❖ 战利品: 史诗宝石图纸 · 金钥匙 · 星辉粉尘",
-			"❖ 战利品: 传世神话宝石 · 苦痛徽章 · 双倍魂晶"
-		]
-		var drop_en: Array[String] = [
-			"❖ Spoils: Fine/Rare Gems · Silver Keys · Souls",
-			"❖ Spoils: Epic Gems · Gold Keys · Stardust",
-			"❖ Spoils: Mythic Gems · Torment Crest · 2x Souls"
-		]
-		var lb1: Label = Label.new()
-		lb1.text = boss_names_en[tier] if I18n.lang == "en" else boss_names_zh[tier]
-		lb1.add_theme_font_size_override("font_size", 13)
-		lb1.add_theme_color_override("font_color", INK_RED)
-		lore_vb.add_child(lb1)
-
-		var lb2: Label = Label.new()
-		lb2.text = drop_en[tier] if I18n.lang == "en" else drop_zh[tier]
-		lb2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lb2.add_theme_font_size_override("font_size", 12)
-		lb2.add_theme_color_override("font_color", INK_PURPLE)
-		lore_vb.add_child(lb2)
-
-		var stats_l: Label = Label.new()
-		var bw: int = int(GameData.best_waves.get(tier, 0))
-		stats_l.text = "%s: %d   ·   %s: W%d" % [I18n.t("rec_cp"), int(cmeta["rec_cp"]), I18n.t("best_wave"), bw]
-		stats_l.add_theme_font_size_override("font_size", 14)
-		stats_l.add_theme_color_override("font_color", INK_GREEN)
-		vb.add_child(stats_l)
-
-		var btn_row: HBoxContainer = HBoxContainer.new()
-		btn_row.add_theme_constant_override("separation", 8)
-		vb.add_child(btn_row)
-
-		var sel_btn: Button = _make_btn(
-			("✓ " if is_sel else "") + I18n.t("start_campaign"),
-			Vector2(130.0, 48.0),
-			Color(0.22, 0.56, 0.28) if unlocked else Color(0.2, 0.2, 0.2),
-			14
+	for tier in range(ch_count):
+		var is_cur: bool = (tier == selected_chapter)
+		var dot_b: Button = Button.new()
+		dot_b.text = str(tier + 1)
+		dot_b.custom_minimum_size = Vector2(30.0, 28.0)
+		dot_b.add_theme_font_size_override("font_size", 13)
+		if is_cur:
+			dot_b.add_theme_color_override("font_color", Color.WHITE)
+			dot_b.add_theme_stylebox_override("normal", _make_style(IVY_GREEN, Color(0.92, 0.78, 0.34), 14, 2, 0, 0))
+			dot_b.add_theme_stylebox_override("hover", _make_style(IVY_GREEN.lightened(0.08), Color(0.96, 0.84, 0.40), 14, 2, 0, 0))
+		else:
+			dot_b.add_theme_color_override("font_color", INK_DARK)
+			dot_b.add_theme_stylebox_override("normal", _make_style(Color(0.92, 0.87, 0.74, 0.9), Color(0.74, 0.58, 0.30, 0.7), 14, 1, 0, 0))
+			dot_b.add_theme_stylebox_override("hover", _make_style(IVORY_BG, GOLD_TRIM, 14, 1, 0, 0))
+		var t_idx: int = tier
+		dot_b.pressed.connect(func () -> void:
+			AudioManager.play_sfx("click", -5.0)
+			selected_chapter = t_idx
+			_rebuild_lobby_ui()
+			_scroll_lobby_world_to(t_idx, true)
 		)
-		sel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sel_btn.disabled = not unlocked
-		var t_capture: int = tier
-		sel_btn.pressed.connect(func () -> void:
-			AudioManager.play_sfx("click")
-			selected_chapter = t_capture
-			_enter_battle(t_capture, false, false)
-		)
-		btn_row.add_child(sel_btn)
+		page_hb.add_child(dot_b)
 
-		var cleared: bool = GameData.is_chapter_cleared(tier)
-		var end_btn: Button = _make_btn(
-			I18n.t("direct_endless") if cleared else I18n.t("direct_endless_locked"),
-			Vector2(130.0, 48.0),
-			Color(0.68, 0.22, 0.18) if cleared else Color(0.2, 0.2, 0.2),
-			13
-		)
-		end_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		end_btn.disabled = not cleared
-		end_btn.pressed.connect(func () -> void:
-			AudioManager.play_sfx("horn")
-			selected_chapter = t_capture
-			_enter_battle(t_capture, true, false)
-		)
-		btn_row.add_child(end_btn)
+	var more_l: Label = Label.new()
+	more_l.text = "···"
+	more_l.add_theme_font_size_override("font_size", 13)
+	more_l.add_theme_color_override("font_color", INK_MID)
+	page_hb.add_child(more_l)
 
-	# Commander & Mode Wooden Signboard
-	var mid_bar: PanelContainer = PanelContainer.new()
-	mid_bar.custom_minimum_size = Vector2(0.0, 72.0)
-	mid_bar.add_theme_stylebox_override("panel", _make_wood_dock_style(16, 8))
-	main_vb.add_child(mid_bar)
+	# =========================================================================
+	# 4. BOTTOM-LEFT: Ivy Hero Medallion + 4-Icon Floating Storybook Dock
+	# =========================================================================
+	var bl_dock_wrap: Control = Control.new()
+	bl_dock_wrap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	bl_dock_wrap.offset_left = float(sl)
+	bl_dock_wrap.offset_right = float(sl + 416)
+	bl_dock_wrap.offset_top = -float(sb_bot + 92)
+	bl_dock_wrap.offset_bottom = -float(sb_bot + 2)
+	bl_dock_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lobby_layer.add_child(bl_dock_wrap)
 
-	var mid_hb: HBoxContainer = HBoxContainer.new()
-	mid_hb.add_theme_constant_override("separation", 12)
-	mid_bar.add_child(mid_hb)
+	var dock_bg: PanelContainer = PanelContainer.new()
+	dock_bg.position = Vector2(44.0, 12.0)
+	dock_bg.size = Vector2(360.0, 74.0)
+	var d_sb: StyleBoxFlat = _make_ivory_dock_style(16, 4)
+	d_sb.content_margin_left = 44
+	dock_bg.add_theme_stylebox_override("panel", d_sb)
+	bl_dock_wrap.add_child(dock_bg)
 
+	var dock_hb: HBoxContainer = HBoxContainer.new()
+	dock_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	dock_hb.add_theme_constant_override("separation", 2)
+	dock_bg.add_child(dock_hb)
+
+	var gem_ico_p: String = "res://assets/ui/kr2_gem_r4.png" if _get_tex("res://assets/ui/kr2_gem_r4.png") != null else "res://assets/ui/chest_gold.png"
+	dock_hb.add_child(_make_lobby_dock_icon_btn(gem_ico_p, I18n.t("dock_forge"), func () -> void:
+		AudioManager.play_sfx("click")
+		_open_gem_workshop_modal()
+	))
+	dock_hb.add_child(_make_lobby_dock_icon_btn("res://assets/ui/crest_gold.png", I18n.t("dock_shrine"), func () -> void:
+		AudioManager.play_sfx("click")
+		_open_shrine_modal()
+	))
+	var pat_ico_p: String = "res://assets/ui/kr2_hourglass.png" if _get_tex("res://assets/ui/kr2_hourglass.png") != null else "res://assets/sprites/loot/loot_rune.png"
+	dock_hb.add_child(_make_lobby_dock_icon_btn(pat_ico_p, I18n.t("dock_patrol"), func () -> void:
+		AudioManager.play_sfx("click")
+		_open_patrol_modal()
+	))
+	dock_hb.add_child(_make_lobby_dock_icon_btn("res://assets/ui/chest_open.png", I18n.t("dock_signin"), func () -> void:
+		AudioManager.play_sfx("click")
+		_open_carnival_modal()
+	))
+
+	# Circular Ivy-Framed Hero Portrait Medallion (overlapping left end of dock!)
 	var hmeta: Dictionary = GameData.HEROES[GameData.selected_hero]
-	var h_port: Texture2D = _get_tex(str(hmeta["portrait"]))
-	if h_port != null:
-		var h_frame: Control = Control.new()
-		h_frame.custom_minimum_size = Vector2(58.0, 58.0)
-		var h_bg: ColorRect = ColorRect.new()
-		h_bg.position = Vector2(6.0, 6.0)
-		h_bg.size = Vector2(46.0, 44.0)
-		h_bg.color = Color(0.11, 0.07, 0.04, 0.96)
-		h_frame.add_child(h_bg)
-		var hp_ico: TextureRect = _make_icon_rect(h_port, Vector2(44.0, 42.0))
-		hp_ico.position = Vector2(7.0, 7.0)
-		h_frame.add_child(hp_ico)
-		var hf_ico: TextureRect = _make_icon_rect(_get_tex("res://assets/ui/kr_hero_frame.png"), Vector2(58.0, 58.0))
-		h_frame.add_child(hf_ico)
-		mid_hb.add_child(h_frame)
-
 	var h_stars: int = int(GameData.hero_stars.get(GameData.selected_hero, 1))
-	var hero_info_vb: VBoxContainer = VBoxContainer.new()
-	hero_info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hero_info_vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hero_info_vb.add_theme_constant_override("separation", 2)
-	mid_hb.add_child(hero_info_vb)
+	var hero_med: Control = Control.new()
+	hero_med.position = Vector2(0.0, 2.0)
+	hero_med.size = Vector2(86.0, 86.0)
+	bl_dock_wrap.add_child(hero_med)
 
-	var hero_top_hb: HBoxContainer = HBoxContainer.new()
-	hero_top_hb.add_theme_constant_override("separation", 8)
-	hero_info_vb.add_child(hero_top_hb)
+	var h_clip: PanelContainer = PanelContainer.new()
+	h_clip.position = Vector2(7.0, 7.0)
+	h_clip.size = Vector2(72.0, 72.0)
+	h_clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	h_clip.add_theme_stylebox_override("panel", _make_style(Color(0.18, 0.26, 0.16, 0.98), Color(0, 0, 0, 0), 36, 0, 0, 0))
+	h_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_med.add_child(h_clip)
 
-	var hero_nm_lbl: Label = Label.new()
-	hero_nm_lbl.text = I18n.pick(hmeta, "name")
-	_style_outlined_label(hero_nm_lbl, 16, GOLD_TEXT, 3)
-	hero_top_hb.add_child(hero_nm_lbl)
-	hero_top_hb.add_child(_make_star_row(h_stars, 5, 18.0, 2))
+	var h_port_tex: Texture2D = _get_tex(str(hmeta["portrait"]))
+	if h_port_tex != null:
+		var hp_tr: TextureRect = TextureRect.new()
+		hp_tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hp_tr.texture = h_port_tex
+		hp_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hp_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		hp_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h_clip.add_child(hp_tr)
 
-	var hero_role_lbl: Label = Label.new()
-	hero_role_lbl.text = I18n.pick(hmeta, "role")
-	_style_outlined_label(hero_role_lbl, 13, CREAM_TEXT, 3)
-	hero_info_vb.add_child(hero_role_lbl)
+	var h_ring: StorybookLeafDecor = StorybookLeafDecor.new()
+	h_ring.mode = "hero_ring"
+	h_ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_med.add_child(h_ring)
+
+	var star_wrap: CenterContainer = CenterContainer.new()
+	star_wrap.position = Vector2(-4.0, 68.0)
+	star_wrap.size = Vector2(94.0, 18.0)
+	star_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	star_wrap.add_child(_make_star_row(h_stars, 5, 14.0, 1))
+	hero_med.add_child(star_wrap)
+
+	var hero_hit: Button = Button.new()
+	hero_hit.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hero_hit.flat = true
+	hero_hit.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click")
+		_open_shrine_modal()
+	)
+	hero_med.add_child(hero_hit)
+
+	# =========================================================================
+	# 5. BOTTOM-RIGHT: Compact Floating Launch Card for Selected Chapter!
+	# =========================================================================
+	var sel_meta: Dictionary = GameData.CHAPTERS[selected_chapter]
+	var sel_unlocked: bool = GameData.is_chapter_unlocked(selected_chapter)
+	var sel_cleared: bool = GameData.is_chapter_cleared(selected_chapter)
+	var sel_bw: int = int(GameData.best_waves.get(selected_chapter, 0))
+	var has_resume: bool = GameData.has_battle_checkpoint()
+
+	var launch_card: PanelContainer = PanelContainer.new()
+	launch_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	launch_card.offset_left = -float(sr + 416)
+	launch_card.offset_right = -float(sr)
+	launch_card.offset_top = -float(sb_bot + 214)
+	launch_card.offset_bottom = -float(sb_bot + 4)
+	launch_card.add_theme_stylebox_override("panel", _make_storybook_panel(IVORY_BG, GOLD_TRIM, 22, 3, 14, 10, 10))
+	lobby_layer.add_child(launch_card)
+
+	var lvb: VBoxContainer = VBoxContainer.new()
+	lvb.add_theme_constant_override("separation", 6)
+	launch_card.add_child(lvb)
+
+	# Card Header: Chapter Title + Optional Ascension Switch
+	var ch_hdr: HBoxContainer = HBoxContainer.new()
+	ch_hdr.add_theme_constant_override("separation", 6)
+	lvb.add_child(ch_hdr)
+
+	var ch_title: Label = Label.new()
+	ch_title.text = I18n.pick(sel_meta, "name")
+	ch_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ch_title.add_theme_font_size_override("font_size", 17)
+	ch_title.add_theme_color_override("font_color", INK_DARK)
+	ch_hdr.add_child(ch_title)
 
 	if GameData.max_ascension_unlocked > 0:
-		var asc_txt: String = I18n.t("asc_normal") if GameData.selected_ascension == 0 else I18n.tf("asc_tier_fmt", [GameData.selected_ascension, GameData.selected_ascension * 18])
-		var asc_btn: Button = _make_btn("❂ " + asc_txt, Vector2(180.0, 50.0), Color(0.64, 0.22, 0.2))
-		asc_btn.pressed.connect(func () -> void:
+		var asc_txt: String = I18n.t("asc_normal") if GameData.selected_ascension == 0 else ("❂ T%d" % GameData.selected_ascension)
+		var asc_b: Button = _make_btn(asc_txt, Vector2(74.0, 32.0), Color(0.68, 0.24, 0.20), 11)
+		asc_b.custom_minimum_size = Vector2(74.0, 32.0)
+		asc_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
 			GameData.selected_ascension = (GameData.selected_ascension + 1) % (GameData.max_ascension_unlocked + 1)
 			GameData.save_data()
 			_rebuild_lobby_ui()
 		)
-		mid_hb.add_child(asc_btn)
+		ch_hdr.add_child(asc_b)
+	else:
+		var cp_tag: Label = Label.new()
+		cp_tag.text = "%s %d · W%d" % [I18n.t("rec_cp"), int(sel_meta["rec_cp"]), sel_bw]
+		cp_tag.add_theme_font_size_override("font_size", 12)
+		cp_tag.add_theme_color_override("font_color", INK_GREEN)
+		ch_hdr.add_child(cp_tag)
 
-	var mut_btn: Button = _make_btn("%s (%d)" % [I18n.t("mutator_btn"), GameData.active_mutators.size()], Vector2(158.0, 50.0), Color(0.62, 0.24, 0.22), 14, _get_tex("res://assets/ui/kr2_mutator_skull.png"))
-	mut_btn.pressed.connect(func () -> void:
-		AudioManager.play_sfx("click")
-		_open_mutator_modal()
-	)
-	mid_hb.add_child(mut_btn)
+	# Subtitle: Biome feature tag
+	var rtag_lbl: Label = Label.new()
+	rtag_lbl.text = I18n.pick(sel_meta, "ring_tag") if sel_meta.has("ring_tag") else I18n.pick(sel_meta, "desc")
+	rtag_lbl.add_theme_font_size_override("font_size", 12)
+	rtag_lbl.add_theme_color_override("font_color", INK_MID)
+	lvb.add_child(rtag_lbl)
 
-	var vault_btn: Button = _make_btn("%s (%d/2)" % [I18n.t("goblin_vault"), GameData.vault_tickets], Vector2(174.0, 50.0), Color(0.62, 0.42, 0.12), 15, _get_tex("res://assets/ui/kr_coin_pouch.png"))
-	vault_btn.disabled = GameData.vault_tickets <= 0
-	vault_btn.pressed.connect(func () -> void:
+	# Middle Row: Boss Portrait + Visual Loot Icons + Compact Vault/Affix Chips
+	var mid_info: HBoxContainer = HBoxContainer.new()
+	mid_info.add_theme_constant_override("separation", 10)
+	mid_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lvb.add_child(mid_info)
+
+	# Boss Portrait Mini-Badge
+	var boss_box: HBoxContainer = HBoxContainer.new()
+	boss_box.add_theme_constant_override("separation", 6)
+	boss_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid_info.add_child(boss_box)
+
+	var boss_ico: Texture2D = _get_strip_icon(str(sel_meta.get("boss_sprite", "res://assets/sprites/enemies/infernal_walk.png")))
+	if boss_ico != null:
+		var b_pan: PanelContainer = PanelContainer.new()
+		b_pan.custom_minimum_size = Vector2(54.0, 54.0)
+		b_pan.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.94, 0.88, 0.74, 0.96), Color(0.76, 0.42, 0.22, 0.85), 14, 2, 4, 4, 2))
+		b_pan.add_child(_make_icon_rect(boss_ico, Vector2(44.0, 44.0)))
+		boss_box.add_child(b_pan)
+
+	var boss_txt_vb: VBoxContainer = VBoxContainer.new()
+	boss_txt_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	boss_txt_vb.add_theme_constant_override("separation", 2)
+	boss_txt_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	boss_box.add_child(boss_txt_vb)
+
+	var bl_nm: Label = Label.new()
+	bl_nm.text = "♛ " + I18n.pick(sel_meta, "boss_label")
+	bl_nm.clip_text = true
+	bl_nm.add_theme_font_size_override("font_size", 12)
+	bl_nm.add_theme_color_override("font_color", INK_RED)
+	boss_txt_vb.add_child(bl_nm)
+
+	# Visual Loot Icon Strip (gems / keys / crystals instead of walls of text!)
+	var loot_hb: HBoxContainer = HBoxContainer.new()
+	loot_hb.add_theme_constant_override("separation", 5)
+	boss_txt_vb.add_child(loot_hb)
+	var l_icons: Array = sel_meta.get("loot_icons", ["res://assets/ui/kr2_gem_r2.png", "res://assets/ui/chest_silver.png", "res://assets/sprites/loot/loot_rune.png"])
+	for lp in l_icons:
+		var l_slot: PanelContainer = PanelContainer.new()
+		l_slot.custom_minimum_size = Vector2(30.0, 30.0)
+		l_slot.add_theme_stylebox_override("panel", _make_style(Color(0.93, 0.88, 0.74, 0.92), Color(0.76, 0.58, 0.28, 0.75), 8, 1, 3, 3))
+		var lt: Texture2D = _get_tex(str(lp))
+		if lt != null:
+			l_slot.add_child(_make_icon_rect(lt, Vector2(22.0, 22.0)))
+		loot_hb.add_child(l_slot)
+
+	# Compact Vault & Affix Quick Chips (right side of middle row)
+	var side_pills: VBoxContainer = VBoxContainer.new()
+	side_pills.alignment = BoxContainer.ALIGNMENT_CENTER
+	side_pills.add_theme_constant_override("separation", 5)
+	mid_info.add_child(side_pills)
+
+	var vault_b: Button = _make_ivory_round_btn("🪙 %s %d/2" % [I18n.t("vault_short"), GameData.vault_tickets], 30.0, 11)
+	vault_b.custom_minimum_size = Vector2(106.0, 30.0)
+	vault_b.disabled = GameData.vault_tickets <= 0
+	vault_b.pressed.connect(func () -> void:
 		if GameData.vault_tickets > 0:
 			GameData.vault_tickets -= 1
 			GameData.save_data()
 			AudioManager.play_sfx("coin")
 			_enter_battle(selected_chapter, false, true)
 	)
-	mid_hb.add_child(vault_btn)
+	side_pills.add_child(vault_b)
 
-	if GameData.has_battle_checkpoint():
-		var res_btn: Button = _make_btn(I18n.t("resume_battle"), Vector2(156.0, 50.0), Color(0.2, 0.56, 0.28))
+	var mut_b: Button = _make_ivory_round_btn("☠ %s (%d)" % [I18n.t("affix_short"), GameData.active_mutators.size()], 30.0, 11)
+	mut_b.custom_minimum_size = Vector2(106.0, 30.0)
+	mut_b.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click")
+		_open_mutator_modal()
+	)
+	side_pills.add_child(mut_b)
+
+	# Bottom Primary CTA Row: Prominent PLAY + CONTINUE / ENDLESS
+	var cta_hb: HBoxContainer = HBoxContainer.new()
+	cta_hb.add_theme_constant_override("separation", 8)
+	lvb.add_child(cta_hb)
+
+	var play_btn: Button = _make_btn(
+		I18n.t("start_campaign"),
+		Vector2(146.0, 48.0),
+		Color(0.20, 0.62, 0.28) if sel_unlocked else Color(0.2, 0.2, 0.2),
+		15
+	)
+	play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play_btn.disabled = not sel_unlocked
+	var sel_cap: int = selected_chapter
+	play_btn.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click")
+		_enter_battle(sel_cap, false, false)
+	)
+	cta_hb.add_child(play_btn)
+
+	if has_resume:
+		var res_btn: Button = _make_btn(I18n.t("resume_battle"), Vector2(128.0, 48.0), Color(0.76, 0.50, 0.14), 14)
+		res_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		res_btn.pressed.connect(func () -> void:
 			var st: Dictionary = GameData.load_battle_checkpoint()
 			if not st.is_empty():
@@ -832,47 +1408,28 @@ func _rebuild_lobby_ui() -> void:
 				arena.restore_battle(st)
 				_refresh_battle_hud()
 		)
-		mid_hb.add_child(res_btn)
-
-	# Bottom 4 Chunky Glossy 3D Storybook Buttons
-	var nav_hb: HBoxContainer = HBoxContainer.new()
-	nav_hb.custom_minimum_size = Vector2(0.0, 60.0)
-	nav_hb.add_theme_constant_override("separation", 14)
-	main_vb.add_child(nav_hb)
-
-	var gem_ico: Texture2D = _get_tex("res://assets/ui/kr2_gem_r4.png") if _get_tex("res://assets/ui/kr2_gem_r4.png") != null else _get_tex("res://assets/ui/chest_gold.png")
-	var gem_b: Button = _make_btn(I18n.t("gem_workshop"), Vector2(176.0, 58.0), Color(0.2, 0.46, 0.74), 16, gem_ico)
-	gem_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gem_b.pressed.connect(func () -> void:
-		AudioManager.play_sfx("click")
-		_open_gem_workshop_modal()
-	)
-	nav_hb.add_child(gem_b)
-
-	var shrine_b: Button = _make_btn(I18n.t("shrine_btn"), Vector2(176.0, 58.0), Color(0.62, 0.42, 0.12), 16, _get_tex("res://assets/ui/crest_gold.png"))
-	shrine_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shrine_b.pressed.connect(func () -> void:
-		AudioManager.play_sfx("click")
-		_open_shrine_modal()
-	)
-	nav_hb.add_child(shrine_b)
-
-	var pat_ico: Texture2D = _get_tex("res://assets/ui/kr2_hourglass.png") if _get_tex("res://assets/ui/kr2_hourglass.png") != null else _get_tex("res://assets/sprites/loot/loot_rune.png")
-	var patrol_b: Button = _make_btn(I18n.t("patrol_btn"), Vector2(176.0, 58.0), Color(0.22, 0.56, 0.3), 16, pat_ico)
-	patrol_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	patrol_b.pressed.connect(func () -> void:
-		AudioManager.play_sfx("click")
-		_open_patrol_modal()
-	)
-	nav_hb.add_child(patrol_b)
-
-	var carn_b: Button = _make_btn(I18n.t("carnival_btn"), Vector2(176.0, 58.0), Color(0.68, 0.24, 0.18), 16, _get_tex("res://assets/ui/chest_open.png"))
-	carn_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	carn_b.pressed.connect(func () -> void:
-		AudioManager.play_sfx("click")
-		_open_carnival_modal()
-	)
-	nav_hb.add_child(carn_b)
+		cta_hb.add_child(res_btn)
+		if sel_cleared:
+			var end_mini: Button = _make_btn("❂", Vector2(48.0, 48.0), Color(0.76, 0.24, 0.18), 16)
+			end_mini.pressed.connect(func () -> void:
+				AudioManager.play_sfx("horn")
+				_enter_battle(sel_cap, true, false)
+			)
+			cta_hb.add_child(end_mini)
+	else:
+		var end_btn: Button = _make_btn(
+			I18n.t("direct_endless") if sel_cleared else I18n.t("direct_endless_locked"),
+			Vector2(138.0, 48.0),
+			Color(0.76, 0.24, 0.18) if sel_cleared else Color(0.2, 0.2, 0.2),
+			12
+		)
+		end_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end_btn.disabled = not sel_cleared
+		end_btn.pressed.connect(func () -> void:
+			AudioManager.play_sfx("horn")
+			_enter_battle(sel_cap, true, false)
+		)
+		cta_hb.add_child(end_btn)
 
 func _enter_battle(tier: int, direct_endless: bool, is_vault: bool) -> void:
 	_clear_modals()
@@ -895,148 +1452,150 @@ func _rebuild_battle_hud() -> void:
 	var sb_bot: int = int(sm["bottom"])
 
 	# =========================================================================
-	# 1. TOP-LEFT: Hanging Iron-Chained Oak & Curled Parchment Wave Signpost
-	#    + Skull Overflow Red Gauge + Coin Pouch Plaque + Soul/Hammer Plaque
+	# 1. TOP-CENTER: Cozy Emerald Storybook Ivory Ribbon (Single-Row Slim HUD)
+	#    Frees the entire top-left corner for maximum mobile battlefield view!
 	# =========================================================================
-	var tl_root: Control = Control.new()
-	tl_root.position = Vector2(float(sl), 0.0)
-	tl_root.size = Vector2(236.0, 210.0)
-	tl_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	battle_layer.add_child(tl_root)
+	var top_wrap: Control = Control.new()
+	top_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	top_wrap.offset_left = -324.0
+	top_wrap.offset_right = 324.0
+	top_wrap.offset_top = float(st_top + 4)
+	top_wrap.offset_bottom = float(st_top + 54)
+	top_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	battle_layer.add_child(top_wrap)
 
-	var chain_tex: Texture2D = _get_tex("res://assets/ui/kr_chain.png")
-	if chain_tex != null:
-		for cx_off in [34.0, 178.0]:
-			var ch_tr: TextureRect = _make_icon_rect(chain_tex, Vector2(14.0, float(st_top + 16)))
-			ch_tr.position = Vector2(cx_off, 0.0)
-			tl_root.add_child(ch_tr)
+	var rib_decor: StorybookLeafDecor = StorybookLeafDecor.new()
+	rib_decor.mode = "ribbon"
+	rib_decor.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rib_decor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_wrap.add_child(rib_decor)
 
-	var sign_vb: VBoxContainer = VBoxContainer.new()
-	sign_vb.position = Vector2(0.0, float(st_top + 6))
-	sign_vb.add_theme_constant_override("separation", 5)
-	sign_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tl_root.add_child(sign_vb)
+	var top_ribbon: PanelContainer = PanelContainer.new()
+	top_ribbon.position = Vector2(16.0, 2.0)
+	top_ribbon.size = Vector2(616.0, 46.0)
+	top_ribbon.add_theme_stylebox_override("panel", _make_ivory_ribbon_style(18, 4))
+	top_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_wrap.add_child(top_ribbon)
 
-	# Riveted Oak Wave Board with Curled Parchment Ribbon
-	var wave_board: PanelContainer = PanelContainer.new()
-	wave_board.custom_minimum_size = Vector2(236.0, 62.0)
-	wave_board.add_theme_stylebox_override("panel", _make_wood_dock_style(8, 6))
-	wave_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sign_vb.add_child(wave_board)
+	var top_hb: HBoxContainer = HBoxContainer.new()
+	top_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_hb.add_theme_constant_override("separation", 10)
+	top_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_ribbon.add_child(top_hb)
 
-	var wave_ribbon: PanelContainer = PanelContainer.new()
-	wave_ribbon.custom_minimum_size = Vector2(0.0, 48.0)
-	wave_ribbon.add_theme_stylebox_override("panel", _make_ribbon_style(16, 5))
-	wave_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wave_board.add_child(wave_ribbon)
+	# Wave badge
+	var wave_ico: Label = Label.new()
+	wave_ico.text = "⚑"
+	wave_ico.add_theme_font_size_override("font_size", 16)
+	wave_ico.add_theme_color_override("font_color", INK_GREEN)
+	wave_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_hb.add_child(wave_ico)
 
 	hud_wave_lbl = Label.new()
-	hud_wave_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_wave_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hud_wave_lbl.add_theme_font_size_override("font_size", 17)
+	hud_wave_lbl.add_theme_font_size_override("font_size", 15)
 	hud_wave_lbl.add_theme_color_override("font_color", INK_DARK)
-	wave_ribbon.add_child(hud_wave_lbl)
+	hud_wave_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_hb.add_child(hud_wave_lbl)
 
-	# Skull Monster-Cap Red Progress Plaque
-	var cap_row: Control = Control.new()
-	cap_row.custom_minimum_size = Vector2(212.0, 34.0)
+	var _add_top_sep := func () -> void:
+		var sep := ColorRect.new()
+		sep.custom_minimum_size = Vector2(1.5, 22.0)
+		sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sep.color = Color(0.76, 0.58, 0.28, 0.45)
+		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top_hb.add_child(sep)
+
+	_add_top_sep.call()
+
+	# Monster-cap coral bar with skull emblem
+	var cap_row: HBoxContainer = HBoxContainer.new()
+	cap_row.add_theme_constant_override("separation", 4)
+	cap_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	cap_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sign_vb.add_child(cap_row)
+	top_hb.add_child(cap_row)
 
-	var cap_frame: PanelContainer = PanelContainer.new()
-	cap_frame.position = Vector2(16.0, 2.0)
-	cap_frame.size = Vector2(190.0, 30.0)
-	cap_frame.add_theme_stylebox_override("panel", _make_wood_plaque_style(5, 4))
-	cap_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cap_row.add_child(cap_frame)
+	var skull_tex: Texture2D = _get_tex("res://assets/ui/kr_skull_badge.png")
+	if skull_tex != null:
+		cap_row.add_child(_make_icon_rect(skull_tex, Vector2(24.0, 24.0)))
+
+	var cap_box: Control = Control.new()
+	cap_box.custom_minimum_size = Vector2(114.0, 24.0)
+	cap_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cap_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap_row.add_child(cap_box)
 
 	hud_cap_bar = ProgressBar.new()
+	hud_cap_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_cap_bar.max_value = 100.0
 	hud_cap_bar.value = 0.0
 	hud_cap_bar.show_percentage = false
 	hud_cap_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_cap_bar.add_theme_stylebox_override("background", _make_style(Color(0.16, 0.08, 0.05, 0.92), Color(0.28, 0.15, 0.08), 7, 1, 0, 0))
-	hud_cap_bar.add_theme_stylebox_override("fill", _make_style(Color(0.84, 0.2, 0.16, 0.96), Color(1.0, 0.56, 0.42), 7, 1, 0, 0))
-	cap_frame.add_child(hud_cap_bar)
+	hud_cap_bar.add_theme_stylebox_override("background", _make_style(Color(0.30, 0.19, 0.11, 0.88), Color(0.76, 0.58, 0.28, 0.85), 11, 1, 0, 0))
+	hud_cap_bar.add_theme_stylebox_override("fill", _make_style(CORAL_RED, Color(1.0, 0.66, 0.52), 11, 1, 0, 0))
+	cap_box.add_child(hud_cap_bar)
 
 	hud_cap_lbl = Label.new()
-	hud_cap_lbl.position = Vector2(34.0, 2.0)
-	hud_cap_lbl.size = Vector2(142.0, 30.0)
+	hud_cap_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_cap_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_cap_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_outlined_label(hud_cap_lbl, 14, Color.WHITE, 3)
-	cap_row.add_child(hud_cap_lbl)
+	hud_cap_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_outlined_label(hud_cap_lbl, 13, Color.WHITE, 3)
+	cap_box.add_child(hud_cap_lbl)
 
 	hud_holy_lbl = Label.new()
-	hud_holy_lbl.position = Vector2(180.0, 2.0)
-	hud_holy_lbl.size = Vector2(28.0, 30.0)
-	hud_holy_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_holy_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_outlined_label(hud_holy_lbl, 14, Color(0.55, 0.98, 0.92), 3)
+	hud_holy_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_outlined_label(hud_holy_lbl, 14, Color(0.28, 0.78, 0.72), 2)
 	cap_row.add_child(hud_holy_lbl)
 
-	var skull_tex: Texture2D = _get_tex("res://assets/ui/kr_skull_badge.png")
-	if skull_tex != null:
-		var sk_ico: TextureRect = _make_icon_rect(skull_tex, Vector2(36.0, 36.0))
-		sk_ico.position = Vector2(0.0, -1.0)
-		cap_row.add_child(sk_ico)
+	_add_top_sep.call()
 
-	# Plump Coin Pouch Gold Plaque
-	var gold_row: Control = Control.new()
-	gold_row.custom_minimum_size = Vector2(196.0, 34.0)
-	gold_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sign_vb.add_child(gold_row)
-
-	var gold_plaque: PanelContainer = PanelContainer.new()
-	gold_plaque.position = Vector2(16.0, 1.0)
-	gold_plaque.size = Vector2(174.0, 32.0)
-	gold_plaque.add_theme_stylebox_override("panel", _make_wood_plaque_style(24, 3))
-	gold_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gold_row.add_child(gold_plaque)
-
-	hud_gold_lbl = Label.new()
-	hud_gold_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud_gold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_outlined_label(hud_gold_lbl, 15, GOLD_TEXT, 3)
-	gold_plaque.add_child(hud_gold_lbl)
+	# Gold counter
+	var gold_hb: HBoxContainer = HBoxContainer.new()
+	gold_hb.add_theme_constant_override("separation", 4)
+	gold_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	gold_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_hb.add_child(gold_hb)
 
 	var pouch_tex: Texture2D = _get_tex("res://assets/ui/kr_coin_pouch.png")
 	if pouch_tex != null:
-		var pc_ico: TextureRect = _make_icon_rect(pouch_tex, Vector2(36.0, 36.0))
-		pc_ico.position = Vector2(0.0, -2.0)
-		gold_row.add_child(pc_ico)
+		gold_hb.add_child(_make_icon_rect(pouch_tex, Vector2(24.0, 24.0)))
 
-	# Crystal Soul & Hammer Plaque
-	var soul_row: Control = Control.new()
-	soul_row.custom_minimum_size = Vector2(196.0, 32.0)
-	soul_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sign_vb.add_child(soul_row)
+	hud_gold_lbl = Label.new()
+	hud_gold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_gold_lbl.add_theme_font_size_override("font_size", 15)
+	hud_gold_lbl.add_theme_color_override("font_color", Color(0.56, 0.31, 0.04))
+	hud_gold_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gold_hb.add_child(hud_gold_lbl)
 
-	var soul_plaque: PanelContainer = PanelContainer.new()
-	soul_plaque.position = Vector2(16.0, 1.0)
-	soul_plaque.size = Vector2(174.0, 32.0)
-	soul_plaque.add_theme_stylebox_override("panel", _make_wood_plaque_style(22, 3))
-	soul_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	soul_row.add_child(soul_plaque)
+	_add_top_sep.call()
 
-	hud_soul_lbl = Label.new()
-	hud_soul_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud_soul_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_outlined_label(hud_soul_lbl, 14, Color(0.68, 0.94, 1.0), 3)
-	soul_plaque.add_child(hud_soul_lbl)
+	# Soul crystal & hammer counter
+	var soul_hb: HBoxContainer = HBoxContainer.new()
+	soul_hb.add_theme_constant_override("separation", 4)
+	soul_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	soul_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_hb.add_child(soul_hb)
 
 	var rune_tex: Texture2D = _get_tex("res://assets/sprites/loot/loot_rune.png")
 	if rune_tex != null:
-		var rn_ico: TextureRect = _make_icon_rect(rune_tex, Vector2(30.0, 30.0))
-		rn_ico.position = Vector2(3.0, 1.0)
-		soul_row.add_child(rn_ico)
+		soul_hb.add_child(_make_icon_rect(rune_tex, Vector2(22.0, 22.0)))
 
-	# Dynamic Combo / Endless Anomaly Pill (visible only when active)
+	hud_soul_lbl = Label.new()
+	hud_soul_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_soul_lbl.add_theme_font_size_override("font_size", 14)
+	hud_soul_lbl.add_theme_color_override("font_color", INK_BLUE)
+	hud_soul_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	soul_hb.add_child(hud_soul_lbl)
+
+	# Dynamic Combo / Endless Anomaly Pill (top-left below radar, hidden unless active)
 	hud_status_pill = PanelContainer.new()
-	hud_status_pill.add_theme_stylebox_override("panel", _make_wood_plaque_style(10, 4))
+	hud_status_pill.position = Vector2(float(sl), float(st_top + 56))
+	hud_status_pill.add_theme_stylebox_override("panel", _make_ivory_pill_style(12, 5, false))
 	hud_status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_status_pill.visible = false
-	sign_vb.add_child(hud_status_pill)
+	battle_layer.add_child(hud_status_pill)
 
 	var st_vb: VBoxContainer = VBoxContainer.new()
 	st_vb.add_theme_constant_override("separation", 2)
@@ -1044,27 +1603,29 @@ func _rebuild_battle_hud() -> void:
 	hud_status_pill.add_child(st_vb)
 
 	hud_combo_lbl = Label.new()
-	_style_outlined_label(hud_combo_lbl, 13, Color(1.0, 0.84, 0.3), 3)
+	hud_combo_lbl.add_theme_font_size_override("font_size", 13)
+	hud_combo_lbl.add_theme_color_override("font_color", Color(0.66, 0.34, 0.04))
 	st_vb.add_child(hud_combo_lbl)
 
 	hud_anomaly_lbl = Label.new()
-	_style_outlined_label(hud_anomaly_lbl, 12, Color(1.0, 0.66, 0.52), 3)
+	hud_anomaly_lbl.add_theme_font_size_override("font_size", 12)
+	hud_anomaly_lbl.add_theme_color_override("font_color", INK_RED)
 	st_vb.add_child(hud_anomaly_lbl)
 
 	# =========================================================================
-	# 2. TOP-RIGHT: 4 Chunky Iron-Riveted Oak Square Tactical Buttons
+	# 2. TOP-RIGHT: 4 Round Ivory & Gold Storybook Utility Buttons
 	# =========================================================================
 	var tr_hb: HBoxContainer = HBoxContainer.new()
 	tr_hb.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr_hb.offset_left = -float(sr + 256)
+	tr_hb.offset_left = -float(sr + 220)
 	tr_hb.offset_right = -float(sr)
-	tr_hb.offset_top = float(st_top + 4)
-	tr_hb.offset_bottom = float(st_top + 62)
+	tr_hb.offset_top = float(st_top + 6)
+	tr_hb.offset_bottom = float(st_top + 54)
 	tr_hb.alignment = BoxContainer.ALIGNMENT_END
-	tr_hb.add_theme_constant_override("separation", 8)
+	tr_hb.add_theme_constant_override("separation", 6)
 	battle_layer.add_child(tr_hb)
 
-	hud_zoom_btn = _make_btn("🔍\n88%", Vector2(58.0, 58.0), Color.WHITE, 12, null, true)
+	hud_zoom_btn = _make_ivory_round_btn("🔍\n115%", 48.0, 11)
 	hud_zoom_btn.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -5.0)
 		arena.cycle_zoom_preset()
@@ -1072,7 +1633,7 @@ func _rebuild_battle_hud() -> void:
 	)
 	tr_hb.add_child(hud_zoom_btn)
 
-	var dps_b: Button = _make_btn("📊", Vector2(58.0, 58.0), Color.WHITE, 20, null, true)
+	var dps_b: Button = _make_ivory_round_btn("📊", 48.0, 18)
 	dps_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -5.0)
 		dps_panel_open = not dps_panel_open
@@ -1081,7 +1642,7 @@ func _rebuild_battle_hud() -> void:
 	)
 	tr_hb.add_child(dps_b)
 
-	hud_speed_btn = _make_btn("⏩\n1.0x", Vector2(58.0, 58.0), Color.WHITE, 13, null, true)
+	hud_speed_btn = _make_ivory_round_btn("⏩\n1.0x", 48.0, 11)
 	hud_speed_btn.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -5.0)
 		if arena.game_speed < 1.4:
@@ -1094,18 +1655,18 @@ func _rebuild_battle_hud() -> void:
 	)
 	tr_hb.add_child(hud_speed_btn)
 
-	var menu_b: Button = _make_btn("⚙", Vector2(58.0, 58.0), Color.WHITE, 22, null, true)
+	var menu_b: Button = _make_ivory_round_btn("⚙", 48.0, 20)
 	menu_b.pressed.connect(_open_pause_modal)
 	tr_hb.add_child(menu_b)
 
-	# Top-Center Boss HP Heraldic Crimson Bar (only visible when a Boss is active)
+	# Top-Center Boss HP Crimson Bar (docked neatly below top ribbon when active)
 	hud_boss_wrap = PanelContainer.new()
 	hud_boss_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	hud_boss_wrap.offset_left = -210.0
 	hud_boss_wrap.offset_right = 210.0
-	hud_boss_wrap.offset_top = float(st_top + 6)
-	hud_boss_wrap.offset_bottom = float(st_top + 52)
-	hud_boss_wrap.add_theme_stylebox_override("panel", _make_wood_dock_style(8, 6))
+	hud_boss_wrap.offset_top = float(st_top + 58)
+	hud_boss_wrap.offset_bottom = float(st_top + 96)
+	hud_boss_wrap.add_theme_stylebox_override("panel", _make_ivory_ribbon_style(6, 5))
 	hud_boss_wrap.visible = false
 	battle_layer.add_child(hud_boss_wrap)
 
@@ -1117,14 +1678,14 @@ func _rebuild_battle_hud() -> void:
 	hud_boss_prog.max_value = 100.0
 	hud_boss_prog.value = 100.0
 	hud_boss_prog.show_percentage = false
-	hud_boss_prog.add_theme_stylebox_override("background", _make_style(Color(0.16, 0.08, 0.05, 0.95), Color(0.42, 0.24, 0.1), 7, 1, 0, 0))
-	hud_boss_prog.add_theme_stylebox_override("fill", _make_style(Color(0.84, 0.18, 0.16, 0.96), Color(1.0, 0.78, 0.32), 7, 1, 0, 0))
+	hud_boss_prog.add_theme_stylebox_override("background", _make_style(Color(0.24, 0.13, 0.08, 0.92), Color(0.64, 0.42, 0.18), 12, 1, 0, 0))
+	hud_boss_prog.add_theme_stylebox_override("fill", _make_style(CORAL_RED, Color(1.0, 0.80, 0.36), 12, 1, 0, 0))
 	boss_inner.add_child(hud_boss_prog)
 
 	hud_boss_btn = Button.new()
 	hud_boss_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_boss_btn.flat = true
-	hud_boss_btn.add_theme_font_size_override("font_size", 14)
+	hud_boss_btn.add_theme_font_size_override("font_size", 13)
 	hud_boss_btn.add_theme_color_override("font_color", Color.WHITE)
 	hud_boss_btn.add_theme_color_override("font_outline_color", OUTLINE_DARK)
 	hud_boss_btn.add_theme_constant_override("outline_size", 3)
@@ -1133,103 +1694,117 @@ func _rebuild_battle_hud() -> void:
 	)
 	boss_inner.add_child(hud_boss_btn)
 
-	# Aiming Parchment Banner
+	# Aiming Ivory Banner
 	hud_aim_banner = Label.new()
 	hud_aim_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	hud_aim_banner.offset_left = -220.0
 	hud_aim_banner.offset_right = 220.0
 	hud_aim_banner.offset_top = float(st_top + 58)
-	hud_aim_banner.offset_bottom = float(st_top + 102)
+	hud_aim_banner.offset_bottom = float(st_top + 100)
 	hud_aim_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_aim_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud_aim_banner.text = I18n.t("bullet_time_tip")
-	hud_aim_banner.add_theme_font_size_override("font_size", 16)
+	hud_aim_banner.add_theme_font_size_override("font_size", 15)
 	hud_aim_banner.add_theme_color_override("font_color", INK_DARK)
-	hud_aim_banner.add_theme_stylebox_override("normal", _make_ribbon_style(22, 6))
+	hud_aim_banner.add_theme_stylebox_override("normal", _make_ivory_ribbon_style(20, 6))
 	hud_aim_banner.visible = false
 	battle_layer.add_child(hud_aim_banner)
 
-	# Top-Right Collapsible Wood & Parchment DPS Scroll
+	# Top-Right Collapsible Storybook DPS Card
 	dps_panel = PanelContainer.new()
 	dps_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	dps_panel.offset_left = -float(sr + 296)
 	dps_panel.offset_right = -float(sr)
-	dps_panel.offset_top = float(st_top + 68)
-	dps_panel.offset_bottom = float(st_top + 344)
+	dps_panel.offset_top = float(st_top + 60)
+	dps_panel.offset_bottom = float(st_top + 332)
 	dps_panel.visible = dps_panel_open
-	dps_panel.add_theme_stylebox_override("panel", _make_wood_panel_style(12, 10))
+	dps_panel.add_theme_stylebox_override("panel", _make_storybook_panel(IVORY_BG, GOLD_TRIM, 18, 3, 10, 8, 8))
 	battle_layer.add_child(dps_panel)
 
 	# =========================================================================
-	# 3. BOTTOM-LEFT: Riveted Oak Hero Portrait + Glossy Spell Orbs + AUTO Gem
+	# 3. BOTTOM-CENTER FLOATING STORYBOOK DOCK (Plan E Signature Layout!)
+	#    Leaves bottom-left & bottom-right battlefield edges open and airy.
 	# =========================================================================
-	var bl_wrap: Control = Control.new()
-	bl_wrap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	bl_wrap.offset_left = float(sl)
-	bl_wrap.offset_right = float(sl + 448)
-	bl_wrap.offset_top = -float(sb_bot + 100)
-	bl_wrap.offset_bottom = -float(sb_bot)
-	bl_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	battle_layer.add_child(bl_wrap)
+	var dock_wrap: Control = Control.new()
+	dock_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	dock_wrap.offset_left = -258.0
+	dock_wrap.offset_right = 258.0
+	dock_wrap.offset_top = -float(sb_bot + 90)
+	dock_wrap.offset_bottom = -float(sb_bot + 2)
+	dock_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	battle_layer.add_child(dock_wrap)
 
-	# Oak Wood Plank Backing behind Hero & Spell Orbs (exact 方案二 bottom-left ledge!)
-	var bl_plank: PanelContainer = PanelContainer.new()
-	bl_plank.position = Vector2(0.0, 26.0)
-	bl_plank.size = Vector2(436.0, 74.0)
-	bl_plank.add_theme_stylebox_override("panel", _make_wood_dock_style(10, 6))
-	bl_plank.mouse_filter = Control.MOUSE_FILTER_PASS
-	bl_wrap.add_child(bl_plank)
+	# Ivory capsule dock backdrop (symmetrical between hero medallion & next-wave orb)
+	var dock_capsule: PanelContainer = PanelContainer.new()
+	dock_capsule.position = Vector2(18.0, 9.0)
+	dock_capsule.size = Vector2(466.0, 74.0)
+	dock_capsule.add_theme_stylebox_override("panel", _make_ivory_dock_style(14, 6))
+	dock_capsule.mouse_filter = Control.MOUSE_FILTER_PASS
+	dock_wrap.add_child(dock_capsule)
 
-	# Riveted Oak Hero Portrait Frame (projects slightly above plank!)
+	# Hand-painted emerald ivy vine accents hugging the dock
+	var dock_vines: StorybookLeafDecor = StorybookLeafDecor.new()
+	dock_vines.mode = "dock"
+	dock_vines.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dock_vines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_wrap.add_child(dock_vines)
+
+	# (A) Circular Ivy-Framed Hero Medallion (projects gracefully above left end)
 	var hero_box: Control = Control.new()
-	hero_box.position = Vector2(8.0, 4.0)
-	hero_box.size = Vector2(90.0, 90.0)
-	bl_wrap.add_child(hero_box)
+	hero_box.position = Vector2(2.0, 2.0)
+	hero_box.size = Vector2(84.0, 84.0)
+	dock_wrap.add_child(hero_box)
 
-	var hp_well: ColorRect = ColorRect.new()
-	hp_well.position = Vector2(10.0, 9.0)
-	hp_well.size = Vector2(70.0, 66.0)
-	hp_well.color = Color(0.11, 0.07, 0.04, 0.96)
-	hp_well.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hero_box.add_child(hp_well)
+	var hero_clip: PanelContainer = PanelContainer.new()
+	hero_clip.position = Vector2(6.0, 6.0)
+	hero_clip.size = Vector2(72.0, 72.0)
+	hero_clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	hero_clip.add_theme_stylebox_override("panel", _make_style(Color(0.18, 0.26, 0.16, 0.98), Color(0, 0, 0, 0), 36, 0, 0, 0))
+	hero_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_box.add_child(hero_clip)
 
 	var h_port_tex: Texture2D = _get_tex(str(GameData.HEROES[GameData.selected_hero]["portrait"]))
 	if h_port_tex != null:
-		var hp_tr: TextureRect = _make_icon_rect(h_port_tex, Vector2(68.0, 64.0))
-		hp_tr.position = Vector2(11.0, 10.0)
-		hero_box.add_child(hp_tr)
+		var hp_tr: TextureRect = TextureRect.new()
+		hp_tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hp_tr.texture = h_port_tex
+		hp_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hp_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		hp_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hero_clip.add_child(hp_tr)
 
-	var hf_tex: Texture2D = _get_tex("res://assets/ui/kr_hero_frame.png")
-	if hf_tex != null:
-		var hf_tr: TextureRect = _make_icon_rect(hf_tex, Vector2(90.0, 90.0))
-		hero_box.add_child(hf_tr)
+	var hero_ring: StorybookLeafDecor = StorybookLeafDecor.new()
+	hero_ring.mode = "hero_ring"
+	hero_ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hero_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_box.add_child(hero_ring)
 
 	var ult_track: ColorRect = ColorRect.new()
-	ult_track.position = Vector2(14.0, 75.0)
-	ult_track.size = Vector2(62.0, 8.0)
-	ult_track.color = Color(0.12, 0.07, 0.03, 0.96)
+	ult_track.position = Vector2(16.0, 68.0)
+	ult_track.size = Vector2(52.0, 7.0)
+	ult_track.color = Color(0.14, 0.10, 0.05, 0.92)
 	ult_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_box.add_child(ult_track)
 
 	hud_hero_ult_fill = ColorRect.new()
-	hud_hero_ult_fill.position = Vector2(15.0, 76.0)
-	hud_hero_ult_fill.size = Vector2(60.0, 6.0)
+	hud_hero_ult_fill.position = Vector2(17.0, 69.0)
+	hud_hero_ult_fill.size = Vector2(50.0, 5.0)
 	hud_hero_ult_fill.color = Color(0.32, 0.90, 0.28, 0.98)
 	hud_hero_ult_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_box.add_child(hud_hero_ult_fill)
 
 	hud_hero_lv_lbl = Label.new()
-	hud_hero_lv_lbl.position = Vector2(6.0, 4.0)
-	hud_hero_lv_lbl.size = Vector2(54.0, 22.0)
-	_style_outlined_label(hud_hero_lv_lbl, 13, GOLD_TEXT, 4)
+	hud_hero_lv_lbl.position = Vector2(2.0, 2.0)
+	hud_hero_lv_lbl.size = Vector2(50.0, 20.0)
+	_style_outlined_label(hud_hero_lv_lbl, 12, GOLD_TEXT, 4)
 	hero_box.add_child(hud_hero_lv_lbl)
 
 	hud_hero_cd_lbl = Label.new()
-	hud_hero_cd_lbl.position = Vector2(10.0, 30.0)
-	hud_hero_cd_lbl.size = Vector2(70.0, 28.0)
+	hud_hero_cd_lbl.position = Vector2(8.0, 26.0)
+	hud_hero_cd_lbl.size = Vector2(68.0, 28.0)
 	hud_hero_cd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_hero_cd_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_outlined_label(hud_hero_cd_lbl, 16, Color(1.0, 0.95, 0.72), 4)
+	_style_outlined_label(hud_hero_cd_lbl, 16, Color(1.0, 0.96, 0.78), 4)
 	hero_box.add_child(hud_hero_cd_lbl)
 
 	hud_hero_btn = Button.new()
@@ -1240,29 +1815,27 @@ func _rebuild_battle_hud() -> void:
 	)
 	hero_box.add_child(hud_hero_btn)
 
-	# Circular Sapphire Blizzard Spell Orb (drag-to-aim OR 1-tap smart cast)
+	# (B) 3 Luminous Round Spell Gems (Blizzard, Thunder, Overdrive)
 	hud_blizzard_orb = SpellOrbWidget.new()
-	hud_blizzard_orb.position = Vector2(108.0, 18.0)
-	hud_blizzard_orb.size = Vector2(74.0, 74.0)
+	hud_blizzard_orb.position = Vector2(94.0, 12.0)
+	hud_blizzard_orb.size = Vector2(68.0, 68.0)
 	hud_blizzard_orb.orb_tex = _get_tex("res://assets/ui/kr_orb_blizzard.png")
 	hud_blizzard_orb.gui_input.connect(func (ev: InputEvent) -> void:
 		_on_skill_btn_input(ev, "blizzard")
 	)
-	bl_wrap.add_child(hud_blizzard_orb)
+	dock_wrap.add_child(hud_blizzard_orb)
 
-	# Circular Golden Thunder Spell Orb
 	hud_thunder_orb = SpellOrbWidget.new()
-	hud_thunder_orb.position = Vector2(188.0, 18.0)
-	hud_thunder_orb.size = Vector2(74.0, 74.0)
+	hud_thunder_orb.position = Vector2(170.0, 12.0)
+	hud_thunder_orb.size = Vector2(68.0, 68.0)
 	hud_thunder_orb.orb_tex = _get_tex("res://assets/ui/kr_orb_thunder.png")
 	hud_thunder_orb.gui_input.connect(func (ev: InputEvent) -> void:
 		_on_skill_btn_input(ev, "thunder")
 	)
-	bl_wrap.add_child(hud_thunder_orb)
+	dock_wrap.add_child(hud_thunder_orb)
 
-	# Circular Violet Soul Overdrive Orb (3◈)
 	hud_overdrive_orb = SpellOrbWidget.new()
-	hud_overdrive_orb.position = Vector2(268.0, 26.0)
+	hud_overdrive_orb.position = Vector2(246.0, 15.0)
 	hud_overdrive_orb.size = Vector2(62.0, 62.0)
 	hud_overdrive_orb.orb_tex = _get_tex("res://assets/ui/kr_orb_overdrive.png")
 	hud_overdrive_orb.badge_txt = "3◈"
@@ -1272,108 +1845,89 @@ func _rebuild_battle_hud() -> void:
 			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 				arena.trigger_soul_overdrive()
 	)
-	bl_wrap.add_child(hud_overdrive_orb)
+	dock_wrap.add_child(hud_overdrive_orb)
 
-	# Glossy Emerald Gem AUTO Pill Toggle (exact 方案二 AUTO switch!)
-	hud_auto_combat_btn = _make_btn("AUTO ●", Vector2(92.0, 48.0), Color(0.22, 0.62, 0.28), 13)
-	hud_auto_combat_btn.position = Vector2(336.0, 39.0)
-	hud_auto_combat_btn.size = Vector2(92.0, 48.0)
-	hud_auto_combat_btn.pressed.connect(func () -> void:
-		AudioManager.play_sfx("click")
-		arena.auto_combat = not arena.auto_combat
-		_show_toast(I18n.t("auto_combat_toast_on" if arena.auto_combat else "auto_combat_toast_off"))
-		_refresh_battle_hud()
+	# Delicate gold vertical divider between spells & tactical actions
+	var dock_sep: ColorRect = ColorRect.new()
+	dock_sep.position = Vector2(317.0, 22.0)
+	dock_sep.size = Vector2(2.0, 46.0)
+	dock_sep.color = Color(0.76, 0.58, 0.28, 0.42)
+	dock_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_wrap.add_child(dock_sep)
+
+	# (C) Glossy Emerald Quick-Upgrade Gem Medallion
+	var upg_box: Control = Control.new()
+	upg_box.position = Vector2(328.0, 10.0)
+	upg_box.size = Vector2(72.0, 72.0)
+	dock_wrap.add_child(upg_box)
+
+	var upg_bg: PanelContainer = PanelContainer.new()
+	upg_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	upg_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	upg_bg.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	upg_bg.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.20, 0.66, 0.30, 0.98), Color(0.88, 0.72, 0.28), 36, 3, 0, 0, 5))
+	upg_box.add_child(upg_bg)
+
+	var up_tex: Texture2D = _get_tex("res://assets/ui/kr_upgrade_plaque.png")
+	if up_tex != null:
+		var up_tr: TextureRect = _make_icon_rect(up_tex, Vector2(54.0, 54.0))
+		up_tr.position = Vector2(9.0, 0.0)
+		upg_bg.add_child(up_tr)
+
+	var upg_rim: PanelContainer = PanelContainer.new()
+	upg_rim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	upg_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	upg_rim.add_theme_stylebox_override("panel", _make_style(Color(0, 0, 0, 0), Color(0.90, 0.74, 0.30), 36, 3, 0, 0))
+	upg_box.add_child(upg_rim)
+
+	hud_quick_label = Label.new()
+	hud_quick_label.position = Vector2(2.0, 44.0)
+	hud_quick_label.size = Vector2(68.0, 24.0)
+	hud_quick_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_quick_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style_outlined_label(hud_quick_label, 14, CREAM_TEXT, 4)
+	upg_box.add_child(hud_quick_label)
+
+	hud_quick_btn = Button.new()
+	hud_quick_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_quick_btn.flat = true
+	hud_quick_btn.button_down.connect(func () -> void:
+		_quick_pressed = _quick_quote
 	)
-	bl_wrap.add_child(hud_auto_combat_btn)
-
-	# =========================================================================
-	# 4. BOTTOM-RIGHT: Bounty/Auto Badges + Crimson Crossed-Swords Wave Shield
-	#    + Emerald Warhammer Quick-Upgrade Plaque (exact 方案二 cluster!)
-	# =========================================================================
-	var br_wrap: Control = Control.new()
-	br_wrap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	br_wrap.offset_left = -float(sr + 366)
-	br_wrap.offset_right = -float(sr)
-	br_wrap.offset_top = -float(sb_bot + 114)
-	br_wrap.offset_bottom = -float(sb_bot)
-	br_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	battle_layer.add_child(br_wrap)
-
-	gate_row = HBoxContainer.new()
-	gate_row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	gate_row.offset_left = -130.0
-	gate_row.offset_right = 196.0
-	gate_row.offset_top = -float(sb_bot + 71)
-	gate_row.offset_bottom = -float(sb_bot + 7)
-	gate_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gate_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	gate_row.add_theme_constant_override("separation", 4)
-	battle_layer.add_child(gate_row)
-	scout_panel = PanelContainer.new()
-	scout_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scout_panel.position = Vector2(0, -54)
-	scout_panel.size = Vector2(366, 52)
-	# A 34 px nine-slice on a 52 px plank previously obscured the first
-	# line. Keep a dark, quiet backdrop for the threat icons and counts.
-	scout_panel.add_theme_stylebox_override("panel", _make_style(Color("2b1c13ed"), Color("ad8853"), 8, 2, 6, 2))
-	br_wrap.add_child(scout_panel)
-	scout_row = HBoxContainer.new()
-	scout_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scout_row.add_theme_constant_override("separation", 2)
-	scout_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	scout_panel.add_child(scout_row)
-	scout_wave = -1
-
-	var br_plank: PanelContainer = PanelContainer.new()
-	br_plank.position = Vector2(0.0, 40.0)
-	br_plank.size = Vector2(366.0, 74.0)
-	br_plank.add_theme_stylebox_override("panel", _make_wood_dock_style(10, 6))
-	br_plank.mouse_filter = Control.MOUSE_FILTER_PASS
-	br_wrap.add_child(br_plank)
-
-	# Bounty Boss / Vault Early Settle Button
-	hud_bounty_btn = _make_btn(I18n.t("bounty_short"), Vector2(70.0, 50.0), Color(0.62, 0.42, 0.12), 13)
-	hud_bounty_btn.position = Vector2(10.0, 52.0)
-	hud_bounty_btn.size = Vector2(72.0, 50.0)
-	hud_bounty_btn.pressed.connect(func () -> void:
-		if arena.vault_mode:
-			arena.settle_vault_now()
+	hud_quick_btn.pressed.connect(func () -> void:
+		if _quick_pressed != arena.quick_upgrade_offer():
+			_show_toast(I18n.t("quick_change"))
 		else:
-			arena.summon_bounty_boss()
+			arena.quick_upgrade_cheapest(_quick_pressed)
 	)
-	br_wrap.add_child(hud_bounty_btn)
+	upg_box.add_child(hud_quick_btn)
 
-	# Auto-Wave Toggle Button
-	hud_auto_btn = _make_btn(I18n.t("auto_wave_short_off"), Vector2(68.0, 50.0), Color(0.32, 0.24, 0.16), 13)
-	hud_auto_btn.position = Vector2(86.0, 52.0)
-	hud_auto_btn.size = Vector2(68.0, 50.0)
-	hud_auto_btn.pressed.connect(func () -> void:
-		AudioManager.play_sfx("click")
-		arena.auto_wave = not arena.auto_wave
-		if arena.auto_wave and arena.frost_gate >= 0:
-			arena.frost_gate = -1
-			_show_toast(I18n.t("ward_clear"))
-		_refresh_battle_hud()
-	)
-	br_wrap.add_child(hud_auto_btn)
-
-	# Heroic Crimson & Gold Crossed-Swords Shield (NEXT WAVE)
+	# (D) Prominent Crimson-Gold Next Wave Medallion (projects gracefully on right end)
 	var shield_box: Control = Control.new()
-	shield_box.position = Vector2(158.0, 4.0)
-	shield_box.size = Vector2(108.0, 108.0)
-	br_wrap.add_child(shield_box)
+	shield_box.position = Vector2(410.0, 0.0)
+	shield_box.size = Vector2(88.0, 88.0)
+	dock_wrap.add_child(shield_box)
+
+	var sh_bg: PanelContainer = PanelContainer.new()
+	sh_bg.position = Vector2(2.0, 2.0)
+	sh_bg.size = Vector2(84.0, 84.0)
+	sh_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sh_bg.add_theme_stylebox_override("panel", _make_storybook_panel(CORAL_RED, Color(0.94, 0.78, 0.34), 42, 4, 0, 0, 7))
+	shield_box.add_child(sh_bg)
 
 	var sh_tex: Texture2D = _get_tex("res://assets/ui/kr_shield_wave.png")
-	var sh_tr: TextureRect = _make_icon_rect(sh_tex, Vector2(108.0, 108.0))
-	shield_box.add_child(sh_tr)
+	if sh_tex != null:
+		var sh_tr: TextureRect = _make_icon_rect(sh_tex, Vector2(56.0, 56.0))
+		sh_tr.position = Vector2(16.0, 4.0)
+		shield_box.add_child(sh_tr)
 
 	hud_shield_lbl = Label.new()
-	hud_shield_lbl.position = Vector2(6.0, 62.0)
-	hud_shield_lbl.size = Vector2(96.0, 34.0)
+	hud_shield_lbl.position = Vector2(4.0, 50.0)
+	hud_shield_lbl.size = Vector2(80.0, 32.0)
 	hud_shield_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_shield_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud_shield_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_style_outlined_label(hud_shield_lbl, 13, Color(1.0, 0.96, 0.82), 4)
+	_style_outlined_label(hud_shield_lbl, 12, Color(1.0, 0.97, 0.86), 4)
 	shield_box.add_child(hud_shield_lbl)
 
 	hud_next_wave_btn = Button.new()
@@ -1384,52 +1938,102 @@ func _rebuild_battle_hud() -> void:
 	)
 	shield_box.add_child(hud_next_wave_btn)
 
-	# Gold-Framed Glossy Emerald Warhammer Plaque (QUICK UPGRADE)
-	var upg_box: Control = Control.new()
-	upg_box.position = Vector2(268.0, 14.0)
-	upg_box.size = Vector2(92.0, 96.0)
-	br_wrap.add_child(upg_box)
+	# =========================================================================
+	# 4. FLOATING MINI-PILLS ABOVE DOCK + SIDE UTILITY CLUSTERS
+	#    Non-overlapping across 1280x720, 800x360, and 640x360 viewports.
+	# =========================================================================
+	# Wave Enemy Forecast Ivory Capsule (above left-center of dock, <= 366px wide)
+	scout_panel = PanelContainer.new()
+	scout_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	scout_panel.offset_left = -254.0
+	scout_panel.offset_right = 98.0
+	scout_panel.offset_top = -float(sb_bot + 144)
+	scout_panel.offset_bottom = -float(sb_bot + 94)
+	scout_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scout_panel.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.98, 0.94, 0.85, 0.93), GOLD_TRIM, 16, 2, 8, 2, 4))
+	battle_layer.add_child(scout_panel)
 
-	var up_tex: Texture2D = _get_tex("res://assets/ui/kr_upgrade_plaque.png")
-	var up_tr: TextureRect = _make_icon_rect(up_tex, Vector2(92.0, 96.0))
-	upg_box.add_child(up_tr)
+	scout_row = HBoxContainer.new()
+	scout_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scout_row.add_theme_constant_override("separation", 2)
+	scout_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	scout_panel.add_child(scout_row)
+	scout_wave = -1
 
-	hud_quick_label = Label.new()
-	hud_quick_label.position = Vector2(4.0, 60.0)
-	hud_quick_label.size = Vector2(84.0, 26.0)
-	hud_quick_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud_quick_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_outlined_label(hud_quick_label, 15, CREAM_TEXT, 4)
-	upg_box.add_child(hud_quick_label)
-
-	# Leave the tower pads above the dock unobstructed. This caption fits the
-	# unused space between the scout and the bounty/auto controls.
+	# Quick-Upgrade Target Pill (above emerald upgrade button, clear of scout_panel)
 	hud_quick_target = Label.new()
-	hud_quick_target.position = Vector2(1, 5)
-	hud_quick_target.size = Vector2(156, 32)
+	hud_quick_target.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hud_quick_target.offset_left = 104.0
+	hud_quick_target.offset_right = 264.0
+	hud_quick_target.offset_top = -float(sb_bot + 128)
+	hud_quick_target.offset_bottom = -float(sb_bot + 96)
 	hud_quick_target.clip_text = true
 	hud_quick_target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_quick_target.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud_quick_target.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_style_outlined_label(hud_quick_target, 14, Color("8bffdf"), 2)
-	hud_quick_target.add_theme_stylebox_override("normal", _make_style(Color("202c2ae8"), Color("80b7a1"), 8, 1, 3, 1))
-	br_wrap.add_child(hud_quick_target)
+	_style_outlined_label(hud_quick_target, 13, CREAM_TEXT, 2)
+	hud_quick_target.add_theme_stylebox_override("normal", _make_ivory_pill_style(4, 2, true))
+	battle_layer.add_child(hud_quick_target)
 
-	hud_quick_btn = Button.new()
-	hud_quick_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hud_quick_btn.flat = true
-	hud_quick_btn.button_down.connect(func () -> void:
-		_quick_pressed = _quick_quote
+	# Bottom-Left Prep-Only Frost Gate Planning Row (hides during active waves)
+	gate_row = HBoxContainer.new()
+	gate_row.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	gate_row.offset_left = float(sl)
+	gate_row.offset_right = float(sl + 324)
+	gate_row.offset_top = -float(sb_bot + 62)
+	gate_row.offset_bottom = -float(sb_bot + 6)
+	gate_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gate_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	gate_row.add_theme_constant_override("separation", 4)
+	battle_layer.add_child(gate_row)
+
+	# Bottom-Right Compact Storybook Toggle Pills (AUTO Combat, Auto-Wave, XP Boss, Bounty)
+	var br_pills: HBoxContainer = HBoxContainer.new()
+	br_pills.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	br_pills.offset_left = -float(sr + 312)
+	br_pills.offset_right = -float(sr)
+	br_pills.offset_top = -float(sb_bot + 56)
+	br_pills.offset_bottom = -float(sb_bot + 8)
+	br_pills.alignment = BoxContainer.ALIGNMENT_END
+	br_pills.add_theme_constant_override("separation", 5)
+	br_pills.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	battle_layer.add_child(br_pills)
+
+	hud_auto_combat_btn = _make_btn("AUTO ●", Vector2(76.0, 48.0), Color(0.22, 0.62, 0.28), 12)
+	hud_auto_combat_btn.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click")
+		arena.auto_combat = not arena.auto_combat
+		_show_toast(I18n.t("auto_combat_toast_on" if arena.auto_combat else "auto_combat_toast_off"))
+		_refresh_battle_hud()
 	)
-	hud_quick_btn.pressed.connect(func () -> void:
-		# Kills between press and release can change the weighted winner.
-		# Do not redirect a live tap to a different (possibly dearer) tower.
-		if _quick_pressed != arena.quick_upgrade_offer():
-			_show_toast(I18n.t("quick_change"))
+	br_pills.add_child(hud_auto_combat_btn)
+
+	hud_auto_btn = _make_btn(I18n.t("auto_wave_short_off"), Vector2(68.0, 48.0), Color(0.32, 0.24, 0.16), 12)
+	hud_auto_btn.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click")
+		arena.auto_wave = not arena.auto_wave
+		if arena.auto_wave and arena.frost_gate >= 0:
+			arena.frost_gate = -1
+			_show_toast(I18n.t("ward_clear"))
+		_refresh_battle_hud()
+	)
+	br_pills.add_child(hud_auto_btn)
+
+	hud_xp_btn = _make_btn(I18n.t("xp_boss_short"), Vector2(72.0, 48.0), Color(0.20, 0.54, 0.78), 12)
+	hud_xp_btn.pressed.connect(func () -> void:
+		arena.summon_xp_boss()
+	)
+	br_pills.add_child(hud_xp_btn)
+
+	hud_bounty_btn = _make_btn(I18n.t("bounty_short"), Vector2(72.0, 48.0), Color(0.68, 0.46, 0.14), 12)
+	hud_bounty_btn.pressed.connect(func () -> void:
+		if arena.vault_mode:
+			arena.settle_vault_now()
 		else:
-			arena.quick_upgrade_cheapest(_quick_pressed)
+			arena.summon_bounty_boss()
 	)
-	upg_box.add_child(hud_quick_btn)
+	br_pills.add_child(hud_bounty_btn)
+
 	_refresh_quick_offer()
 
 func _refresh_quick_offer() -> void:
@@ -1461,7 +2065,14 @@ func _refresh_quick_offer() -> void:
 		if font.get_string_size(offer, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x <= 148:
 			break
 	hud_quick_target.text = offer
-	hud_quick_target.add_theme_color_override("font_color", Color("8bffdf") if active else CREAM_TEXT)
+	hud_quick_target.add_theme_stylebox_override("normal", _make_ivory_pill_style(4, 2, active))
+	if active:
+		hud_quick_target.add_theme_color_override("font_color", CREAM_TEXT)
+		hud_quick_target.add_theme_color_override("font_outline_color", OUTLINE_DARK)
+		hud_quick_target.add_theme_constant_override("outline_size", 2)
+	else:
+		hud_quick_target.add_theme_color_override("font_color", INK_MID)
+		hud_quick_target.add_theme_constant_override("outline_size", 0)
 	hud_quick_label.text = I18n.t("quick_path") if q.kind == "choice" else "%dG" % q.cost
 
 # Once a finger leaves the tap slop it can never silently become a smart
@@ -1528,9 +2139,9 @@ func _process(_delta: float) -> void:
 func frost_gate_clear_view() -> Rect2:
 	var margins := _get_safe_margins()
 	var left := float(margins["left"]) + 16.0
-	var top := float(margins["top"]) + 72.0
+	var top := float(margins["top"]) + 60.0
 	var right := get_viewport_rect().end.x - float(margins["right"]) - 16.0
-	# The scout plaque sits above both bottom docks. Use its real top edge
+	# The scout plaque sits above the centered floating dock. Use its real top edge
 	# rather than guessing by viewport size; keep a gap around pad hit areas.
 	var bottom := scout_panel.get_global_rect().position.y - 10.0
 	return Rect2(Vector2(left, top), Vector2(maxf(1.0, right - left), maxf(1.0, bottom - top)))
@@ -1550,7 +2161,7 @@ func _build_gates(forecast: Dictionary) -> void:
 	var names := [["gate_only"], ["gate_west", "gate_east"], ["gate_west", "gate_mid", "gate_boss"]]
 	for gate: int in forecast.gates:
 		var text := I18n.t(names[arena.chapter_tier][gate]) + "\n×" + str(forecast.gates[gate])
-		var button := _make_btn(text, Vector2(72, 62), Color("317fad"), 13)
+		var button := _make_btn(text, Vector2(68, 52), Color("317fad"), 12)
 		button.set_meta("gate", gate)
 		button.set_meta("name", text)
 		button.pressed.connect(func () -> void:
@@ -1586,7 +2197,8 @@ func _refresh_scout() -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.text = I18n.tf("scout_fmt", [forecast.wave, forecast.total]) + "\n" + I18n.tf("scout_traits", [forecast.air, forecast.elite])
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_style_outlined_label(label, 13, GOLD_TEXT, 2)
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", INK_DARK)
 	scout_row.add_child(label)
 	for id in forecast.counts:
 		var meta: Dictionary = GameData.ENEMIES[id]
@@ -1676,7 +2288,7 @@ func _refresh_live_counters() -> void:
 		hud_hero_lv_lbl.text = "Lv.%d" % int(arena.hero["lv"])
 	if hud_hero_ult_fill != null:
 		var uratio: float = clampf(1.0 - ucd / umax, 0.0, 1.0)
-		hud_hero_ult_fill.size = Vector2(60.0 * uratio, 6.0)
+		hud_hero_ult_fill.size = Vector2(50.0 * uratio, 5.0)
 		hud_hero_ult_fill.color = Color(1.0, 0.84, 0.26, 0.98) if uratio >= 0.999 else Color(0.32, 0.90, 0.28, 0.98)
 	if hud_hero_cd_lbl != null:
 		hud_hero_cd_lbl.text = ("%ds" % maxi(1, int(ceil(ucd)))) if ucd > 0.0 else ""
@@ -1695,6 +2307,21 @@ func _refresh_live_counters() -> void:
 
 	if hud_zoom_btn != null:
 		hud_zoom_btn.text = "🔍\n%d%%" % int(round(arena.cam_zoom * 100.0))
+
+	if hud_xp_btn != null:
+		hud_xp_btn.visible = not arena.vault_mode
+		if arena.xp_boss_used_this_wave:
+			hud_xp_btn.text = I18n.t("xp_boss_done_short")
+			hud_xp_btn.disabled = true
+		elif not arena.in_wave:
+			hud_xp_btn.text = I18n.t("xp_boss_short")
+			hud_xp_btn.disabled = true
+		elif arena.xp_boss_cd > 0.0:
+			hud_xp_btn.text = "★ %ds" % int(ceil(arena.xp_boss_cd))
+			hud_xp_btn.disabled = true
+		else:
+			hud_xp_btn.text = I18n.t("xp_boss_short")
+			hud_xp_btn.disabled = false
 
 	if hud_bounty_btn != null:
 		if arena.vault_mode:
@@ -1741,14 +2368,10 @@ func _refresh_battle_hud() -> void:
 		hud_zoom_btn.text = "🔍\n%d%%" % int(round(arena.cam_zoom * 100.0))
 	if hud_auto_btn != null:
 		hud_auto_btn.text = I18n.t("auto_wave_short_on" if arena.auto_wave else "auto_wave_short_off")
-		var aw_tex: String = "res://assets/ui/kr_btn_green.png" if arena.auto_wave else "res://assets/ui/kr_btn_wood.png"
-		hud_auto_btn.add_theme_stylebox_override("normal", _make_tex_style(aw_tex, 24, 6, 5))
-		hud_auto_btn.add_theme_stylebox_override("hover", _make_tex_style(aw_tex, 24, 6, 5, Color(1.08, 1.08, 1.04)))
+		_apply_toggle_pill_style(hud_auto_btn, arena.auto_wave)
 	if hud_auto_combat_btn != null:
 		hud_auto_combat_btn.text = "AUTO ●" if arena.auto_combat else "AUTO ○"
-		var ac_tex: String = "res://assets/ui/kr_btn_green.png" if arena.auto_combat else "res://assets/ui/kr_btn_wood.png"
-		hud_auto_combat_btn.add_theme_stylebox_override("normal", _make_tex_style(ac_tex, 24, 10, 6))
-		hud_auto_combat_btn.add_theme_stylebox_override("hover", _make_tex_style(ac_tex, 24, 10, 6, Color(1.08, 1.08, 1.04)))
+		_apply_toggle_pill_style(hud_auto_combat_btn, arena.auto_combat)
 	if arena.active_anomaly != "":
 		hud_anomaly_lbl.text = I18n.t("anom_" + arena.active_anomaly)
 	else:
@@ -2355,7 +2978,7 @@ func _create_modal_card(title_txt: String, card_sz: Vector2 = Vector2(980.0, 560
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim: ColorRect = ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.08, 0.05, 0.02, 0.68)
+	dim.color = Color(0.08, 0.13, 0.07, 0.52)
 	if dismiss_on_outside:
 		dim.gui_input.connect(func (ev: InputEvent) -> void:
 			if ev is InputEventMouseButton:
@@ -2611,7 +3234,7 @@ func _open_pause_modal() -> void:
 		else:
 			wave_str = I18n.tf("wave_fmt", [arena.wave])
 
-	var zoom_pct: int = int(round((arena.cam_zoom if arena != null else 1.0) * 100.0))
+	var zoom_pct: int = int(round((arena.cam_zoom if arena != null else 1.15) * 100.0))
 	var relic_cnt: int = _count_battle_relics()
 	var mut_cnt: int = GameData.active_mutators.size()
 
@@ -4290,6 +4913,8 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 		traits.append([I18n.t("trait_boss"), Color(0.76, 0.16, 0.16)])
 	if bool(sel_em.get("bounty_boss", false)):
 		traits.append([I18n.t("trait_bounty"), Color(0.72, 0.44, 0.08)])
+	if bool(sel_em.get("xp_boss", false)):
+		traits.append([I18n.t("trait_xp_boss"), Color(0.16, 0.50, 0.72)])
 	if bool(sel_em.get("flying", false)):
 		traits.append([I18n.t("trait_flying"), Color(0.16, 0.44, 0.76)])
 	if float(sel_em.get("regen", 0.0)) > 0.0:

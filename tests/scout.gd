@@ -300,14 +300,24 @@ func _test_gates(game, a: Arena) -> void:
 		game._show_lobby()
 		await get_tree().process_frame
 		await get_tree().process_frame
-		var campaign: Array[Button] = []
+		var nodes: Array[Button] = []
 		for button in game.lobby_layer.find_children("*", "Button", true, false):
-			if button.text.contains(I18n.t("start_campaign")):
-				campaign.append(button)
-		check(campaign.size() == 3, "campaign count")
-		if campaign.size() != 3:
+			if button.has_meta("chapter_node"):
+				nodes.append(button)
+		check(nodes.size() == GameData.CHAPTERS.size(), "chapter node count")
+		if nodes.size() <= tier:
 			return
-		_tap(campaign[tier])
+		_tap(nodes[tier])
+		await get_tree().process_frame
+		var start_btn: Button = null
+		for button in game.lobby_layer.find_children("*", "Button", true, false):
+			if button.text.contains(I18n.t("start_campaign")) and not button.disabled:
+				start_btn = button
+				break
+		check(start_btn != null, "campaign start button")
+		if start_btn == null:
+			return
+		_tap(start_btn)
 		await get_tree().process_frame
 		check(game.battle_layer.visible and a.chapter_tier == tier, "chapter button %d" % tier)
 		if not game.battle_layer.visible:

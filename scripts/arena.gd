@@ -14,7 +14,7 @@ var world_w: float = 1280.0
 var world_h: float = 720.0
 var cam_x: float = 0.0
 var cam_center: Vector2 = Vector2(640.0, 360.0)
-var cam_zoom: float = 0.88
+var cam_zoom: float = 1.15
 
 var wave: int = 0
 var in_wave: bool = false
@@ -50,6 +50,8 @@ var holy_grace_ready: bool = true
 var soul_overdrive_timer: float = 0.0
 var bounty_cd: float = 0.0
 var bounty_used_this_wave: bool = false
+var xp_boss_cd: float = 0.0
+var xp_boss_used_this_wave: bool = false
 const SKILL_RADII := {"blizzard": 185.0, "thunder": 165.0}
 const THAW_REACH := 40.0
 var skill_cds: Dictionary = {"blizzard": 0.0, "thunder": 0.0}
@@ -118,7 +120,7 @@ var _tap_start_pos: Vector2 = Vector2.ZERO
 var _tap_max_drift: float = 0.0
 var _pan_anchor_world: Vector2 = Vector2.ZERO
 var _pinch_start_dist: float = 100.0
-var _pinch_start_zoom: float = 0.88
+var _pinch_start_zoom: float = 1.15
 var _pinch_anchor_world: Vector2 = Vector2.ZERO
 var _radar_scrub_touch: int = -99
 var _boss_alert_rect: Rect2 = Rect2()
@@ -163,7 +165,7 @@ func get_fit_zoom() -> float:
 	return clampf(minf(fit_w, fit_h), get_min_zoom(), 0.90)
 
 func get_default_zoom() -> float:
-	return 0.88 if chapter_tier == 0 else 0.86
+	return 1.15
 
 func get_max_zoom() -> float:
 	return 2.25
@@ -230,7 +232,7 @@ func cycle_zoom_preset() -> void:
 	var center_scr: Vector2 = Vector2(_vp_w() * 0.5, _vp_h() * 0.5)
 	var target_z: float = std_z
 	var toast_key: String = "zoom_std_toast"
-	if cam_zoom >= 1.12:
+	if cam_zoom >= (std_z + close_z) * 0.5:
 		target_z = fit_z
 		toast_key = "zoom_fit_toast"
 		cam_center = Vector2(world_w, world_h) * 0.5
@@ -293,6 +295,8 @@ func start_battle(tier: int, direct_endless: bool = false, is_vault: bool = fals
 	soul_overdrive_timer = 0.0
 	bounty_cd = 0.0
 	bounty_used_this_wave = false
+	xp_boss_cd = 0.0
+	xp_boss_used_this_wave = false
 	combo_count = 0
 	combo_timer = 0.0
 	skill_cds = {"blizzard": 0.0, "thunder": 0.0}
@@ -574,6 +578,9 @@ func overlap_gold(forced: bool = false) -> int:
 func can_summon_bounty() -> bool:
 	return in_wave and not vault_mode and not bounty_used_this_wave and bounty_cd <= 0.0
 
+func can_summon_xp_boss() -> bool:
+	return in_wave and not vault_mode and not xp_boss_used_this_wave and xp_boss_cd <= 0.0
+
 func can_plan_gate() -> bool:
 	return not in_wave and not auto_wave and not vault_mode and (wave < 30 or endless_mode)
 
@@ -635,6 +642,7 @@ func launch_next_wave(forced_overtime: bool = false) -> void:
 	wave += 1
 	in_wave = true
 	bounty_used_this_wave = false
+	xp_boss_used_this_wave = false
 	if wave > 30:
 		endless_mode = true
 		_update_abyss_anomaly(wave)
@@ -727,6 +735,17 @@ func summon_bounty_boss() -> bool:
 	hud_dirty.emit()
 	return true
 
+func summon_xp_boss() -> bool:
+	if not can_summon_xp_boss():
+		return false
+	xp_boss_used_this_wave = true
+	xp_boss_cd = 18.0
+	_spawn_enemy({"id": "xp_sage", "boss": true, "loop": 0, "xp_boss": true})
+	AudioManager.play_sfx("aura", -2.0)
+	toast_requested.emit(I18n.t("xp_boss_summon_toast"), Color(0.45, 0.94, 1.0))
+	hud_dirty.emit()
+	return true
+
 func _spawn_enemy(spec: Dictionary) -> void:
 	var eid: String = str(spec.get("id", "ghoul"))
 	var meta: Dictionary = GameData.ENEMIES.get(eid, GameData.ENEMIES["ghoul"])
@@ -794,6 +813,7 @@ func _spawn_enemy(spec: Dictionary) -> void:
 		"evasion": float(meta.get("evasion", 0.0)),
 		"boss": is_boss,
 		"bounty_boss": (bool(meta.get("bounty_boss", false)) or bool(spec.get("bounty", false))) and not is_vault_mob,
+		"xp_boss": (bool(meta.get("xp_boss", false)) or bool(spec.get("xp_boss", false))) and not is_vault_mob,
 		"elite": is_elite,
 		"dual_affix": dual_affix,
 		"slow_pct": 0.0,
@@ -844,6 +864,8 @@ func _update_timers(dt: float) -> void:
 		soul_overdrive_timer = maxf(0.0, soul_overdrive_timer - dt)
 	if bounty_cd > 0.0:
 		bounty_cd = maxf(0.0, bounty_cd - dt)
+	if xp_boss_cd > 0.0:
+		xp_boss_cd = maxf(0.0, xp_boss_cd - dt)
 	if combo_timer > 0.0:
 		combo_timer = maxf(0.0, combo_timer - dt)
 		if combo_timer <= 0.0:
@@ -1959,23 +1981,38 @@ func _on_enemy_killed(en: Dictionary) -> void:
 		vault_gold_earned += gain_g
 	if combo_count % 8 == 0:
 		AudioManager.play_combo_sfx(combo_count)
-	_gain_hero_xp(35.0 if bool(en["boss"]) else 6.0)
-	_spawn_ring_fx(pos, 48.0 if bool(en["boss"]) else 24.0, Color(1.0, 0.82, 0.28, 0.65), 0.2)
-	if bool(en["boss"]):
-		var s_gain: int = 4 if active_anomaly == "soul" else 2
-		run_souls += s_gain
-		loot_drops.append({"pos": pos + Vector2(-18.0, 0.0), "kind": "gold", "val": 85, "ttl": 8.0})
-		if bool(en["bounty_boss"]) or randf() < 0.55:
-			loot_drops.append({"pos": pos + Vector2(18.0, 0.0), "kind": "hammer", "val": 1, "ttl": 9.0})
-		if bool(en["bounty_boss"]):
-			_prompt_relic_selection(false)
-		AudioManager.play_bgm("battle")
-	else:
-		if randf() < (0.12 if active_anomaly == "soul" else 0.06):
+	if bool(en.get("xp_boss", false)):
+		var max_lv: int = 25 if endless_mode else 15
+		var xp_gain: float = 140.0 + float(maxi(1, wave)) * 18.0
+		_spawn_ring_fx(pos, 58.0, Color(0.36, 0.92, 1.0, 0.80), 0.28)
+		_spawn_beam(pos, hero["pos"], Color(0.42, 0.94, 1.0, 0.92))
+		if int(hero["lv"]) < max_lv:
+			_gain_hero_xp(xp_gain)
+			_spawn_float_text(pos + Vector2(0.0, -14.0), "+%d XP!" % int(round(xp_gain)), Color(0.45, 0.96, 1.0))
+		else:
+			gold += 80
 			run_souls += 1
-		if randf() < 0.07:
-			var k: String = "rune" if randf() < 0.35 else "gold"
-			loot_drops.append({"pos": pos, "kind": k, "val": 28, "ttl": 7.5})
+			_spawn_float_text(pos + Vector2(0.0, -14.0), I18n.t("xp_boss_max_bonus"), Color(0.45, 0.96, 1.0))
+		run_souls += (2 if active_anomaly == "soul" else 1)
+		AudioManager.play_sfx("upgrade", -3.0)
+	else:
+		_gain_hero_xp(35.0 if bool(en["boss"]) else 6.0)
+		_spawn_ring_fx(pos, 48.0 if bool(en["boss"]) else 24.0, Color(1.0, 0.82, 0.28, 0.65), 0.2)
+		if bool(en["boss"]):
+			var s_gain: int = 4 if active_anomaly == "soul" else 2
+			run_souls += s_gain
+			loot_drops.append({"pos": pos + Vector2(-18.0, 0.0), "kind": "gold", "val": 85, "ttl": 8.0})
+			if bool(en["bounty_boss"]) or randf() < 0.55:
+				loot_drops.append({"pos": pos + Vector2(18.0, 0.0), "kind": "hammer", "val": 1, "ttl": 9.0})
+			if bool(en["bounty_boss"]):
+				_prompt_relic_selection(false)
+			AudioManager.play_bgm("battle")
+		else:
+			if randf() < (0.12 if active_anomaly == "soul" else 0.06):
+				run_souls += 1
+			if randf() < 0.07:
+				var k: String = "rune" if randf() < 0.35 else "gold"
+				loot_drops.append({"pos": pos, "kind": k, "val": 28, "ttl": 7.5})
 	hud_dirty.emit()
 
 func _gain_hero_xp(amount: float) -> void:
@@ -2683,7 +2720,7 @@ func _spawn_float_text(pos: Vector2, txt: String, col: Color) -> void:
 	floating_texts.append({"pos": pos, "txt": txt, "col": col, "t": 1.1})
 
 func _get_radar_rect() -> Rect2:
-	return Rect2(266.0, 16.0, 224.0, 26.0)
+	return Rect2(22.0, 18.0, 184.0, 32.0)
 
 func _scrub_radar_at(spos: Vector2) -> void:
 	var rr: Rect2 = _get_radar_rect()
@@ -3773,7 +3810,8 @@ func _draw_enemy_bars_and_status(font: Font, en: Dictionary, draw_epos: Vector2,
 		draw_rect(Rect2(bx - 3.0, bar_y - 3.0, bw + 6.0, bh + 6.0), Color(0.96, 0.78, 0.28, 0.94))
 		draw_rect(Rect2(bx - 2.0, bar_y - 2.0, bw + 4.0, bh + 4.0), Color(0.12, 0.06, 0.02, 0.96))
 		draw_rect(Rect2(bx, bar_y, bw, bh), Color(0.24, 0.08, 0.08, 0.94))
-		var b_hp_col: Color = Color(1.0, 0.74, 0.18) if bool(en.get("bounty_boss", false)) else Color(0.94, 0.20, 0.22)
+		var is_xp_b: bool = bool(en.get("xp_boss", false))
+		var b_hp_col: Color = Color(0.30, 0.86, 1.0) if is_xp_b else (Color(1.0, 0.74, 0.18) if bool(en.get("bounty_boss", false)) else Color(0.94, 0.20, 0.22))
 		var b_fill_w: float = bw * hp_ratio
 		if b_fill_w > 0.5:
 			draw_rect(Rect2(bx, bar_y, b_fill_w, bh), b_hp_col)
@@ -3790,11 +3828,13 @@ func _draw_enemy_bars_and_status(font: Font, en: Dictionary, draw_epos: Vector2,
 		var crown_c: Vector2 = Vector2(bx - 6.0, bar_y + bh * 0.5)
 		draw_circle(crown_c + Vector2(0.0, 1.5), 9.6, Color(0.0, 0.0, 0.0, 0.45))
 		draw_circle(crown_c, 9.6, Color(0.12, 0.06, 0.02, 0.98))
-		draw_circle(crown_c, 8.0, Color(0.56, 0.11, 0.14, 0.98))
-		draw_arc(crown_c, 8.0, 0.0, TAU, 22, Color(1.0, 0.84, 0.28, 0.98), 1.8)
+		draw_circle(crown_c, 8.0, Color(0.14, 0.42, 0.62, 0.98) if is_xp_b else Color(0.56, 0.11, 0.14, 0.98))
+		draw_arc(crown_c, 8.0, 0.0, TAU, 22, Color(0.62, 0.96, 1.0, 0.98) if is_xp_b else Color(1.0, 0.84, 0.28, 0.98), 1.8)
 		if font != null:
-			draw_string_outline(font, Vector2(crown_c.x - 14.0, crown_c.y + 4.4), "♛", HORIZONTAL_ALIGNMENT_CENTER, 28.0, 12, 3, Color(0.12, 0.05, 0.02, 0.98))
-			draw_string(font, Vector2(crown_c.x - 14.0, crown_c.y + 4.4), "♛", HORIZONTAL_ALIGNMENT_CENTER, 28.0, 12, Color(1.0, 0.92, 0.42))
+			var badge_sym: String = "★" if is_xp_b else "♛"
+			var badge_col: Color = Color(0.76, 0.98, 1.0) if is_xp_b else Color(1.0, 0.92, 0.42)
+			draw_string_outline(font, Vector2(crown_c.x - 14.0, crown_c.y + 4.4), badge_sym, HORIZONTAL_ALIGNMENT_CENTER, 28.0, 12, 3, Color(0.12, 0.05, 0.02, 0.98))
+			draw_string(font, Vector2(crown_c.x - 14.0, crown_c.y + 4.4), badge_sym, HORIZONTAL_ALIGNMENT_CENTER, 28.0, 12, badge_col)
 		top_pip_y = bar_y - (12.0 if shield_ratio > 0.0 else 8.5)
 	else:
 		var bw_m: float = 48.0 if is_elite else 38.0
@@ -4291,7 +4331,11 @@ func _draw() -> void:
 			if etex_u != null:
 				var frames_u: int = maxi(1, int(round(float(etex_u.get_width()) / maxf(1.0, float(etex_u.get_height())))))
 				var f_idx_u: int = int(floor(float(en_u["anim_t"]))) % frames_u
-				var mod_u: Color = Color.WHITE
+				var mod_u: Color = Color(0.64, 0.96, 1.0) if bool(en_u.get("xp_boss", false)) else Color.WHITE
+				if bool(en_u.get("xp_boss", false)):
+					var xp_pulse: float = 0.5 + 0.5 * sin(_pulse_t * 5.2)
+					draw_circle(draw_epos_u + Vector2(0.0, 12.0), 28.0 + 4.0 * xp_pulse, Color(0.32, 0.88, 1.0, 0.16 + 0.08 * xp_pulse))
+					draw_arc(draw_epos_u + Vector2(0.0, 12.0), 26.0 + 3.0 * xp_pulse, 0.0, TAU, 28, Color(0.58, 0.96, 1.0, 0.68), 2.0)
 				if float(en_u["freeze_timer"]) > 0.0:
 					mod_u = Color(0.52, 0.92, 1.0)
 				elif float(en_u.get("hex_timer", 0.0)) > 0.0:
@@ -4460,14 +4504,21 @@ func _draw() -> void:
 	if _is_radar_visible():
 		var rr: Rect2 = _get_radar_rect()
 		var r_frame: Rect2 = rr.grow(5.0)
-		draw_rect(Rect2(r_frame.position + Vector2(0.0, 3.0), r_frame.size), Color(0.08, 0.04, 0.01, 0.58))
-		var r_dock_tex: Texture2D = _get_tex("res://assets/ui/kr_wood_dock.png")
-		if r_dock_tex != null:
-			draw_texture_rect(r_dock_tex, r_frame, false)
-		else:
-			draw_rect(r_frame, Color(0.38, 0.23, 0.11, 0.96))
-		draw_rect(rr, Color(0.91, 0.82, 0.64, 0.96))
-		draw_rect(rr, Color(0.42, 0.26, 0.12, 0.92), false, 1.6)
+		var r_sb := StyleBoxFlat.new()
+		r_sb.bg_color = Color(0.98, 0.94, 0.85, 0.95)
+		r_sb.border_color = Color(0.76, 0.57, 0.26, 0.98)
+		r_sb.set_border_width_all(2)
+		r_sb.set_corner_radius_all(12)
+		r_sb.shadow_color = Color(0.14, 0.10, 0.04, 0.24)
+		r_sb.shadow_size = 5
+		r_sb.shadow_offset = Vector2(0.0, 2.0)
+		draw_style_box(r_sb, r_frame)
+		var r_in := StyleBoxFlat.new()
+		r_in.bg_color = Color(0.91, 0.86, 0.72, 0.96)
+		r_in.border_color = Color(0.62, 0.45, 0.20, 0.65)
+		r_in.set_border_width_all(1)
+		r_in.set_corner_radius_all(8)
+		draw_style_box(r_in, rr)
 		for lr_m in loop_rects:
 			var m_pos: Vector2 = rr.position + Vector2((lr_m.position.x / world_w) * rr.size.x, (lr_m.position.y / world_h) * rr.size.y)
 			var m_sz: Vector2 = Vector2((lr_m.size.x / world_w) * rr.size.x, (lr_m.size.y / world_h) * rr.size.y)
