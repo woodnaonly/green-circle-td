@@ -39,7 +39,8 @@ class SpellOrbWidget extends Control:
 				draw_string(font, Vector2(0.0, ty), stxt, HORIZONTAL_ALIGNMENT_CENTER, sz.x, 17, Color(1.0, 0.95, 0.78))
 
 		if badge_txt != "" and font != null:
-			var pill_w: float = maxf(38.0, sz.x * 0.68)
+			var label_w := font.get_string_size(badge_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 10.0
+			var pill_w := clampf(maxf(sz.x * 0.68, label_w), 38.0, sz.x - 2.0)
 			var pill_r: Rect2 = Rect2(center.x - pill_w * 0.5, sz.y - 18.0, pill_w, 17.0)
 			draw_rect(pill_r, Color(0.24, 0.13, 0.06, 0.94))
 			draw_rect(pill_r, Color(0.92, 0.72, 0.26, 0.92), false, 1.4)
@@ -71,9 +72,17 @@ var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
 var hud_bounty_btn: Button
 var hud_next_wave_btn: Button
+var hud_quick_btn: Button
+var hud_quick_label: Label
+var hud_quick_target: Label
+var _quick_quote: Dictionary = {}
+var _quick_pressed: Dictionary = {}
+var _quick_gold := -1
 var scout_panel: PanelContainer
 var scout_row: HBoxContainer
 var scout_wave := -1
+var scout_endless := false
+var gate_row: HBoxContainer
 var hud_shield_lbl: Label
 var hud_auto_btn: Button
 var hud_auto_combat_btn: Button
@@ -90,6 +99,8 @@ var hud_aim_banner: Label
 
 var _dragging_skill: String = ""
 var _skill_press_pos: Vector2 = Vector2.ZERO
+var _skill_dragged := false
+const SKILL_TAP_SLOP := 20.0
 var _gem_filter_tower: String = "all"
 var _gem_page: int = 0
 var _selected_gem_uid: int = 0
@@ -97,6 +108,7 @@ var _shrine_tab: int = 0
 var _selected_codex_eid: String = "ghoul"
 var _active_pad_dialog_idx: int = -1
 var _pad_dialog_gold_lbl: Label = null
+var _pad_focus_lbl: Label
 var _tex_cache: Dictionary = {}
 
 const INK_DARK: Color = Color(0.22, 0.12, 0.05)
@@ -469,6 +481,7 @@ func _show_toast(msg: String, _col: Color = GOLD_TEXT) -> void:
 	)
 
 func _show_lobby() -> void:
+	_cancel_held_skill()
 	if arena != null:
 		arena.battle_paused_by_modal = false
 	_clear_modals()
@@ -870,6 +883,7 @@ func _enter_battle(tier: int, direct_endless: bool, is_vault: bool) -> void:
 	_refresh_battle_hud()
 
 func _rebuild_battle_hud() -> void:
+	_cancel_held_skill()
 	for c in battle_layer.get_children():
 		if c != arena:
 			c.queue_free()
@@ -1285,11 +1299,23 @@ func _rebuild_battle_hud() -> void:
 	br_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	battle_layer.add_child(br_wrap)
 
+	gate_row = HBoxContainer.new()
+	gate_row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	gate_row.offset_left = -130.0
+	gate_row.offset_right = 196.0
+	gate_row.offset_top = -float(sb_bot + 71)
+	gate_row.offset_bottom = -float(sb_bot + 7)
+	gate_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gate_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	gate_row.add_theme_constant_override("separation", 4)
+	battle_layer.add_child(gate_row)
 	scout_panel = PanelContainer.new()
 	scout_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scout_panel.position = Vector2(0, -54)
 	scout_panel.size = Vector2(366, 52)
-	scout_panel.add_theme_stylebox_override("panel", _make_wood_dock_style(8, 4))
+	# A 34 px nine-slice on a 52 px plank previously obscured the first
+	# line. Keep a dark, quiet backdrop for the threat icons and counts.
+	scout_panel.add_theme_stylebox_override("panel", _make_style(Color("2b1c13ed"), Color("ad8853"), 8, 2, 6, 2))
 	br_wrap.add_child(scout_panel)
 	scout_row = HBoxContainer.new()
 	scout_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1324,6 +1350,9 @@ func _rebuild_battle_hud() -> void:
 	hud_auto_btn.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		arena.auto_wave = not arena.auto_wave
+		if arena.auto_wave and arena.frost_gate >= 0:
+			arena.frost_gate = -1
+			_show_toast(I18n.t("ward_clear"))
 		_refresh_battle_hud()
 	)
 	br_wrap.add_child(hud_auto_btn)
@@ -1365,87 +1394,231 @@ func _rebuild_battle_hud() -> void:
 	var up_tr: TextureRect = _make_icon_rect(up_tex, Vector2(92.0, 96.0))
 	upg_box.add_child(up_tr)
 
-	var up_lbl: Label = Label.new()
-	up_lbl.position = Vector2(6.0, 62.0)
-	up_lbl.size = Vector2(80.0, 26.0)
-	up_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	up_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	up_lbl.text = I18n.t("plaque_upgrade")
-	_style_outlined_label(up_lbl, 13, Color(1.0, 0.98, 0.88), 4)
-	upg_box.add_child(up_lbl)
+	hud_quick_label = Label.new()
+	hud_quick_label.position = Vector2(4.0, 60.0)
+	hud_quick_label.size = Vector2(84.0, 26.0)
+	hud_quick_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_quick_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style_outlined_label(hud_quick_label, 15, CREAM_TEXT, 4)
+	upg_box.add_child(hud_quick_label)
 
-	var q_up_btn: Button = Button.new()
-	q_up_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
-	q_up_btn.flat = true
-	q_up_btn.pressed.connect(func () -> void:
-		arena.quick_upgrade_cheapest()
+	# Leave the tower pads above the dock unobstructed. This caption fits the
+	# unused space between the scout and the bounty/auto controls.
+	hud_quick_target = Label.new()
+	hud_quick_target.position = Vector2(1, 5)
+	hud_quick_target.size = Vector2(156, 32)
+	hud_quick_target.clip_text = true
+	hud_quick_target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_quick_target.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_quick_target.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_style_outlined_label(hud_quick_target, 14, Color("8bffdf"), 2)
+	hud_quick_target.add_theme_stylebox_override("normal", _make_style(Color("202c2ae8"), Color("80b7a1"), 8, 1, 3, 1))
+	br_wrap.add_child(hud_quick_target)
+
+	hud_quick_btn = Button.new()
+	hud_quick_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_quick_btn.flat = true
+	hud_quick_btn.button_down.connect(func () -> void:
+		_quick_pressed = _quick_quote
 	)
-	upg_box.add_child(q_up_btn)
+	hud_quick_btn.pressed.connect(func () -> void:
+		# Kills between press and release can change the weighted winner.
+		# Do not redirect a live tap to a different (possibly dearer) tower.
+		if _quick_pressed != arena.quick_upgrade_offer():
+			_show_toast(I18n.t("quick_change"))
+		else:
+			arena.quick_upgrade_cheapest(_quick_pressed)
+	)
+	upg_box.add_child(hud_quick_btn)
+	_refresh_quick_offer()
+
+func _refresh_quick_offer() -> void:
+	if hud_quick_btn == null:
+		return
+	_quick_gold = arena.gold
+	_quick_quote = arena.quick_upgrade_offer()
+	var q := _quick_quote
+	var active: bool = not q.is_empty() and q.cost <= arena.gold
+	arena.quick_pad = q.pad if active else -1
+	hud_quick_btn.disabled = not active
+	hud_quick_btn.get_parent().modulate = Color.WHITE if active else Color("c4b8ac")
+	hud_quick_target.visible = not q.is_empty()
+	if q.is_empty():
+		hud_quick_label.text = I18n.t("plaque_upgrade")
+		return
+	var p := arena.pads[q.pad]
+	var meta: Dictionary = GameData.TOWERS[p.tower_id] if p.mythic_id == "" else GameData.MYTHIC_TOWERS[p.mythic_id]
+	var tower := I18n.pick(meta, "name")
+	# English mythic names end in a generic structure (Temple, Fortress,
+	# etc.). Keep the distinct name and the full star level on a small HUD.
+	if p.mythic_id != "" and I18n.lang == "en":
+		tower = tower.rsplit(" ", true, 1)[0]
+	var tier: String = ("★+%d" if q.kind == "star" else "Lv.%d") % q.goal
+	var offer := "%s → %s" % [tower, tier] if q.kind != "choice" else "%s · %s" % [tower, tier]
+	var font := hud_quick_target.get_theme_font("font")
+	for sz in [15, 14, 13, 12, 11, 10]:
+		hud_quick_target.add_theme_font_size_override("font_size", sz)
+		if font.get_string_size(offer, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x <= 148:
+			break
+	hud_quick_target.text = offer
+	hud_quick_target.add_theme_color_override("font_color", Color("8bffdf") if active else CREAM_TEXT)
+	hud_quick_label.text = I18n.t("quick_path") if q.kind == "choice" else "%dG" % q.cost
+
+# Once a finger leaves the tap slop it can never silently become a smart
+# cast again. Returning to the bottom dock or leaving the window cancels.
+func _skill_on_map(pos: Vector2) -> bool:
+	var viewport := get_viewport_rect()
+	return viewport.has_point(pos) and pos.y < viewport.end.y - 104.0
+
+func _track_skill_pointer(pos: Vector2) -> void:
+	if pos.distance_to(_skill_press_pos) > SKILL_TAP_SLOP:
+		_skill_dragged = true
+	arena.update_skill_aim(arena.screen_to_world(pos), _skill_dragged and _skill_on_map(pos))
+
+func _cancel_held_skill() -> void:
+	if _dragging_skill.is_empty():
+		return
+	_dragging_skill = ""
+	_skill_dragged = false
+	hud_aim_banner.visible = false
+	arena.cancel_skill_aim()
 
 func _on_skill_btn_input(ev: InputEvent, skill_id: String) -> void:
 	if ev is InputEventMouseButton:
 		var mb: InputEventMouseButton = ev as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				_skill_press_pos = get_global_mouse_position()
-				var wpos: Vector2 = arena.screen_to_world(_skill_press_pos)
-				if arena.begin_skill_aim(skill_id, wpos):
-					_dragging_skill = skill_id
-					hud_aim_banner.visible = true
-			elif _dragging_skill == skill_id:
-				_dragging_skill = ""
-				hud_aim_banner.visible = false
-				var drop_screen: Vector2 = get_global_mouse_position()
-				var vp_h: float = get_viewport_rect().size.y
-				var cast_wpos: Vector2 = arena.hero["pos"]
-				if drop_screen.y <= vp_h - 104.0 and drop_screen.distance_to(_skill_press_pos) > 20.0:
-					cast_wpos = arena.screen_to_world(drop_screen)
-				else:
-					var best_c: Dictionary = arena._find_best_cluster_pos(Vector2.ZERO, -1.0, 185.0 if skill_id == "blizzard" else 165.0, skill_id == "thunder")
-					if bool(best_c["ok"]):
-						cast_wpos = best_c["pos"]
-				arena.cast_skill_at(skill_id, cast_wpos)
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			if not _dragging_skill.is_empty():
+				return
+			var wpos := arena.screen_to_world(mb.global_position)
+			if arena.begin_skill_aim(skill_id, wpos):
+				_skill_press_pos = mb.global_position
+				_skill_dragged = false
+				_dragging_skill = skill_id
+				_track_skill_pointer(_skill_press_pos)
+				hud_aim_banner.text = I18n.t("bullet_time_tip")
+				hud_aim_banner.visible = true
+		elif _dragging_skill == skill_id:
+			if mb.canceled:
+				_cancel_held_skill()
+				return
+			var drop := mb.global_position
+			_track_skill_pointer(drop)
+			var manual := _skill_dragged
+			_cancel_held_skill()
+			if manual:
+				if not _skill_on_map(drop):
+					_show_toast(I18n.t("skill_canceled"))
+					return
+				arena.cast_skill_at(skill_id, arena.screen_to_world(drop))
+			else:
+				var best := arena.best_skill_cluster(skill_id)
+				if not bool(best["ok"]):
+					_show_toast(I18n.t("skill_miss"))
+					return
+				arena.cast_skill_at(skill_id, best["pos"])
 	elif ev is InputEventMouseMotion and _dragging_skill == skill_id:
-		arena.update_skill_aim(arena.screen_to_world(get_global_mouse_position()))
+		_track_skill_pointer(ev.global_position)
 
 func _process(_delta: float) -> void:
 	if battle_layer.visible:
 		_refresh_live_counters()
 
+func frost_gate_clear_view() -> Rect2:
+	var margins := _get_safe_margins()
+	var left := float(margins["left"]) + 16.0
+	var top := float(margins["top"]) + 72.0
+	var right := get_viewport_rect().end.x - float(margins["right"]) - 16.0
+	# The scout plaque sits above both bottom docks. Use its real top edge
+	# rather than guessing by viewport size; keep a gap around pad hit areas.
+	var bottom := scout_panel.get_global_rect().position.y - 10.0
+	return Rect2(Vector2(left, top), Vector2(maxf(1.0, right - left), maxf(1.0, bottom - top)))
+
+func _build_gates(forecast: Dictionary) -> void:
+	for child in gate_row.get_children():
+		gate_row.remove_child(child)
+		child.queue_free()
+	if forecast.is_empty():
+		return
+	var title := Label.new()
+	title.text = I18n.t("ward_title")
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_outlined_label(title, 13, Color("a8edff"), 3)
+	gate_row.add_child(title)
+	var names := [["gate_only"], ["gate_west", "gate_east"], ["gate_west", "gate_mid", "gate_boss"]]
+	for gate: int in forecast.gates:
+		var text := I18n.t(names[arena.chapter_tier][gate]) + "\n×" + str(forecast.gates[gate])
+		var button := _make_btn(text, Vector2(72, 62), Color("317fad"), 13)
+		button.set_meta("gate", gate)
+		button.set_meta("name", text)
+		button.pressed.connect(func () -> void:
+			arena.toggle_frost_gate(gate, frost_gate_clear_view())
+		)
+		gate_row.add_child(button)
+
+func _refresh_gates() -> void:
+	gate_row.visible = arena.can_plan_gate() and scout_panel.visible
+	if not gate_row.visible:
+		return
+	for button in gate_row.get_children():
+		if button is Button:
+			var selected: bool = button.get_meta("gate") == arena.frost_gate
+			button.disabled = arena.run_souls < 1
+			button.text = ("✓ " if selected else "") + str(button.get_meta("name"))
+			button.modulate = Color(1.35, 1.5, 1.0) if selected else Color.WHITE
+
 func _refresh_scout() -> void:
-	if scout_wave == arena.wave:
+	if scout_wave == arena.wave and scout_endless == arena.endless_mode:
 		return
 	scout_wave = arena.wave
+	scout_endless = arena.endless_mode
 	for child in scout_row.get_children():
 		scout_row.remove_child(child)
 		child.queue_free()
 	var forecast := arena.scout_next_wave()
+	_build_gates(forecast)
 	scout_panel.visible = not forecast.is_empty()
 	if not scout_panel.visible:
 		return
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.text = I18n.tf("scout_fmt", [forecast.wave, forecast.total]) + "\n" + I18n.tf("scout_traits", [forecast.air, forecast.elite])
-	_style_outlined_label(label, 12, GOLD_TEXT, 2)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style_outlined_label(label, 13, GOLD_TEXT, 2)
 	scout_row.add_child(label)
 	for id in forecast.counts:
 		var meta: Dictionary = GameData.ENEMIES[id]
-		var portrait := _make_icon_rect(_get_strip_icon(meta.sprite), Vector2(29, 42))
+		var portrait := _make_icon_rect(_get_strip_icon(meta.sprite), Vector2(28, 46))
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		scout_row.add_child(portrait)
 		var count := Label.new()
 		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		count.position = Vector2(0, 26)
-		count.size = Vector2(29, 16)
+		count.position = Vector2(0, 25)
+		count.size = Vector2(28, 20)
 		var tint := Color("ff976c") if meta.get("boss", false) else (Color("89e7ff") if meta.get("flying", false) else Color.WHITE)
 		_style_outlined_label(count, 13, tint, 3)
 		count.text = ("★" if meta.get("boss", false) else "") + str(forecast.counts[id])
 		portrait.add_child(count)
 
+func _refresh_spell_orb(orb: SpellOrbWidget, skill_id: String) -> void:
+	if orb == null:
+		return
+	orb.cd_rem = float(arena.skill_cds[skill_id])
+	orb.cd_max = float(arena.skill_max_cds[skill_id])
+	orb.dimmed = orb.cd_rem <= 0.0 and not arena.has_skill_target(skill_id)
+	orb.badge_txt = "" if orb.cd_rem > 0.0 else I18n.t("skill_empty" if orb.dimmed else "skill_ready")
+	orb.queue_redraw()
+
 func _refresh_live_counters() -> void:
 	if hud_wave_lbl == null:
 		return
 	_refresh_scout()
+	_refresh_gates()
+	if arena.gold != _quick_gold:
+		_refresh_quick_offer()
 	if arena.vault_mode:
 		hud_wave_lbl.text = I18n.tf("vault_timer_fmt", [int(ceil(arena.vault_timer))])
 	elif arena.endless_mode:
@@ -1471,6 +1644,7 @@ func _refresh_live_counters() -> void:
 	if _pad_dialog_gold_lbl != null and is_instance_valid(_pad_dialog_gold_lbl):
 		_pad_dialog_gold_lbl.text = "🪙 %dG   ⚒ %d" % [arena.gold, arena.hammers]
 
+	_refresh_pad_focus()
 	hud_holy_lbl.text = "🛡" if arena.holy_grace_ready else ""
 
 	var has_combo: bool = arena.combo_count >= 15
@@ -1507,14 +1681,13 @@ func _refresh_live_counters() -> void:
 	if hud_hero_cd_lbl != null:
 		hud_hero_cd_lbl.text = ("%ds" % maxi(1, int(ceil(ucd)))) if ucd > 0.0 else ""
 
-	if hud_blizzard_orb != null:
-		hud_blizzard_orb.cd_rem = float(arena.skill_cds["blizzard"])
-		hud_blizzard_orb.cd_max = float(arena.skill_max_cds["blizzard"])
-		hud_blizzard_orb.queue_redraw()
-	if hud_thunder_orb != null:
-		hud_thunder_orb.cd_rem = float(arena.skill_cds["thunder"])
-		hud_thunder_orb.cd_max = float(arena.skill_max_cds["thunder"])
-		hud_thunder_orb.queue_redraw()
+	_refresh_spell_orb(hud_blizzard_orb, "blizzard")
+	_refresh_spell_orb(hud_thunder_orb, "thunder")
+	if _dragging_skill != "" and arena.aim_skill_id == _dragging_skill:
+		if arena.show_aim_reticle:
+			hud_aim_banner.text = arena.skill_aim_summary()
+		else:
+			hud_aim_banner.text = I18n.t("skill_cancel_hint" if _skill_dragged else "bullet_time_tip")
 	if hud_overdrive_orb != null:
 		hud_overdrive_orb.dimmed = (arena.run_souls < 3 and arena.soul_overdrive_timer <= 0.0)
 		hud_overdrive_orb.badge_txt = ("⚡%ds" % int(ceil(arena.soul_overdrive_timer))) if arena.soul_overdrive_timer > 0.0 else "3◈"
@@ -1562,6 +1735,7 @@ func _refresh_live_counters() -> void:
 func _refresh_battle_hud() -> void:
 	if not battle_layer.visible or hud_speed_btn == null:
 		return
+	_refresh_quick_offer()
 	hud_speed_btn.text = "⏩\n%.1fx" % arena.game_speed
 	if hud_zoom_btn != null:
 		hud_zoom_btn.text = "🔍\n%d%%" % int(round(arena.cam_zoom * 100.0))
@@ -1824,6 +1998,19 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 				_close_pad_dialog()
 		)
 		stack.add_child(hit_btn)
+
+func _refresh_pad_focus() -> void:
+	if _pad_focus_lbl == null or _active_pad_dialog_idx < 0 or _active_pad_dialog_idx >= arena.pads.size():
+		return
+	var p := arena.pads[_active_pad_dialog_idx]
+	var target := arena.tower_focus(_active_pad_dialog_idx)
+	var text := I18n.t("prio_wait" if arena.can_target_air(p) else "prio_ground")
+	if p.ice_seal_hp > 0:
+		text = I18n.t("trait_iceseal")
+	elif not target.is_empty():
+		var hp := clampi(ceili(100.0 * target.hp / target.max_hp), 1, 100)
+		text = "%s · %.0f HP (%d%%)" % [I18n.pick(GameData.ENEMIES[target.id], "name"), ceilf(target.hp), hp]
+	_pad_focus_lbl.text = I18n.tf("target_prio_fmt", [text])
 
 func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	var tid: String = str(p["tower_id"])
@@ -2116,18 +2303,30 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 		spacer_r.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		rvb.add_child(spacer_r)
 
-	var bot_row: HBoxContainer = HBoxContainer.new()
-	bot_row.add_theme_constant_override("separation", 10)
-	rvb.add_child(bot_row)
+	_pad_focus_lbl = Label.new()
+	_style_outlined_label(_pad_focus_lbl, 15, GOLD_TEXT, 3)
+	_pad_focus_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rvb.add_child(_pad_focus_lbl)
+	_refresh_pad_focus()
 
-	var cur_prio: String = str(st.get("prio", "first"))
-	var prio_b: Button = _make_btn(I18n.tf("target_prio_fmt", [I18n.t("prio_" + cur_prio)]), Vector2(180.0, 48.0), Color(0.22, 0.46, 0.72), 14)
-	prio_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prio_b.pressed.connect(func () -> void:
-		arena.cycle_tower_prio(pad_idx)
-		_open_pad_dialog(pad_idx)
-	)
-	bot_row.add_child(prio_b)
+	# All orders are visible at once. Show the selected order with both a
+	# check and a contrasting wax colour; don't hide air priority in a cycle.
+	var bot_row := HBoxContainer.new()
+	bot_row.add_theme_constant_override("separation", 6)
+	vb.add_child(bot_row)
+	for mode in Arena.PRIO_ORDER:
+		if mode == "air" and not arena.can_target_air(p):
+			continue
+		var selected: bool = p.prio == mode
+		var title := ("✓ " if selected else "") + I18n.t("prio_" + mode)
+		var accent := Color(0.2, 0.56, 0.28) if selected else Color(0.22, 0.46, 0.72)
+		var prio_b := _make_btn(title, Vector2(116.0, 54.0), accent, 14)
+		prio_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prio_b.pressed.connect(func () -> void:
+			arena.set_tower_prio(pad_idx, mode)
+			_open_pad_dialog(pad_idx)
+		)
+		bot_row.add_child(prio_b)
 
 	var refund: int = int(round(float(p["spent"]) * arena.get_sell_refund_ratio()))
 	var is_confirm: bool = (arena.pending_sell_pad == pad_idx)
@@ -2144,6 +2343,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 
 func _clear_modals() -> void:
 	_pad_dialog_gold_lbl = null
+	_pad_focus_lbl = null
 	for c in modal_layer.get_children():
 		c.queue_free()
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2374,6 +2574,7 @@ func _open_relic_modal(options: Array) -> void:
 # 9. 战术暂停面板 (_open_pause_modal, 640x500) — Commander's Field Tent Board
 # =============================================================================
 func _open_pause_modal() -> void:
+	_cancel_held_skill()
 	_active_pad_dialog_idx = -1
 	if arena != null:
 		arena.battle_paused_by_modal = true
@@ -2544,12 +2745,16 @@ func _open_pause_modal() -> void:
 	)
 	bot_hb.add_child(res_b)
 
-	var exit_b: Button = _make_btn(I18n.t("save_and_exit"), Vector2(220.0, 52.0), Color(0.68, 0.22, 0.18), 15)
+	var exit_label := I18n.t("save_and_exit")
+	if arena.vault_mode:
+		exit_label = I18n.t("vault_abandon")
+	elif arena.in_wave:
+		exit_label = I18n.tf("retreat_retry", [arena.retry_wave()])
+	var exit_b: Button = _make_btn(exit_label, Vector2(220.0, 52.0), Color(0.68, 0.22, 0.18), 15)
 	exit_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	exit_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
-		if arena != null and not arena.vault_mode:
-			GameData.save_battle_checkpoint(arena.serialize_battle())
+		arena.save_and_retreat()
 		_show_lobby()
 	)
 	bot_hb.add_child(exit_b)

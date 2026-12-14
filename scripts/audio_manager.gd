@@ -47,9 +47,14 @@ const SFX_PATHS: Dictionary = {
 var _stream_cache: Dictionary = {}
 var _sfx_idx: int = 0
 var _last_play_ms: Dictionary = {}
+var _closing := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Desktop window close and Android Back should let the mixer release playback.
+	get_tree().auto_accept_quit = false
+	get_tree().quit_on_go_back = false
+	get_window().close_requested.connect(_request_quit)
 	bgm_player = AudioStreamPlayer.new()
 	bgm_player.volume_db = -7.5
 	bgm_player.finished.connect(_on_bgm_finished)
@@ -74,7 +79,7 @@ func _on_bgm_finished() -> void:
 		bgm_player.play()
 
 func play_bgm(key: String) -> void:
-	if key == current_bgm_key and bgm_player.playing:
+	if _closing or (key == current_bgm_key and bgm_player.playing):
 		return
 	current_bgm_key = key
 	if not bgm_enabled:
@@ -105,7 +110,7 @@ func set_sfx_enabled(enabled: bool) -> void:
 	sfx_enabled = enabled
 
 func play_sfx(key: String, vol_db: float = -4.0, pitch: float = 1.0) -> void:
-	if not sfx_enabled:
+	if _closing or not sfx_enabled:
 		return
 	if not SFX_PATHS.has(key):
 		return
@@ -139,3 +144,23 @@ func play_hero_voice(hero_id: String, vol_db: float = -3.0) -> void:
 func vibrate(duration_ms: int = 25) -> void:
 	if OS.has_feature("mobile") or OS.get_name() == "Android":
 		Input.vibrate_handheld(clampi(duration_ms, 10, 180))
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		_request_quit()
+
+func _request_quit() -> void:
+	if _closing:
+		return
+	_closing = true
+	get_tree().paused = true
+	bgm_player.stop()
+	bgm_player.stream = null
+	for player in sfx_pool:
+		player.stop()
+		player.stream = null
+	_stream_cache.clear()
+	# stop() hands playback to the mix thread. Keep the main loop alive briefly
+	# so it can consume the stop and release WAV/Ogg references before teardown.
+	await get_tree().create_timer(0.18, true, false, true).timeout
+	get_tree().quit()
