@@ -9,6 +9,7 @@ class SpellOrbWidget extends Control:
 	var badge_txt: String = ""
 	var dimmed: bool = false
 	var pulse_ready: bool = true
+	var charge_ratio: float = -1.0
 
 	func _draw() -> void:
 		var sz: Vector2 = size
@@ -30,6 +31,8 @@ class SpellOrbWidget extends Control:
 			draw_circle(center, rad - 2.0, Color(0.24, 0.56, 0.86))
 
 		var font: Font = I18n.main_font if I18n.main_font != null else ThemeDB.fallback_font
+		if active_rem <= 0.0 and charge_ratio > 0.0 and charge_ratio < 1.0:
+			draw_arc(center, rad + 1.5, -PI * 0.5, -PI * 0.5 + TAU * clampf(charge_ratio, 0.0, 1.0), 28, Color(0.42, 0.88, 1.0, 0.92), 3.0)
 		if active_rem > 0.0 and active_max > 0.0:
 			var a_ratio: float = clampf(active_rem / maxf(0.01, active_max), 0.0, 1.0)
 			draw_arc(center, rad + 1.5, -PI * 0.5, -PI * 0.5 + TAU * a_ratio, 32, Color(0.36, 0.96, 1.0, 0.96), 3.4)
@@ -319,7 +322,7 @@ class WorldMapStrip extends Control:
 		# Future continent floating badge ("Ch.N+1 · New Realm Soon")
 		if font != null:
 			var fc: Vector2 = Vector2(fx + FUTURE_W * 0.50, h * 0.42)
-			var ft_lbl: String = "Ch.%d ? · %s" % [count + 1, I18n.t("lobby_future_realm")]
+			var ft_lbl: String = I18n.tf("lobby_future_ch_fmt", [count + 1, I18n.t("lobby_future_realm")])
 			var pill_r: Rect2 = Rect2(fc.x - 116.0, fc.y + 68.0, 232.0, 34.0)
 			var psb := StyleBoxFlat.new()
 			psb.bg_color = Color(0.98, 0.94, 0.85, 0.94)
@@ -415,6 +418,7 @@ var _selected_gem_uid: int = 0
 var _shrine_tab: int = 0
 var _selected_codex_eid: String = "ghoul"
 var _active_pad_dialog_idx: int = -1
+var _modal_dismissible: bool = false
 var _pad_dialog_gold_lbl: Label = null
 var _pad_focus_lbl: Label
 var _tex_cache: Dictionary = {}
@@ -917,12 +921,13 @@ func _build_root_layers() -> void:
 	toast_label.custom_minimum_size = Vector2(440.0, 48.0)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_label.add_theme_font_size_override("font_size", 16)
 	toast_label.add_theme_color_override("font_color", INK_DARK)
 	toast_label.add_theme_stylebox_override("normal", _make_ribbon_style(28, 8))
 	toast_box.add_child(toast_label)
 
-func _show_toast(msg: String, _col: Color = GOLD_TEXT) -> void:
+func _show_toast(msg: String, col: Color = GOLD_TEXT) -> void:
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
 	if msg == "":
@@ -931,7 +936,15 @@ func _show_toast(msg: String, _col: Color = GOLD_TEXT) -> void:
 	var boss_vis: bool = (hud_boss_wrap != null and hud_boss_wrap.visible)
 	var top_y: float = 104.0 if boss_vis else 66.0
 	toast_box.offset_top = top_y
-	toast_box.offset_bottom = top_y + 48.0
+	toast_box.offset_bottom = top_y + 52.0
+	var vp_w: float = get_viewport_rect().size.x if get_viewport() != null else 1280.0
+	toast_label.custom_minimum_size = Vector2(minf(maxf(280.0, vp_w - 40.0), 620.0), 48.0)
+	var ts: StyleBox = _make_ribbon_style(24, 8)
+	if ts is StyleBoxFlat and col != GOLD_TEXT:
+		var tsf: StyleBoxFlat = (ts as StyleBoxFlat).duplicate() as StyleBoxFlat
+		tsf.border_color = col.lerp(Color(0.76, 0.57, 0.24), 0.35)
+		ts = tsf
+	toast_label.add_theme_stylebox_override("normal", ts)
 	toast_label.text = msg
 	toast_label.add_theme_color_override("font_color", INK_DARK)
 	toast_box.visible = true
@@ -2238,6 +2251,7 @@ func _rebuild_battle_hud() -> void:
 	hud_blizzard_orb.position = Vector2(94.0, 12.0)
 	hud_blizzard_orb.size = Vector2(68.0, 68.0)
 	hud_blizzard_orb.orb_tex = _get_tex("res://assets/ui/kr_orb_blizzard.png")
+	hud_blizzard_orb.tooltip_text = I18n.t("skill_blizzard_tip")
 	hud_blizzard_orb.gui_input.connect(func (ev: InputEvent) -> void:
 		_on_skill_btn_input(ev, "blizzard")
 	)
@@ -2247,6 +2261,7 @@ func _rebuild_battle_hud() -> void:
 	hud_thunder_orb.position = Vector2(170.0, 12.0)
 	hud_thunder_orb.size = Vector2(68.0, 68.0)
 	hud_thunder_orb.orb_tex = _get_tex("res://assets/ui/kr_orb_thunder.png")
+	hud_thunder_orb.tooltip_text = I18n.t("skill_thunder_tip")
 	hud_thunder_orb.gui_input.connect(func (ev: InputEvent) -> void:
 		_on_skill_btn_input(ev, "thunder")
 	)
@@ -2261,7 +2276,9 @@ func _rebuild_battle_hud() -> void:
 		if ev is InputEventMouseButton:
 			var mb: InputEventMouseButton = ev as InputEventMouseButton
 			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-				arena.trigger_soul_overdrive()
+				if not arena.trigger_soul_overdrive():
+					AudioManager.play_sfx("click", -8.0)
+					_show_toast(I18n.tf("overdrive_need_souls_fmt", [arena.run_souls, 3]), CORAL_RED)
 	)
 	dock_wrap.add_child(hud_overdrive_orb)
 
@@ -2552,6 +2569,70 @@ func _on_skill_btn_input(ev: InputEvent, skill_id: String) -> void:
 	elif ev is InputEventMouseMotion and _dragging_skill == skill_id:
 		_track_skill_pointer(ev.global_position)
 
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if not (ev is InputEventKey):
+		return
+	var ke: InputEventKey = ev as InputEventKey
+	if not ke.pressed or ke.echo:
+		return
+	if ke.keycode == KEY_ESCAPE:
+		if _dragging_skill != "":
+			_cancel_held_skill()
+			get_viewport().set_input_as_handled()
+			return
+		if _active_pad_dialog_idx >= 0:
+			_close_pad_dialog()
+			get_viewport().set_input_as_handled()
+			return
+		if modal_layer != null and modal_layer.get_child_count() > 0:
+			if _modal_dismissible and (arena == null or not arena._relic_modal_open):
+				AudioManager.play_sfx("click", -6.0)
+				if battle_layer.visible and arena != null:
+					arena.battle_paused_by_modal = false
+				_clear_modals()
+				if lobby_layer.visible:
+					_rebuild_lobby_ui()
+				get_viewport().set_input_as_handled()
+			return
+		if battle_layer.visible:
+			_open_pause_modal()
+			get_viewport().set_input_as_handled()
+		return
+	if not battle_layer.visible or arena == null or (modal_layer != null and modal_layer.get_child_count() > 0):
+		return
+	match ke.keycode:
+		KEY_1:
+			var best_b: Dictionary = arena.best_skill_cluster("blizzard")
+			if bool(best_b["ok"]):
+				arena.cast_skill_at("blizzard", best_b["pos"])
+			else:
+				_show_toast(I18n.t("skill_miss"))
+			get_viewport().set_input_as_handled()
+		KEY_2:
+			var best_t: Dictionary = arena.best_skill_cluster("thunder")
+			if bool(best_t["ok"]):
+				arena.cast_skill_at("thunder", best_t["pos"])
+			else:
+				_show_toast(I18n.t("skill_miss"))
+			get_viewport().set_input_as_handled()
+		KEY_3:
+			arena.cast_hero_ultimate()
+			get_viewport().set_input_as_handled()
+		KEY_4:
+			if not arena.trigger_soul_overdrive():
+				AudioManager.play_sfx("click", -8.0)
+				_show_toast(I18n.tf("overdrive_need_souls_fmt", [arena.run_souls, 3]), CORAL_RED)
+			get_viewport().set_input_as_handled()
+		KEY_SPACE:
+			if arena.can_call_next_wave():
+				arena.launch_next_wave()
+				get_viewport().set_input_as_handled()
+		KEY_TAB:
+			arena.game_speed = 2.0 if arena.game_speed < 1.5 else (3.0 if arena.game_speed < 2.5 else 1.0)
+			AudioManager.play_sfx("click", -4.0)
+			_refresh_battle_hud()
+			get_viewport().set_input_as_handled()
+
 func _process(_delta: float) -> void:
 	if battle_layer.visible:
 		_refresh_live_counters()
@@ -2838,8 +2919,14 @@ func _refresh_live_counters() -> void:
 		var od_t: float = arena.soul_overdrive_timer
 		hud_overdrive_orb.active_rem = od_t
 		hud_overdrive_orb.active_max = 16.0 if od_t > 10.0 else 10.0
+		hud_overdrive_orb.charge_ratio = clampf(float(arena.run_souls) / 3.0, 0.0, 1.0) if od_t <= 0.0 else -1.0
 		hud_overdrive_orb.dimmed = (arena.run_souls < 3 and od_t <= 0.0)
-		hud_overdrive_orb.badge_txt = ("+10s" if arena.run_souls >= 3 else I18n.t("overdrive_active_tag")) if od_t > 0.0 else "3◈"
+		if od_t > 0.0:
+			hud_overdrive_orb.badge_txt = "+10s" if arena.run_souls >= 3 else I18n.t("overdrive_active_tag")
+		elif arena.run_souls < 3:
+			hud_overdrive_orb.badge_txt = "%d/3◈" % arena.run_souls
+		else:
+			hud_overdrive_orb.badge_txt = "3◈"
 		hud_overdrive_orb.tooltip_text = I18n.t("overdrive_tip")
 		hud_overdrive_orb.queue_redraw()
 
@@ -2890,6 +2977,7 @@ func _refresh_live_counters() -> void:
 			_apply_challenge_btn_visual(hud_bounty_btn, "ready", Color(0.68, 0.46, 0.14))
 
 	if hud_shield_lbl != null and hud_next_wave_btn != null:
+		var ec_urgent: bool = false
 		if arena.vault_mode:
 			hud_shield_lbl.text = I18n.t("shield_next")
 			hud_next_wave_btn.disabled = true
@@ -2902,6 +2990,7 @@ func _refresh_live_counters() -> void:
 		elif arena.in_wave and arena.can_call_next_wave():
 			var ec_g: int = arena.overlap_gold()
 			var ec_s: int = maxi(1, int(ceil(arena.wave_overtime)))
+			ec_urgent = (ec_s <= 8)
 			hud_shield_lbl.text = I18n.tf("shield_early_fmt", [ec_g, ec_s])
 			hud_next_wave_btn.tooltip_text = I18n.tf("early_call_tip_fmt", [ec_g])
 			hud_next_wave_btn.disabled = false
@@ -2909,13 +2998,16 @@ func _refresh_live_counters() -> void:
 			hud_shield_lbl.text = I18n.t("shield_next")
 			hud_next_wave_btn.tooltip_text = ""
 			hud_next_wave_btn.disabled = not arena.can_call_next_wave()
+		hud_shield_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.56) if ec_urgent else GOLD_TEXT)
 		if hud_next_wave_btn.get_parent() is Control:
 			var nw_p: Control = hud_next_wave_btn.get_parent() as Control
 			if hud_next_wave_btn.disabled:
 				nw_p.modulate = Color(0.72, 0.68, 0.65)
 			elif arena.in_wave and arena.can_call_next_wave():
-				var ep: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
-				nw_p.modulate = Color(1.0, 0.94, 0.74).lerp(Color.WHITE, ep)
+				var ep_freq: float = 0.016 if ec_urgent else 0.008
+				var ep: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * ep_freq)
+				var ep_base: Color = Color(1.0, 0.55, 0.45) if ec_urgent else Color(1.0, 0.94, 0.74)
+				nw_p.modulate = ep_base.lerp(Color.WHITE, ep)
 			else:
 				nw_p.modulate = Color.WHITE
 
@@ -2942,7 +3034,11 @@ func _refresh_battle_hud() -> void:
 		var full_anom: String = I18n.t("anom_" + arena.active_anomaly)
 		var anom_compact: bool = get_viewport().get_visible_rect().size.y < 480.0
 		hud_anomaly_lbl.text = I18n.t("anom_" + arena.active_anomaly + "_short") if anom_compact else full_anom
-		hud_anomaly_lbl.tooltip_text = full_anom
+		var anom_tip: String = full_anom
+		if arena.endless_mode:
+			var na: Dictionary = arena.get_next_abyss_anomaly_info()
+			anom_tip += "\n" + I18n.tf("anom_next_fmt", [int(na["waves_left"]), int(na["next_wave"]), I18n.t("anom_" + str(na["next_id"]))])
+		hud_anomaly_lbl.tooltip_text = anom_tip
 	else:
 		hud_anomaly_lbl.text = ""
 		hud_anomaly_lbl.tooltip_text = ""
@@ -3009,6 +3105,14 @@ func _rebuild_dps_bars() -> void:
 	tot_l.add_theme_color_override("font_color", INK_RED)
 	hdr_hb.add_child(tot_l)
 
+	var cls_b: Button = _make_btn("✕", Vector2(26.0, 26.0), Color(0.56, 0.24, 0.16), 12)
+	cls_b.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click", -6.0)
+		dps_panel_open = false
+		dps_panel.visible = false
+	)
+	hdr_hb.add_child(cls_b)
+
 	var rows_sc: ScrollContainer = ScrollContainer.new()
 	rows_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rows_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3019,6 +3123,18 @@ func _rebuild_dps_bars() -> void:
 	rows_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows_vb.add_theme_constant_override("separation", 4)
 	rows_sc.add_child(rows_vb)
+
+	if total <= 0.0:
+		var emp_l: Label = Label.new()
+		emp_l.text = I18n.t("dps_empty_hint")
+		emp_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		emp_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		emp_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		emp_l.custom_minimum_size = Vector2(0.0, 72.0)
+		emp_l.add_theme_font_size_override("font_size", 12)
+		emp_l.add_theme_color_override("font_color", INK_MID)
+		rows_vb.add_child(emp_l)
+		return
 
 	var rank_i: int = 0
 	for k in keys:
@@ -3678,12 +3794,31 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 			var rec_panel: PanelContainer = PanelContainer.new()
 			rec_panel.add_theme_stylebox_override("panel", _make_parchment_style(false, 12, 8))
 			rvb.add_child(rec_panel)
+			var rec_vb: VBoxContainer = VBoxContainer.new()
+			rec_vb.add_theme_constant_override("separation", 4)
+			rec_panel.add_child(rec_vb)
 			var rec_l: Label = Label.new()
 			rec_l.text = (I18n.t("max_lv_ready") + "\n" if lv >= 5 else "") + I18n.tf("recipe_hint_fmt", [str(st.get("partners", ""))])
 			rec_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			rec_l.add_theme_font_size_override("font_size", 13)
 			rec_l.add_theme_color_override("font_color", INK_DARK)
-			rec_panel.add_child(rec_l)
+			rec_vb.add_child(rec_l)
+			if lv >= 5:
+				var near_hints: Array[Dictionary] = arena.get_fusion_near_miss_hints(pad_idx)
+				for hi in range(mini(2, near_hints.size())):
+					var nh: Dictionary = near_hints[hi]
+					var ptid: String = str(nh["partner_tid"])
+					var pnm: String = I18n.pick(GameData.TOWERS[ptid], "name") if GameData.TOWERS.has(ptid) else ptid
+					var hl: Label = Label.new()
+					if str(nh["kind"]) == "level_up":
+						hl.text = I18n.tf("fusion_need_lv5_fmt", [pnm, int(nh["partner_lv"])])
+						hl.add_theme_color_override("font_color", Color(0.62, 0.34, 0.06))
+					else:
+						hl.text = I18n.tf("fusion_too_far_fmt", [pnm])
+						hl.add_theme_color_override("font_color", INK_RED)
+					hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					hl.add_theme_font_size_override("font_size", 12)
+					rec_vb.add_child(hl)
 
 		if arena.can_star_break(pad_idx):
 			var cur_star: int = int(arena.pads[pad_idx].get("star_lv", 0))
@@ -3758,6 +3893,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	var sell_txt: String = "%s (+%dG)" % [I18n.t("confirm_sell" if is_confirm else "sell"), refund]
 	var sell_b: Button = _make_btn(sell_txt, Vector2(110.0, 48.0), Color(0.74, 0.2, 0.18) if is_confirm else Color(0.46, 0.28, 0.16), 13)
 	sell_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sell_b.tooltip_text = I18n.tf("sell_refund_tip_fmt", [int(round(arena.get_sell_refund_ratio() * 100.0)), int(p.get("spent", 0))])
 	sell_b.pressed.connect(func () -> void:
 		if arena.sell_tower(pad_idx):
 			_close_pad_dialog()
@@ -3767,6 +3903,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary) -> void:
 	bot_row.add_child(sell_b)
 
 func _clear_modals() -> void:
+	_modal_dismissible = false
 	_pad_dialog_gold_lbl = null
 	if arena != null:
 		arena.fusion_highlight_pad = -1
@@ -3779,6 +3916,7 @@ func _create_modal_card(title_txt: String, card_sz: Vector2 = Vector2(980.0, 560
 	if arena != null:
 		arena.reset_touch_gestures()
 	_clear_modals()
+	_modal_dismissible = dismiss_on_outside
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim: ColorRect = ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -4159,7 +4297,7 @@ func _open_pause_modal() -> void:
 	p_body.add_child(sw_grid)
 
 	var bgm_on: bool = AudioManager.bgm_enabled
-	var bgm_b: Button = _make_btn("%s: %s" % [I18n.t("bgm_toggle"), "ON" if bgm_on else "OFF"], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if bgm_on else Color(0.36, 0.24, 0.14), 14)
+	var bgm_b: Button = _make_btn("%s: %s" % [I18n.t("bgm_toggle"), I18n.t("state_on" if bgm_on else "state_off")], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if bgm_on else Color(0.36, 0.24, 0.14), 14)
 	bgm_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bgm_b.pressed.connect(func () -> void:
 		AudioManager.set_bgm_enabled(not AudioManager.bgm_enabled)
@@ -4169,7 +4307,7 @@ func _open_pause_modal() -> void:
 	sw_grid.add_child(bgm_b)
 
 	var sfx_on: bool = AudioManager.sfx_enabled
-	var sfx_b: Button = _make_btn("%s: %s" % [I18n.t("sfx_toggle"), "ON" if sfx_on else "OFF"], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if sfx_on else Color(0.36, 0.24, 0.14), 14)
+	var sfx_b: Button = _make_btn("%s: %s" % [I18n.t("sfx_toggle"), I18n.t("state_on" if sfx_on else "state_off")], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if sfx_on else Color(0.36, 0.24, 0.14), 14)
 	sfx_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sfx_b.pressed.connect(func () -> void:
 		AudioManager.set_sfx_enabled(not AudioManager.sfx_enabled)
@@ -4188,7 +4326,7 @@ func _open_pause_modal() -> void:
 	sw_grid.add_child(lang_b)
 
 	var ac_on: bool = arena.auto_combat if arena != null else false
-	var ac_b: Button = _make_btn("%s: %s" % [I18n.t("auto_combat_toggle"), "ON" if ac_on else "OFF"], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if ac_on else Color(0.36, 0.24, 0.14), 14)
+	var ac_b: Button = _make_btn("%s: %s" % [I18n.t("auto_combat_toggle"), I18n.t("state_on" if ac_on else "state_off")], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if ac_on else Color(0.36, 0.24, 0.14), 14)
 	ac_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ac_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
@@ -5770,6 +5908,8 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		btn_hb.add_child(sb)
 
 func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
+	var vp: Vector2 = get_viewport_rect().size
+	var compact_t: bool = (vp.y < 480.0 or vp.x < 960.0)
 	var t_scroll: ScrollContainer = ScrollContainer.new()
 	t_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	t_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5778,8 +5918,8 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 
 	var t_grid: GridContainer = GridContainer.new()
 	t_grid.columns = 2
-	t_grid.add_theme_constant_override("h_separation", 12)
-	t_grid.add_theme_constant_override("v_separation", 12)
+	t_grid.add_theme_constant_override("h_separation", 8 if compact_t else 12)
+	t_grid.add_theme_constant_override("v_separation", 8 if compact_t else 12)
 	t_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	t_scroll.add_child(t_grid)
@@ -5801,22 +5941,24 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 		var tc: PanelContainer = PanelContainer.new()
 		tc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tc.add_theme_stylebox_override("panel", _make_parchment_style(is_max, 16, 12))
+		tc.add_theme_stylebox_override("panel", _make_parchment_style(is_max, 10 if compact_t else 16, 8 if compact_t else 12))
 		t_grid.add_child(tc)
 
 		var thb: HBoxContainer = HBoxContainer.new()
-		thb.add_theme_constant_override("separation", 14)
+		thb.add_theme_constant_override("separation", 8 if compact_t else 14)
 		tc.add_child(thb)
 
-		# Left Painted Medallion (76x76 inside ornate dark-oak frame)
+		# Left Painted Medallion (60x60 compact / 76x76 standard inside ornate dark-oak frame)
 		var left_col: VBoxContainer = VBoxContainer.new()
 		left_col.alignment = BoxContainer.ALIGNMENT_CENTER
-		left_col.add_theme_constant_override("separation", 6)
+		left_col.add_theme_constant_override("separation", 4 if compact_t else 6)
 		thb.add_child(left_col)
 
+		var med_sz: float = 60.0 if compact_t else 88.0
+		var ico_sz: float = 50.0 if compact_t else 76.0
 		var med_frame: PanelContainer = PanelContainer.new()
-		med_frame.custom_minimum_size = Vector2(88.0, 88.0)
-		med_frame.add_theme_stylebox_override("panel", _make_style(Color(0.18, 0.11, 0.06, 0.94), Color(0.84, 0.62, 0.22), 14, 3, 6, 6))
+		med_frame.custom_minimum_size = Vector2(med_sz, med_sz)
+		med_frame.add_theme_stylebox_override("panel", _make_style(Color(0.18, 0.11, 0.06, 0.94), Color(0.84, 0.62, 0.22), 12 if compact_t else 14, 3, 4 if compact_t else 6, 4 if compact_t else 6))
 		left_col.add_child(med_frame)
 
 		var t_tex: Texture2D = _get_tex(str(talent_icons.get(tid, "")))
@@ -5824,40 +5966,40 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 			t_tex = _get_tex("res://assets/ui/crest_gold.png")
 		if t_tex != null:
 			var mc: CenterContainer = CenterContainer.new()
-			mc.add_child(_make_icon_rect(t_tex, Vector2(76.0, 76.0)))
+			mc.add_child(_make_icon_rect(t_tex, Vector2(ico_sz, ico_sz)))
 			med_frame.add_child(mc)
 
 		var lv_plaque: PanelContainer = PanelContainer.new()
-		lv_plaque.add_theme_stylebox_override("panel", _make_style(Color(0.24, 0.14, 0.07, 0.96), Color(0.82, 0.62, 0.24), 7, 2, 8, 2))
+		lv_plaque.add_theme_stylebox_override("panel", _make_style(Color(0.24, 0.14, 0.07, 0.96), Color(0.82, 0.62, 0.24), 7, 2, 6 if compact_t else 8, 2))
 		left_col.add_child(lv_plaque)
 
 		var lv_lbl: Label = Label.new()
 		lv_lbl.text = "Lv.%d / %d" % [lv, mx]
 		lv_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_style_outlined_label(lv_lbl, 13, GOLD_TEXT, 3)
+		_style_outlined_label(lv_lbl, 11 if compact_t else 13, GOLD_TEXT, 3)
 		lv_plaque.add_child(lv_lbl)
 
 		# Right Tome Details + Segmented Pip Bar + Upgrade Button
 		var rvb: VBoxContainer = VBoxContainer.new()
 		rvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rvb.add_theme_constant_override("separation", 8)
+		rvb.add_theme_constant_override("separation", 5 if compact_t else 8)
 		thb.add_child(rvb)
 
 		var tnl: Label = Label.new()
 		tnl.text = I18n.pick(tm, "name")
-		tnl.add_theme_font_size_override("font_size", 19)
+		tnl.add_theme_font_size_override("font_size", 15 if compact_t else 19)
 		tnl.add_theme_color_override("font_color", INK_DARK)
 		rvb.add_child(tnl)
 
 		# Discrete Wooden / Glowing Emerald-Gold Pip Bar
 		var pip_hb: HBoxContainer = HBoxContainer.new()
-		pip_hb.add_theme_constant_override("separation", 4)
+		pip_hb.add_theme_constant_override("separation", 3 if compact_t else 4)
 		rvb.add_child(pip_hb)
 
 		for pi in range(mx):
 			var lit: bool = (pi < lv)
 			var pip: PanelContainer = PanelContainer.new()
-			pip.custom_minimum_size = Vector2(14.0, 16.0)
+			pip.custom_minimum_size = Vector2(10.0 if compact_t else 14.0, 12.0 if compact_t else 16.0)
 			pip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			if lit:
 				var p_fill: Color = Color(0.96, 0.76, 0.20) if is_max else Color(0.20, 0.76, 0.34)
@@ -5870,17 +6012,17 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 		tdl.text = I18n.pick(tm, "desc")
 		tdl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tdl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tdl.add_theme_font_size_override("font_size", 14)
+		tdl.add_theme_font_size_override("font_size", 12 if compact_t else 14)
 		tdl.add_theme_color_override("font_color", INK_MID)
 		rvb.add_child(tdl)
 
 		if is_max:
 			var max_hb: HBoxContainer = HBoxContainer.new()
 			max_hb.alignment = BoxContainer.ALIGNMENT_END
-			max_hb.add_child(_make_wax_seal_stamp(false, I18n.t("talent_maxed"), 42.0, 16, INK_GREEN))
+			max_hb.add_child(_make_wax_seal_stamp(false, I18n.t("talent_maxed"), 34.0 if compact_t else 42.0, 13 if compact_t else 16, INK_GREEN))
 			rvb.add_child(max_hb)
 		else:
-			var tb_btn: Button = _make_btn(I18n.tf("talent_research_fmt", [cost]), Vector2(200.0, 48.0), Color(0.22, 0.56, 0.28), 15)
+			var tb_btn: Button = _make_btn(I18n.tf("talent_research_fmt", [cost]), Vector2(140.0 if compact_t else 200.0, 40.0 if compact_t else 48.0), Color(0.22, 0.56, 0.28), 13 if compact_t else 15)
 			tb_btn.disabled = GameData.souls < cost
 			var tid_cap: String = tid
 			tb_btn.pressed.connect(func () -> void:
@@ -6730,6 +6872,7 @@ func _open_mutator_modal() -> void:
 		sum_vb.add_child(bonus_l)
 
 	# 3 Side-by-Side Tall Contract Scrolls (ScrollContainer-safe for 800x360)
+	var compact_m: bool = get_viewport_rect().size.y < 480.0
 	var m_scroll: ScrollContainer = ScrollContainer.new()
 	m_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	m_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -6737,7 +6880,7 @@ func _open_mutator_modal() -> void:
 	vb.add_child(m_scroll)
 
 	var scrolls_hb: HBoxContainer = HBoxContainer.new()
-	scrolls_hb.add_theme_constant_override("separation", 12)
+	scrolls_hb.add_theme_constant_override("separation", 8 if compact_m else 12)
 	scrolls_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scrolls_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	m_scroll.add_child(scrolls_hb)
@@ -6753,50 +6896,53 @@ func _open_mutator_modal() -> void:
 		var sc_card: PanelContainer = PanelContainer.new()
 		sc_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var m_px: int = 10 if compact_m else 16
+		var m_py: int = 8 if compact_m else 12
 		if on:
-			sc_card.add_theme_stylebox_override("panel", _make_abyss_parchment_style(16, 12))
+			sc_card.add_theme_stylebox_override("panel", _make_abyss_parchment_style(m_px, m_py))
 		else:
-			sc_card.add_theme_stylebox_override("panel", _make_parchment_style(false, 16, 12))
+			sc_card.add_theme_stylebox_override("panel", _make_parchment_style(false, m_px, m_py))
 		scrolls_hb.add_child(sc_card)
 
 		var svb: VBoxContainer = VBoxContainer.new()
-		svb.add_theme_constant_override("separation", 8)
+		svb.add_theme_constant_override("separation", 5 if compact_m else 8)
 		sc_card.add_child(svb)
 
 		# Top Skull Medallion + Red Wax Seal Stamp when Active
 		var art_hb: HBoxContainer = HBoxContainer.new()
 		art_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-		art_hb.add_theme_constant_override("separation", 10)
+		art_hb.add_theme_constant_override("separation", 6 if compact_m else 10)
 		svb.add_child(art_hb)
 
 		if skull_tex != null:
-			art_hb.add_child(_make_icon_rect(skull_tex, Vector2(64.0, 64.0)))
+			var sk_sz: float = 40.0 if compact_m else 64.0
+			art_hb.add_child(_make_icon_rect(skull_tex, Vector2(sk_sz, sk_sz)))
 
 		if on:
-			art_hb.add_child(_make_wax_seal_stamp(true, I18n.t("mutator_active_stamp"), 44.0, 14, GOLD_TEXT))
+			art_hb.add_child(_make_wax_seal_stamp(true, I18n.t("mutator_active_stamp"), 32.0 if compact_m else 44.0, 11 if compact_m else 14, GOLD_TEXT))
 
 		var nl: Label = Label.new()
 		nl.text = I18n.pick(m, "name")
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if on:
-			_style_outlined_label(nl, 19, GOLD_TEXT, 3)
+			_style_outlined_label(nl, 15 if compact_m else 19, GOLD_TEXT, 3)
 		else:
-			nl.add_theme_font_size_override("font_size", 19)
+			nl.add_theme_font_size_override("font_size", 15 if compact_m else 19)
 			nl.add_theme_color_override("font_color", INK_DARK)
 		svb.add_child(nl)
 
 		# Risk vs. Reward Split Pills
 		var split_vb: VBoxContainer = VBoxContainer.new()
 		split_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		split_vb.add_theme_constant_override("separation", 6)
+		split_vb.add_theme_constant_override("separation", 4 if compact_m else 6)
 		svb.add_child(split_vb)
 
 		var risk_box: PanelContainer = PanelContainer.new()
 		risk_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		if on:
-			risk_box.add_theme_stylebox_override("panel", _make_style(Color(0.24, 0.06, 0.09, 0.78), Color(0.88, 0.28, 0.30, 0.88), 8, 1, 10, 6))
+			risk_box.add_theme_stylebox_override("panel", _make_style(Color(0.24, 0.06, 0.09, 0.78), Color(0.88, 0.28, 0.30, 0.88), 8, 1, 8 if compact_m else 10, 4 if compact_m else 6))
 		else:
-			risk_box.add_theme_stylebox_override("panel", _make_style(Color(0.88, 0.74, 0.56, 0.58), Color(0.68, 0.30, 0.22, 0.75), 8, 1, 10, 6))
+			risk_box.add_theme_stylebox_override("panel", _make_style(Color(0.88, 0.74, 0.56, 0.58), Color(0.68, 0.30, 0.22, 0.75), 8, 1, 8 if compact_m else 10, 4 if compact_m else 6))
 		split_vb.add_child(risk_box)
 
 		var r_lbl: Label = Label.new()
@@ -6805,18 +6951,18 @@ func _open_mutator_modal() -> void:
 		r_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		r_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if on:
-			_style_outlined_label(r_lbl, 13, Color(1.0, 0.68, 0.64), 3)
+			_style_outlined_label(r_lbl, 11 if compact_m else 13, Color(1.0, 0.68, 0.64), 3)
 		else:
-			r_lbl.add_theme_font_size_override("font_size", 13)
+			r_lbl.add_theme_font_size_override("font_size", 11 if compact_m else 13)
 			r_lbl.add_theme_color_override("font_color", INK_RED)
 		risk_box.add_child(r_lbl)
 
 		var rew_box: PanelContainer = PanelContainer.new()
 		rew_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		if on:
-			rew_box.add_theme_stylebox_override("panel", _make_style(Color(0.08, 0.20, 0.14, 0.78), Color(0.36, 0.86, 0.48, 0.88), 8, 1, 10, 6))
+			rew_box.add_theme_stylebox_override("panel", _make_style(Color(0.08, 0.20, 0.14, 0.78), Color(0.36, 0.86, 0.48, 0.88), 8, 1, 8 if compact_m else 10, 4 if compact_m else 6))
 		else:
-			rew_box.add_theme_stylebox_override("panel", _make_style(Color(0.84, 0.78, 0.56, 0.58), Color(0.28, 0.56, 0.26, 0.75), 8, 1, 10, 6))
+			rew_box.add_theme_stylebox_override("panel", _make_style(Color(0.84, 0.78, 0.56, 0.58), Color(0.28, 0.56, 0.26, 0.75), 8, 1, 8 if compact_m else 10, 4 if compact_m else 6))
 		split_vb.add_child(rew_box)
 
 		var w_lbl: Label = Label.new()
@@ -6825,18 +6971,18 @@ func _open_mutator_modal() -> void:
 		w_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		w_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if on:
-			_style_outlined_label(w_lbl, 13, Color(0.66, 1.0, 0.74), 3)
+			_style_outlined_label(w_lbl, 11 if compact_m else 13, Color(0.66, 1.0, 0.74), 3)
 		else:
-			w_lbl.add_theme_font_size_override("font_size", 13)
+			w_lbl.add_theme_font_size_override("font_size", 11 if compact_m else 13)
 			w_lbl.add_theme_color_override("font_color", INK_GREEN)
 		rew_box.add_child(w_lbl)
 
 		# Sign / Revoke Contract Button
 		var mb: Button = _make_btn(
 			I18n.t("mutator_unsign" if on else "mutator_sign"),
-			Vector2(160.0, 48.0),
+			Vector2(130.0 if compact_m else 160.0, 42.0 if compact_m else 48.0),
 			Color(0.22, 0.46, 0.72) if on else Color(0.68, 0.22, 0.18),
-			15
+			13 if compact_m else 15
 		)
 		var mid_cap: String = mid
 		mb.pressed.connect(func () -> void:
@@ -6861,12 +7007,23 @@ func _open_tactical_status_modal() -> void:
 		var anom_box: PanelContainer = PanelContainer.new()
 		anom_box.add_theme_stylebox_override("panel", _make_style(Color(0.16, 0.10, 0.08, 0.92), anom_col, 10, 2, 12, 8))
 		vb.add_child(anom_box)
+		var anom_vb: VBoxContainer = VBoxContainer.new()
+		anom_vb.add_theme_constant_override("separation", 3)
+		anom_box.add_child(anom_vb)
 		var anom_l: Label = Label.new()
 		anom_l.text = I18n.t("anom_" + arena.active_anomaly)
 		anom_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		anom_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_style_outlined_label(anom_l, 14, anom_col.lightened(0.45), 3)
-		anom_box.add_child(anom_l)
+		anom_vb.add_child(anom_l)
+		if arena.endless_mode:
+			var na_m: Dictionary = arena.get_next_abyss_anomaly_info()
+			var anom_next_l: Label = Label.new()
+			anom_next_l.text = I18n.tf("anom_next_fmt", [int(na_m["waves_left"]), int(na_m["next_wave"]), I18n.t("anom_" + str(na_m["next_id"]))])
+			anom_next_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			anom_next_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_style_outlined_label(anom_next_l, 12, GOLD_TEXT, 2)
+			anom_vb.add_child(anom_next_l)
 
 	var b_scroll: ScrollContainer = ScrollContainer.new()
 	b_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

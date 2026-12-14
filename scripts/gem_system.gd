@@ -3,14 +3,14 @@ extends Node
 signal gems_updated
 
 const BONUS_CAPS: Dictionary = {
-	"frost_freeze": 0.24,
-	"cannon_stun": 0.22,
-	"frost_slow": 0.22,
+	"frost_freeze": 0.30,
+	"cannon_stun": 0.28,
+	"frost_slow": 0.28,
 	"bounty_pct": 0.45,
 	"crit_rate": 0.45,
 	"range_pct": 0.35,
 	"armor_pen": 24.0,
-	"lightning_chain": 4.0
+	"lightning_chain": 5.0
 }
 
 const TOWER_ORDER: Array[String] = ["archer", "frost", "poison", "cannon", "lightning", "aura"]
@@ -84,7 +84,7 @@ const AFFIX_POOL: Array[Dictionary] = [
 	{"id": "cannon_splash", "tower": "cannon", "base": 0.08, "step": 0.05, "name": "重炮溅射范围", "name_tw": "重砲濺射範圍", "name_en": "Cannon Splash"},
 	{"id": "cannon_stun", "tower": "cannon", "base": 0.05, "step": 0.035, "name": "重炮震晕率", "name_tw": "重砲震暈率", "name_en": "Cannon Stun"},
 	{"id": "lightning_dmg", "tower": "lightning", "base": 0.1, "step": 0.07, "name": "雷霆伤害", "name_tw": "雷霆傷害", "name_en": "Lightning DMG"},
-	{"id": "lightning_chain", "tower": "lightning", "base": 1.0, "step": 0.5, "flat": true, "name": "闪电链弹跳", "name_tw": "閃電鏈彈跳", "name_en": "Chain Bounces"},
+	{"id": "lightning_chain", "tower": "lightning", "base": 1.0, "step": 1.0, "flat": true, "name": "闪电链弹跳", "name_tw": "閃電鏈彈跳", "name_en": "Chain Bounces"},
 	{"id": "aura_buff", "tower": "aura", "base": 0.06, "step": 0.045, "name": "战鼓增幅强度", "name_tw": "戰鼓增幅強度", "name_en": "Aura Buff"},
 	{"id": "aura_range", "tower": "aura", "base": 0.07, "step": 0.045, "name": "战鼓光环范围", "name_tw": "戰鼓光環範圍", "name_en": "Aura Radius"},
 	{"id": "mythic_dmg", "tower": "all", "base": 0.09, "step": 0.07, "name": "神话合体塔增伤", "name_tw": "神話合體塔增傷", "name_en": "Mythic Tower DMG"}
@@ -163,11 +163,11 @@ func open_chest(is_gold: bool, count: int = 1) -> Array[Dictionary]:
 		if is_gold:
 			pity_gold_10 += 1
 			pity_red_40 += 1
-			if pity_red_40 >= 40:
+			if pity_red_40 >= 32:
 				r = 4
 				pity_red_40 = 0
 				pity_gold_10 = 0
-			elif pity_gold_10 >= 10:
+			elif pity_gold_10 >= 8:
 				r = 3
 				pity_gold_10 = 0
 			else:

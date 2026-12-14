@@ -193,7 +193,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"plague_doom": {
 		"p1": "poison", "p2": "cannon", "cost": 920,
 		"name": "瘟疫末日巨炮", "name_tw": "瘟疫末日巨砲", "name_en": "Plague Doom Cannon",
-		"dmg": 395.0, "rate": 0.82, "range": 295.0,
+		"dmg": 435.0, "rate": 0.82, "range": 295.0,
 		"color": Color(0.68, 0.96, 0.24),
 		"sprite": "res://assets/sprites/towers/tower_plague_doom.png",
 		"desc": "剧毒+重炮合体：大范围腐蚀核爆+碎甲+14秒禁疗",
@@ -243,7 +243,7 @@ const MYTHIC_TOWERS: Dictionary = {
 }
 
 const BONDS: Array[Dictionary] = [
-	{"id": "frost_shatter", "req": ["frost", "cannon"], "name": "碎冰重击", "name_tw": "碎冰重擊", "name_en": "Cryo Shatter", "desc": "重炮对减速敌军伤害+25%", "desc_tw": "重砲對減速敵軍傷害+25%", "desc_en": "+25% Cannon DMG vs slowed"},
+	{"id": "frost_shatter", "req": ["frost", "cannon"], "name": "碎冰重击", "name_tw": "碎冰重擊", "name_en": "Cryo Shatter", "desc": "重炮+25%/寒冰与冰龙+15%对减速敌军伤害", "desc_tw": "重砲+25%/寒冰與冰龍+15%對減速敵軍傷害", "desc_en": "+25% Cannon & +15% Frost/Wyrm DMG vs slowed"},
 	{"id": "storm_hunt", "req": ["archer", "lightning"], "name": "风雷狩猎", "name_tw": "風雷狩獵", "name_en": "Storm Hunt", "desc": "神箭与雷霆攻速+16%", "desc_tw": "神箭與雷霆攻速+16%", "desc_en": "+16% Archer & Lightning SPD"},
 	{"id": "toxic_rot", "req": ["poison", "frost"], "name": "寒毒蚀心", "name_tw": "寒毒蝕心", "name_en": "Venom Chill", "desc": "中毒移速-12%、毒伤+22%，冰毒同中易伤+12%", "desc_tw": "中毒移速-12%、毒傷+22%，冰毒同中易傷+12%", "desc_en": "Poisoned -12% spd, +22% DoT & +12% DMG if chilled"},
 	{"id": "war_volley", "req": ["archer", "aura"], "name": "精灵战歌", "name_tw": "精靈戰歌", "name_en": "Elven Warcry", "desc": "全军暴击率+10%", "desc_tw": "全軍暴擊率+10%", "desc_en": "+10% Global Crit Chance"},
@@ -300,7 +300,7 @@ const ENEMIES: Dictionary = {
 const RELICS: Array[Dictionary] = [
 	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +18%", "desc_tw": "全塔傷害 +18%", "desc_en": "All Towers +18% DMG"},
 	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +15%", "desc_tw": "全塔攻速 +15%", "desc_en": "All Towers +15% Attack Speed"},
-	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14% 且暴击率 +8%", "desc_tw": "全塔射程 +14% 且暴擊率 +8%", "desc_en": "+14% Range & +8% Crit Chance"},
+	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14%，暴击率 +12% 且暴击伤害 +20%", "desc_tw": "全塔射程 +14%，暴擊率 +12% 且暴擊傷害 +20%", "desc_en": "+14% Range, +12% Crit Chance & +20% Crit DMG"},
 	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G", "desc_en": "+20% Kill Gold & +25G Interest Cap"},
 	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英增伤 +28%，穿透 +4", "desc_tw": "對首領與精英增傷 +28%，穿透 +4", "desc_en": "+28% Boss/Elite DMG & +4 Armor Pierce"},
 	{"id": "frost_heart", "name": "凛冬冰晶核", "name_tw": "凜冬冰晶核", "name_en": "Winter Core", "desc": "减速效果增强且对被控敌人增伤 +22%", "desc_tw": "減速效果增強且對被控敵人增傷 +22%", "desc_en": "Stronger Slow & +22% DMG vs Slowed"},
@@ -310,7 +310,7 @@ const RELICS: Array[Dictionary] = [
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
 	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全神塔终伤 +24% 且穿透 +3", "desc_tw": "可疊加：全神塔終傷 +24% 且穿透 +3", "desc_en": "Stackable: +24% Final DMG & +3 Pierce"},
-	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2⚒ 神铸锤 + 750G，突破费 -10%", "desc_tw": "可疊加：即刻獲贈 2⚒ 神鑄錘 + 750G，突破費 -10%", "desc_en": "Stackable: +2⚒ Hammers, +750G & -10% Star Cost"},
+	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~3⚒ 神铸锤 + 750G+，突破费 -10%", "desc_tw": "可疊加：即刻獲贈 2~3⚒ 神鑄錘 + 750G+，突破費 -10%", "desc_en": "Stackable: +2~3⚒ Hammers, +750G+ & -10% Star Cost"},
 	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +18% 且暴击伤害 +35%", "desc_tw": "可疊加：全軍攻速 +18% 且暴擊傷害 +35%", "desc_en": "Stackable: +18% Attack SPD & +35% Crit DMG"}
 ]
 

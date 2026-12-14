@@ -16,6 +16,7 @@ var _tension := 0.0
 var _tension_vignette: Array[GradientTexture2D] = []
 var _anomaly_strength := 0.0
 var _anomaly_tint := Color(0.0, 0.0, 0.0)
+var _anomaly_id := ""
 var _anomaly_vignette: GradientTexture2D = null
 
 func _init() -> void:
@@ -54,6 +55,7 @@ func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "") 
 	var target_a := 1.0 if anomaly_id != "" else 0.0
 	_anomaly_strength = move_toward(_anomaly_strength, target_a, dt * 0.65)
 	if anomaly_id != "":
+		_anomaly_id = anomaly_id
 		var goal_col := Color(0.88, 0.16, 0.22) if anomaly_id == "blood" else (Color(0.28, 0.76, 1.0) if anomaly_id == "rift" else Color(0.70, 0.34, 0.98))
 		_anomaly_tint = _anomaly_tint.lerp(goal_col, clampf(dt * 3.0, 0.0, 1.0))
 
@@ -155,6 +157,44 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			surface.draw_line(p, p + Vector2(-sway * 2.2, 7.5 + r * 1.4), Color(1.0, 0.52, 0.14, 0.36 * fade), 1.4, true)
 			surface.draw_circle(p, r * 1.9, Color(1.0, 0.45, 0.12, 0.22 * fade))
 			surface.draw_circle(p, r, Color(1.0, 0.86, 0.42, 0.78 * fade))
+		if quality == 2:
+			for ai in 5:
+				var ac: float = fposmod(elapsed * (0.11 + 0.02 * float(ai)) + float(ai) * 0.21, 1.0)
+				var ax: float = view.position.x + fposmod(float(ai * 271) + ac * span_w * 0.85, span_w)
+				var ay: float = view.position.y + fposmod(float(ai * 157) + ac * span_h * 0.65 + sin(elapsed * 1.1 + float(ai) * 2.1) * 14.0, span_h)
+				var ap: Vector2 = Vector2(ax, ay)
+				if not reach.has_point(ap):
+					continue
+				var af: float = smoothstep(0.0, 0.22, minf(ac, 1.0 - ac))
+				var ar: float = 3.2 + float(ai % 2) * 1.2
+				_snow_glint[0] = ap + Vector2(0.0, -ar * 0.85)
+				_snow_glint[1] = ap + Vector2(ar * 1.1, 0.0)
+				_snow_glint[2] = ap + Vector2(0.0, ar * 0.75)
+				_snow_glint[3] = ap + Vector2(-ar * 0.9, 0.0)
+				surface.draw_colored_polygon(_snow_glint, Color(0.16, 0.11, 0.14, 0.42 * af))
+				surface.draw_circle(ap + Vector2(ar * 0.5, -0.5), 1.0, Color(1.0, 0.56, 0.18, 0.45 * af))
+	if _anomaly_strength > 0.1 and quality == 2 and _anomaly_id != "":
+		for mi in 6:
+			var mc: float = fposmod(elapsed * (0.18 + 0.025 * float(mi % 3)) + float(mi) * 0.173, 1.0)
+			var mx: float = view.position.x + fposmod(float(mi * 353) + sin(elapsed * 1.5 + float(mi) * 1.7) * 26.0, span_w)
+			var my: float = view.position.y + span_h - fposmod(float(mi * 191) + mc * span_h * 0.95, span_h)
+			var mp: Vector2 = Vector2(mx, my)
+			if not reach.has_point(mp):
+				continue
+			var mf: float = smoothstep(0.0, 0.20, minf(mc, 1.0 - mc)) * _anomaly_strength
+			if _anomaly_id == "blood":
+				surface.draw_circle(mp, 3.0, Color(0.92, 0.16, 0.24, 0.52 * mf))
+				surface.draw_circle(mp + Vector2(0.0, 4.5), 1.8, Color(0.68, 0.08, 0.14, 0.36 * mf))
+			elif _anomaly_id == "rift":
+				var dr: float = 4.2
+				_snow_glint[0] = mp + Vector2(0.0, -dr)
+				_snow_glint[1] = mp + Vector2(dr * 0.72, 0.0)
+				_snow_glint[2] = mp + Vector2(0.0, dr)
+				_snow_glint[3] = mp + Vector2(-dr * 0.72, 0.0)
+				surface.draw_colored_polygon(_snow_glint, Color(0.36, 0.88, 1.0, 0.54 * mf))
+			else:
+				surface.draw_circle(mp, 4.4, Color(0.72, 0.34, 1.0, 0.22 * mf))
+				surface.draw_circle(mp, 2.2, Color(0.94, 0.74, 1.0, 0.62 * mf))
 
 # A single generated texture pass on the battle canvas after world effects.
 # The HUD and localized labels are separate CanvasItems above this pass.

@@ -40,6 +40,10 @@ void fragment() {
 		float core = smoothstep(0.32, 0.56, ink.r - ink.b);
 		float core_beat = 0.5 + 0.5 * sin(elapsed * 2.35 + place.y * 0.011 - place.x * 0.008);
 		ink += vec3(1.0, 0.88, 0.45) * (molten * flow * flow * 0.09 + core * core_beat * 0.12) * lava_boost;
+		if (high_detail) {
+			float ash_veil = smoothstep(0.22, 0.88, sin(dot(place, vec2(0.0072, 0.0054)) - elapsed * 0.28) * 0.6 + sin(dot(place, vec2(-0.0051, 0.0086)) + elapsed * 0.19) * 0.4);
+			ink *= mix(1.0, 0.90, ash_veil * (1.0 - molten) * 0.72);
+		}
 		ink += vec3(0.055, 0.014, 0.0) * tension;
 	} else if (chapter == 1) {
 		ink = texture(TEXTURE, uv).rgb * tint;
