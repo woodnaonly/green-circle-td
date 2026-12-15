@@ -255,6 +255,9 @@ func play_status_proc_sfx(kind: String) -> void:
 			play_sfx("poison", -7.8, 0.78)
 		"evade":
 			play_sfx("hero_move", -10.5, 1.38)
+		"smite":
+			play_sfx("lightning", -6.4, 1.24)
+			play_sfx("bond", -10.2, 1.32)
 
 func play_claim_sfx(count: int = 1) -> void:
 	var pitch: float = clampf(1.0 + float(mini(maxi(count, 1), 6)) * 0.04, 1.0, 1.24)
@@ -454,6 +457,45 @@ func play_serpent_ward_shot_sfx() -> void:
 	_last_serpent_shot_ms = now_ms
 	play_sfx("poison", -9.2, 1.22)
 	play_sfx("aura", -12.5, 1.32)
+
+func play_tower_build_sfx(tower_id: String) -> void:
+	match tower_id:
+		"archer":
+			play_sfx("build", -3.5, 1.08)
+		"frost":
+			play_sfx("build", -3.8, 1.14)
+			play_sfx("frost", -10.5, 1.22)
+		"poison":
+			play_sfx("build", -3.8, 0.94)
+			play_sfx("poison", -10.5, 1.10)
+		"cannon":
+			play_sfx("build", -3.0, 0.86)
+		"lightning":
+			play_sfx("build", -3.8, 1.12)
+			play_sfx("lightning", -11.0, 1.24)
+		"aura":
+			play_sfx("build", -3.8, 1.04)
+			play_sfx("aura", -9.5, 1.18)
+		_:
+			play_sfx("build", -3.5, 1.0)
+
+func play_sell_confirm_sfx() -> void:
+	play_sfx("click", -3.2, 0.78)
+	vibrate(14)
+
+func play_hero_attack_sfx(hero_id: String, is_crit: bool = false) -> void:
+	if hero_id == "blademaster":
+		play_sfx("arrow", -6.6 if is_crit else -7.2, 0.80 if is_crit else 0.95)
+		if is_crit:
+			play_sfx("cannon", -11.8, 1.30)
+	elif hero_id == "archmage":
+		play_sfx("frost", -7.4 if is_crit else -8.0, 1.34 if is_crit else 1.26)
+		if is_crit:
+			play_sfx("bond", -11.5, 1.34)
+	else:
+		play_sfx("lightning", -7.4 if is_crit else -8.0, 1.28 if is_crit else 1.20)
+		if is_crit:
+			play_sfx("aura", -10.8, 1.26)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():

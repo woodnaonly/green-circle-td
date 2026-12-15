@@ -117,7 +117,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_archer.png",
 		"turret": "res://assets/sprites/towers/turret_archer.png",
 		"branches": [
-			{"id": "sniper", "name": "鹰眼狙击", "name_tw": "鷹眼狙擊", "name_en": "Deadeye Sniper", "desc": "射程+35%，高暴击与护甲穿透", "desc_tw": "射程+35%，高暴擊與護甲穿透", "desc_en": "+35% Range, high Crit & Armor Pierce"},
+			{"id": "sniper", "name": "鹰眼狙击", "name_tw": "鷹眼狙擊", "name_en": "Deadeye Sniper", "desc": "射程+35%，必中无视闪避，高暴击与+12护甲穿透", "desc_tw": "射程+35%，必中無視閃避，高暴擊與+12護甲穿透", "desc_en": "+35% Range, True-Sight (undodgeable), high Crit & +12 Pierce"},
 			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "攻速+16%，同时齐射3支箭矢压制怪群", "desc_tw": "攻速+16%，同時齊射3支箭矢壓制怪群", "desc_en": "+16% SPD & fires 3 arrows per volley"}
 		]
 	},
@@ -163,7 +163,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_lightning.png",
 		"branches": [
 			{"id": "chain_storm", "name": "狂雷闪电链", "name_tw": "狂雷閃電鏈", "name_en": "Tempest Chain", "desc": "弹跳6个目标，感电易伤+20%", "desc_tw": "彈跳6個目標，感電易傷+20%", "desc_en": "6 bounces + 20% shock vulnerability"},
-			{"id": "thunder_orb", "name": "天罚雷神", "name_tw": "天罰雷神", "name_en": "Wrath Conduit", "desc": "高频天雷轰击精英与飞行魔物", "desc_tw": "高頻天雷轟擊精英與飛行魔物", "desc_en": "Rapid smite vs elites & flyers"}
+			{"id": "thunder_orb", "name": "天罚雷神", "name_tw": "天罰雷神", "name_en": "Wrath Conduit", "desc": "高频+10穿透天雷，1.58倍轰击首领/精英/飞行（单目标1.5倍聚焦）", "desc_tw": "高頻+10穿透天雷，1.58倍轟擊首領/精英/飛行（單目標1.5倍聚焦）", "desc_en": "Rapid +10 Pierce smite (1.58x vs Boss/Elite/Air, 1.5x solo focus)"}
 		]
 	},
 	"aura": {
@@ -173,8 +173,8 @@ const TOWERS: Dictionary = {
 		"color": Color(1.0, 0.82, 0.28),
 		"sprite": "res://assets/sprites/towers/tower_aura.png",
 		"branches": [
-			{"id": "war_drum", "name": "嗜血战鼓", "name_tw": "嗜血戰鼓", "name_en": "Bloodlust Drums", "desc": "周围友塔伤害+34%、攻速+26%", "desc_tw": "周圍友塔傷害+34%、攻速+26%", "desc_en": "Nearby towers +34% DMG & +26% SPD"},
-			{"id": "gold_totem", "name": "财神圣坛", "name_tw": "財神聖壇", "name_en": "Fortune Totem", "desc": "周围击杀赏金+24%，攻击暴击率+12%", "desc_tw": "周圍擊殺賞金+24%，攻擊暴擊率+12%", "desc_en": "Nearby +24% Bounty & +12% Crit"}
+			{"id": "war_drum", "name": "嗜血战鼓", "name_tw": "嗜血戰鼓", "name_en": "Bloodlust Drums", "desc": "周围友塔伤害+38%、攻速+30%、暴击+6%", "desc_tw": "周圍友塔傷害+38%、攻速+30%、暴擊+6%", "desc_en": "Nearby towers +38% DMG, +30% SPD & +6% Crit"},
+			{"id": "gold_totem", "name": "财神圣坛", "name_tw": "財神聖壇", "name_en": "Fortune Totem", "desc": "周围赏金+24%、友塔伤害+22%/攻速+18%，暴击率+12%起（至高+26%）", "desc_tw": "周圍賞金+24%、友塔傷害+22%/攻速+18%，暴擊率+12%起（至高+26%）", "desc_en": "Nearby +24% Bounty, +22% DMG/+18% SPD & +12% Crit (up to +26%)"}
 		]
 	}
 }
@@ -186,9 +186,9 @@ const MYTHIC_TOWERS: Dictionary = {
 		"dmg": 385.0, "rate": 0.58, "range": 300.0,
 		"color": Color(0.38, 0.88, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost_dragon.png",
-		"desc": "寒冰+雷霆合体：冰雷吐息连锁5目标并深度冻结",
-		"desc_tw": "寒冰+雷霆合體：冰雷吐息連鎖5目標並深度凍結",
-		"desc_en": "Frost+Lightning: Chain cryo-lightning breath across 5 foes"
+		"desc": "寒冰+雷霆合体：冰雷吐息+9穿透破甲，连锁5目标并深度冻结（单首领触发回响）",
+		"desc_tw": "寒冰+雷霆合體：冰雷吐息+9穿透破甲，連鎖5目標並深度凍結（單首領觸發迴響）",
+		"desc_en": "Frost+Lightning: +9 Pierce & shred cryo-chain across 5 foes (echoes vs solo boss)"
 	},
 	"plague_doom": {
 		"p1": "poison", "p2": "cannon", "cost": 880,
@@ -203,7 +203,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"lunar_temple": {
 		"p1": "archer", "p2": "aura", "cost": 890,
 		"name": "月神裁决圣殿", "name_tw": "月神裁決聖殿", "name_en": "Lunar Judgment Temple",
-		"dmg": 305.0, "rate": 0.54, "range": 320.0,
+		"dmg": 355.0, "rate": 0.54, "range": 320.0,
 		"color": Color(0.95, 0.88, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_lunar_temple.png",
 		"desc": "神箭+光环合体：同时降下5道无视护甲月火真伤并增幅全队",
@@ -226,9 +226,9 @@ const MYTHIC_TOWERS: Dictionary = {
 		"dmg": 460.0, "rate": 0.72, "range": 290.0,
 		"color": Color(0.45, 0.84, 0.98),
 		"sprite": "res://assets/sprites/towers/tower_cryo_fortress.png",
-		"desc": "重炮+寒冰合体：绝对零度重炮轰击，范围冰封、破甲与1.55倍碎冰",
-		"desc_tw": "重砲+寒冰合體：絕對零度重砲轟擊，範圍冰封、破甲與1.55倍碎冰",
-		"desc_en": "Cannon+Frost: Subzero siege blast freezing & shredding packs for 1.55x shatter"
+		"desc": "重炮+寒冰合体：绝对零度重炮+10穿透，范围冰封、破甲与1.75倍冰冻碎冰",
+		"desc_tw": "重砲+寒冰合體：絕對零度重砲+10穿透，範圍冰封、破甲與1.75倍冰凍碎冰",
+		"desc_en": "Cannon+Frost: +10 Pierce subzero blast freezing & shredding for 1.75x frozen shatter"
 	},
 	"wither_altar": {
 		"p1": "poison", "p2": "aura", "cost": 880,

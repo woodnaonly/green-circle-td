@@ -122,7 +122,7 @@ func is_second_slot_unlocked() -> bool:
 func max_slots_per_tower() -> int:
 	return 2 if is_second_slot_unlocked() else 1
 
-func roll_gem(rarity: int = -1, forced_tower: String = "", emit_sig: bool = true) -> Dictionary:
+func roll_gem(rarity: int = -1, forced_tower: String = "", emit_sig: bool = true, avoid_capped: bool = false) -> Dictionary:
 	var r: int = rarity
 	if r < 0:
 		var roll: float = randf()
@@ -138,10 +138,21 @@ func roll_gem(rarity: int = -1, forced_tower: String = "", emit_sig: bool = true
 			r = 4
 	r = clampi(r, 0, 4)
 	var slot_tower: String = forced_tower if forced_tower != "" else TOWER_ORDER[randi() % TOWER_ORDER.size()]
+	var cap_st: Dictionary = get_cap_status() if avoid_capped else {}
 	var candidates: Array[Dictionary] = []
 	for af in AFFIX_POOL:
 		if str(af["tower"]) == slot_tower or str(af["tower"]) == "all":
+			var af_id: String = str(af["id"])
+			if avoid_capped and BONUS_CAPS.has(af_id):
+				var cand_v: float = float(af["base"]) + float(af["step"]) * float(r)
+				var rem_v: float = maxf(0.0, float(BONUS_CAPS[af_id]) - float(cap_st.get(af_id, {}).get("raw", 0.0)))
+				if rem_v < cand_v * 0.50 - 0.0005:
+					continue
 			candidates.append(af)
+	if candidates.is_empty():
+		for af in AFFIX_POOL:
+			if str(af["tower"]) == slot_tower or str(af["tower"]) == "all":
+				candidates.append(af)
 	if candidates.is_empty():
 		candidates = AFFIX_POOL.duplicate()
 	var picked: Dictionary = candidates[randi() % candidates.size()]
@@ -387,7 +398,7 @@ func merge_three_in_one() -> int:
 					if not to_remove.has(int(g.get("uid", 0))):
 						next_inv.append(g)
 				inventory = next_inv
-				roll_gem(new_r, t_id, false)
+				roll_gem(new_r, t_id, false, true)
 				merged_total += 1
 				changed = true
 				break
@@ -452,7 +463,7 @@ func reforge_gem(uid: int) -> bool:
 	return true
 
 func get_salvage_value(rarity: int) -> int:
-	var vals: Array[int] = [8, 24, 72, 210, 560]
+	var vals: Array[int] = [8, 24, 72, 216, 648]
 	return vals[clampi(rarity, 0, vals.size() - 1)]
 
 func salvage_gem(uid: int) -> int:

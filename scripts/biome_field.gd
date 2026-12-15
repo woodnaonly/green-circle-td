@@ -235,6 +235,24 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				surface.draw_circle(mp, 4.8, Color(0.14, 0.04, 0.22, 0.44 * mf))
 				surface.draw_circle(mp, 3.6, Color(0.72, 0.34, 1.0, 0.30 * mf))
 				surface.draw_circle(mp, 2.2, Color(0.94, 0.74, 1.0, 0.68 * mf))
+	if _overdrive_focus > 0.08 and quality >= 1:
+		var od_n: int = 8 if quality == 2 else 4
+		var od_spd_m: float = 1.6 if _overdrive_urgent > 0.2 else 1.0
+		for oi in od_n:
+			var oc: float = fposmod(elapsed * (0.22 + 0.03 * float(oi % 3)) * od_spd_m + float(oi) * 0.147, 1.0)
+			var ox: float = view.position.x + fposmod(float(oi * 331) + sin(elapsed * 2.0 + float(oi) * 1.9) * 20.0, span_w)
+			var oy: float = view.position.y + span_h - fposmod(float(oi * 179) + oc * span_h * 0.92, span_h)
+			var op: Vector2 = Vector2(ox, oy)
+			if not reach.has_point(op):
+				continue
+			var ofade: float = smoothstep(0.0, 0.18, minf(oc, 1.0 - oc)) * _overdrive_focus
+			var orad: float = 3.8 if (oi % 2 == 0) else 2.8
+			_snow_glint[0] = op + Vector2(0.0, -orad)
+			_snow_glint[1] = op + Vector2(orad * 0.72, 0.0)
+			_snow_glint[2] = op + Vector2(0.0, orad)
+			_snow_glint[3] = op + Vector2(-orad * 0.72, 0.0)
+			var od_c: Color = Color(1.0, 0.90, 0.42, 0.72 * ofade) if (oi % 2 == 0) else Color(0.36, 0.92, 1.0, 0.68 * ofade)
+			surface.draw_colored_polygon(_snow_glint, od_c)
 
 # A single generated texture pass on the battle canvas after world effects.
 # The HUD and localized labels are separate CanvasItems above this pass.

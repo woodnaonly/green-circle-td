@@ -1485,8 +1485,12 @@ func _rebuild_lobby_ui() -> void:
 		var is_cur: bool = (tier == selected_chapter)
 		var dot_b: Button = Button.new()
 		dot_b.text = str(tier + 1)
+		dot_b.focus_mode = Control.FOCUS_NONE
 		dot_b.custom_minimum_size = Vector2(30.0, 26.0) if compact_h else Vector2(36.0, 34.0)
 		dot_b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var dot_ch_nm: String = I18n.pick(GameData.CHAPTERS[tier], "name")
+		var dot_bw_tip: int = int(GameData.best_waves.get(tier, 0))
+		dot_b.tooltip_text = "%s (%s W%d)" % [dot_ch_nm, I18n.t("best_wave"), dot_bw_tip] if dot_bw_tip > 0 else dot_ch_nm
 		dot_b.add_theme_font_size_override("font_size", 13)
 		if is_cur:
 			dot_b.add_theme_color_override("font_color", Color.WHITE)
@@ -3105,7 +3109,8 @@ func _refresh_scout() -> void:
 	var sc_pfx: String = "♛ " if boss_id_sc != "" else ""
 	label.text = sc_pfx + I18n.tf("scout_fmt", [forecast.wave, forecast.total]) + "\n" + I18n.tf("scout_traits", [forecast.air, forecast.elite])
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 12)
+	var sc_fs: int = 11 if (I18n.lang == "en" or get_viewport_rect().size.x < 960.0 or forecast.counts.size() >= 7) else 12
+	label.add_theme_font_size_override("font_size", sc_fs)
 	label.add_theme_color_override("font_color", INK_RED if boss_id_sc != "" else INK_DARK)
 	scout_row.add_child(label)
 	for id in forecast.counts:
@@ -4224,6 +4229,8 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		gl.clip_text = true
+		gl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		gl.mouse_filter = Control.MOUSE_FILTER_PASS
 		gl.add_theme_font_size_override("font_size", 12)
 		if is_lck_slot:
 			gl.text = I18n.t("locked_slot2")
@@ -4234,6 +4241,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		else:
 			var gr: int = clampi(int(gd.get("rarity", 0)), 0, 4)
 			gl.text = "[%s] %s" % [GemSystem.get_rarity_name(gr), GemSystem.format_gem_desc(gd)]
+			gl.tooltip_text = gl.text
 			gl.add_theme_color_override("font_color", r_text_cols[gr])
 		s_hb.add_child(gl)
 
@@ -4275,7 +4283,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 
 			var br_id_p: String = str(bd["id"])
 			var trait_map: Dictionary = {
-				"sniper": [["+35% RNG", "+35%射程", "+35%射程", Color(0.18, 0.44, 0.72)], ["+22% Crit·Pen", "+22%暴·破甲", "+22%暴·破甲", Color(0.66, 0.24, 0.16)]],
+				"sniper": [["+35% RNG·True", "+35%射程·必中", "+35%射程·必中", Color(0.18, 0.44, 0.72)], ["+22% Crit·+12Pen", "+22%暴·+12穿", "+22%暴·+12穿", Color(0.66, 0.24, 0.16)]],
 				"multishot": [["×3 Volley", "×3齐射", "×3齊射", Color(0.18, 0.54, 0.28)], ["Swarm", "群怪清线", "群怪清線", Color(0.56, 0.36, 0.10)]],
 				"ice_lance": [["×2.75 Shatter", "×2.75碎冰", "×2.75碎冰", Color(0.14, 0.48, 0.76)], ["+7 Pen·Shred", "+7穿·破甲", "+7穿·破甲", Color(0.46, 0.22, 0.68)]],
 				"blizzard_spire": [["Wide AoE", "大范围AoE", "大範圍AoE", Color(0.14, 0.48, 0.76)], ["Heavy Slow", "强力群控", "強力群控", Color(0.18, 0.54, 0.44)]],
@@ -4284,9 +4292,9 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 				"siege_breaker": [["+105% DMG·+7Pen", "+105%伤·+7穿", "+105%傷·+7穿", Color(0.68, 0.28, 0.12)], ["28% Stun", "28%眩晕", "28%眩暈", Color(0.58, 0.40, 0.10)]],
 				"cluster_bomb": [["+35% Splash", "超大溅射", "超大濺射", Color(0.68, 0.28, 0.12)], ["Hits Air", "对空集束", "對空集束", Color(0.18, 0.46, 0.72)]],
 				"chain_storm": [["6 Chains", "6段连锁", "6段連鎖", Color(0.24, 0.42, 0.78)], ["Shock +20%", "感电+20%", "感電+20%", Color(0.58, 0.40, 0.10)]],
-				"thunder_orb": [["+22% SPD", "+22%攻速", "+22%攻速", Color(0.24, 0.42, 0.78)], ["Boss/Air", "双劈Boss/空", "雙劈Boss/空", Color(0.66, 0.22, 0.18)]],
+				"thunder_orb": [["+22% SPD·+10Pen", "+22%速·+10穿", "+22%速·+10穿", Color(0.24, 0.42, 0.78)], ["×1.58 Boss/Air", "×1.58首领/空", "×1.58首領/空", Color(0.66, 0.22, 0.18)]],
 				"war_drum": [["+34% DMG", "+34%伤害", "+34%傷害", Color(0.72, 0.24, 0.16)], ["+26% SPD", "+26%攻速", "+26%攻速", Color(0.62, 0.40, 0.10)]],
-				"gold_totem": [["+24% Gold", "+24%赏金", "+24%賞金", Color(0.62, 0.42, 0.08)], ["+12% Crit", "+12%暴击", "+12%暴擊", Color(0.18, 0.54, 0.28)]]
+				"gold_totem": [["+24% Gold·Crit", "+24%赏金·暴击", "+24%賞金·暴擊", Color(0.62, 0.42, 0.08)], ["+22% DMG/+18% SPD", "+22%伤/+18%速", "+22%傷/+18%速", Color(0.18, 0.54, 0.28)]]
 			}
 			if trait_map.has(br_id_p):
 				var pill_hb: HFlowContainer = HFlowContainer.new()
@@ -4508,8 +4516,11 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		var selected: bool = p.prio == mode
 		var title := ("✓ " if selected else "") + I18n.t("prio_" + mode)
 		var accent := Color(0.2, 0.56, 0.28) if selected else Color(0.22, 0.46, 0.72)
-		var prio_b := _make_btn(title, Vector2(76.0, 54.0), accent, 13)
+		var prio_b := _make_btn(title, Vector2(76.0, 50.0), accent, 12 if compact_insp else 13)
 		prio_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prio_b.clip_text = true
+		prio_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		prio_b.tooltip_text = title
 		prio_b.pressed.connect(func () -> void:
 			arena.set_tower_prio(pad_idx, mode)
 			_open_pad_dialog(pad_idx, false)
@@ -4519,9 +4530,11 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 	var refund: int = int(round(float(p["spent"]) * arena.get_sell_refund_ratio()))
 	var is_confirm: bool = (arena.pending_sell_pad == pad_idx)
 	var sell_txt: String = "%s (+%dG)" % [I18n.t("confirm_sell" if is_confirm else "sell"), refund]
-	var sell_b: Button = _make_btn(sell_txt, Vector2(110.0, 48.0), Color(0.74, 0.2, 0.18) if is_confirm else Color(0.46, 0.28, 0.16), 13)
+	var sell_b: Button = _make_btn(sell_txt, Vector2(110.0, 50.0), Color(0.74, 0.2, 0.18) if is_confirm else Color(0.46, 0.28, 0.16), 12 if compact_insp else 13)
 	sell_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sell_b.tooltip_text = I18n.tf("sell_refund_tip_fmt", [int(round(arena.get_sell_refund_ratio() * 100.0)), int(p.get("spent", 0))])
+	sell_b.clip_text = true
+	sell_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sell_b.tooltip_text = sell_txt + "\n" + I18n.tf("sell_refund_tip_fmt", [int(round(arena.get_sell_refund_ratio() * 100.0)), int(p.get("spent", 0))])
 	sell_b.pressed.connect(func () -> void:
 		if arena.sell_tower(pad_idx):
 			_close_pad_dialog()
@@ -6932,8 +6945,8 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 			cur_sum_t = "+%.1f%% / +%.1f" % [float(lv) * 7.5, float(lv) * 0.4]
 			nxt_sum_t = "+%.1f%% / +%.1f" % [float(lv + 1) * 7.5, float(lv + 1) * 0.4]
 		elif tid == "econ_mastery":
-			cur_sum_t = "+%dG / +%dG / +%.1f%%" % [lv * 25, lv * 6, float(lv) * 1.5]
-			nxt_sum_t = "+%dG / +%dG / +%.1f%%" % [(lv + 1) * 25, (lv + 1) * 6, float(lv + 1) * 1.5]
+			cur_sum_t = "+%dG / +%dG / +%d%% / +%.1f%%" % [lv * 25, lv * 6, lv * 4, float(lv) * 1.5]
+			nxt_sum_t = "+%dG / +%dG / +%d%% / +%.1f%%" % [(lv + 1) * 25, (lv + 1) * 6, (lv + 1) * 4, float(lv + 1) * 1.5]
 		elif tid == "mythic_mastery":
 			cur_sum_t = "+%d%% / +%d%%" % [lv * 9, lv * 2]
 			nxt_sum_t = "+%d%% / +%d%%" % [(lv + 1) * 9, (lv + 1) * 2]
@@ -6944,6 +6957,8 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 		t_cum.text = I18n.tf("talent_cumul_max_fmt", [cur_sum_t]) if is_max else I18n.tf("talent_cumul_fmt", [cur_sum_t, nxt_sum_t])
 		t_cum.clip_text = true
 		t_cum.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		t_cum.mouse_filter = Control.MOUSE_FILTER_PASS
+		t_cum.tooltip_text = t_cum.text
 		t_cum.add_theme_font_size_override("font_size", 11 if compact_t else 12)
 		t_cum.add_theme_color_override("font_color", INK_GREEN if is_max else INK_BLUE)
 		rvb.add_child(t_cum)
@@ -7084,6 +7099,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 		m_nm.text = I18n.pick(em, "name") if seen else "???"
 		m_nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		m_nm.clip_text = true
+		m_nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		m_nm.add_theme_font_size_override("font_size", 12)
 		m_nm.add_theme_color_override("font_color", INK_RED if is_sel else (INK_DARK if seen else INK_MID))
 		tvb.add_child(m_nm)
@@ -7091,6 +7107,9 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 		var hit: Button = Button.new()
 		hit.set_anchors_preset(Control.PRESET_FULL_RECT)
 		hit.flat = true
+		hit.focus_mode = Control.FOCUS_NONE
+		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		hit.tooltip_text = m_nm.text
 		hit.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.9, 0.35, 0.14), Color(0.84, 0.56, 0.12), 10, 2, 0, 0))
 		var eid_cap: String = eid
 		hit.pressed.connect(func () -> void:
