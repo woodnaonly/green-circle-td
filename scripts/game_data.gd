@@ -118,7 +118,7 @@ const TOWERS: Dictionary = {
 		"turret": "res://assets/sprites/towers/turret_archer.png",
 		"branches": [
 			{"id": "sniper", "name": "鹰眼狙击", "name_tw": "鷹眼狙擊", "name_en": "Deadeye Sniper", "desc": "射程+35%，高暴击与护甲穿透", "desc_tw": "射程+35%，高暴擊與護甲穿透", "desc_en": "+35% Range, high Crit & Armor Pierce"},
-			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "同时齐射3支箭矢压制怪群", "desc_tw": "同時齊射3支箭矢壓制怪群", "desc_en": "Fires 3 arrows per volley"}
+			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "攻速+16%，同时齐射3支箭矢压制怪群", "desc_tw": "攻速+16%，同時齊射3支箭矢壓制怪群", "desc_en": "+16% SPD & fires 3 arrows per volley"}
 		]
 	},
 	"frost": {
@@ -183,7 +183,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"frost_dragon": {
 		"p1": "frost", "p2": "lightning", "cost": 880,
 		"name": "冰霜巨龙栖木", "name_tw": "冰霜巨龍棲木", "name_en": "Frost Wyrm Roost",
-		"dmg": 285.0, "rate": 0.58, "range": 300.0,
+		"dmg": 345.0, "rate": 0.58, "range": 300.0,
 		"color": Color(0.38, 0.88, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost_dragon.png",
 		"desc": "寒冰+雷霆合体：冰雷吐息连锁5目标并深度冻结",
@@ -299,12 +299,12 @@ const ENEMIES: Dictionary = {
 
 const RELICS: Array[Dictionary] = [
 	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +22%", "desc_tw": "全塔傷害 +22%", "desc_en": "All Towers +22% DMG"},
-	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +15%", "desc_tw": "全塔攻速 +15%", "desc_en": "All Towers +15% Attack Speed"},
+	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +20%", "desc_tw": "全塔攻速 +20%", "desc_en": "All Towers +20% Attack Speed"},
 	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14%，暴击率 +12% 且暴击伤害 +20%", "desc_tw": "全塔射程 +14%，暴擊率 +12% 且暴擊傷害 +20%", "desc_en": "+14% Range, +12% Crit Chance & +20% Crit DMG"},
 	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G", "desc_en": "+20% Kill Gold & +25G Interest Cap"},
 	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英最终增伤 ×1.25，穿透 +4", "desc_tw": "對首領與精英最終增傷 ×1.25，穿透 +4", "desc_en": "×1.25 Boss/Elite DMG & +4 Armor Pierce"},
 	{"id": "frost_heart", "name": "凛冬冰晶核", "name_tw": "凜冬冰晶核", "name_en": "Winter Core", "desc": "减速效果增强且对被控敌人最终增伤 ×1.20", "desc_tw": "減速效果增強且對被控敵人最終增傷 ×1.20", "desc_en": "Stronger Slow & ×1.20 DMG vs Slowed"},
-	{"id": "arcane_tome", "name": "达拉然秘典", "name_tw": "達拉然秘典", "name_en": "Dalaran Tome", "desc": "主动技伤 +35%、冷却 -20%（含冲刺），击杀首领灵魂 +1", "desc_tw": "主動技傷 +35%、冷卻 -20%（含衝刺），擊殺首領靈魂 +1", "desc_en": "+35% Skill DMG, -20% CD (incl. Dash) & +1 Boss Soul"},
+	{"id": "arcane_tome", "name": "达拉然秘典", "name_tw": "達拉然秘典", "name_en": "Dalaran Tome", "desc": "主动技伤 +55%、全塔伤 +10%、冷却 -20%（含冲刺），首领灵魂 +1", "desc_tw": "主動技傷 +55%、全塔傷 +10%、冷卻 -20%（含衝刺），首領靈魂 +1", "desc_en": "+55% Skill DMG, +10% Tower DMG, -20% CD & +1 Boss Soul"},
 	{"id": "mythic_crown", "name": "诸神合体冠冕", "name_tw": "諸神合體冠冕", "name_en": "Mythic Fusion Crown", "desc": "神话合体神塔伤害 +30% 且合体费 -15%", "desc_tw": "神話合體神塔傷害 +30% 且合體費 -15%", "desc_en": "+30% Mythic DMG & -15% Fusion Cost"}
 ]
 
@@ -316,8 +316,8 @@ const ABYSS_BLESSINGS: Array[Dictionary] = [
 
 const MUTATORS: Array[Dictionary] = [
 	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -8，但击杀赏金 +18% 且灵魂收益 +30%", "desc_tw": "怪物上限 -8，但擊殺賞金 +18% 且靈魂收益 +30%", "desc_en": "-8 Monster Cap, +18% Bounty & +30% Souls"},
-	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +5，结算灵魂 +20% 且星尘与钥匙 +35%", "desc_tw": "敵軍護甲 +5，結算靈魂 +20% 且星塵與鑰匙 +35%", "desc_en": "+5 Enemy Armor, +20% Souls & +35% Stardust/Keys"},
-	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20%，结算灵魂 +50% 且无尽首领灵魂 +1", "desc_tw": "敵軍移速 +20%，結算靈魂 +50% 且無盡首領靈魂 +1", "desc_en": "+20% Enemy Speed, +50% Souls & +1 Endless Boss Soul"}
+	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +5，结算灵魂 +35% 且星尘与钥匙 +35%", "desc_tw": "敵軍護甲 +5，結算靈魂 +35% 且星塵與鑰匙 +35%", "desc_en": "+5 Enemy Armor, +35% Souls & +35% Stardust/Keys"},
+	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20% 且出怪加快，结算灵魂 +40% 且无尽首领灵魂 +1", "desc_tw": "敵軍移速 +20% 且出怪加快，結算靈魂 +40% 且無盡首領靈魂 +1", "desc_en": "+20% Enemy Speed & faster spawns, +40% Souls & +1 Endless Boss Soul"}
 ]
 
 const TALENTS: Array[Dictionary] = [

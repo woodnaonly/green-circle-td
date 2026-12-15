@@ -32,7 +32,7 @@ const AFFIX_WEIGHTS: Dictionary = {
 	"frost_slow": 0.96,
 	"frost_freeze": 0.96,
 	"cannon_stun": 0.94,
-	"crit_dmg": 0.90,
+	"crit_dmg": 1.04,
 	"range_pct": 0.88,
 	"archer_crit": 0.96,
 	"archer_dmg": 0.92,
@@ -45,7 +45,7 @@ const AFFIX_WEIGHTS: Dictionary = {
 
 func _affix_weight(af_id: String, crit_rate_sum: float = 0.0) -> float:
 	if af_id == "crit_dmg" and crit_rate_sum >= 0.12:
-		return 1.08
+		return 1.12
 	return float(AFFIX_WEIGHTS.get(af_id, 1.0))
 
 const RARITY_NAMES: Dictionary = {
@@ -364,8 +364,9 @@ func merge_three_in_one() -> int:
 					var sb: int = 2 if bool(cap_st.get(afb, {}).get("capped", false)) else (1 if (BONUS_CAPS.has(afb) and float(cap_st.get(afb, {}).get("raw", 0.0)) + float(gb.get("val", 0.0)) > float(BONUS_CAPS[afb]) + 0.0005) else 0)
 					if sa != sb:
 						return sa > sb
-					var wa: float = _affix_weight(afa)
-					var wb: float = _affix_weight(afb)
+					var cr_sum_m: float = float(cap_st.get("crit_rate", {}).get("raw", 0.0))
+					var wa: float = _affix_weight(afa, cr_sum_m)
+					var wb: float = _affix_weight(afb, cr_sum_m)
 					if not is_equal_approx(wa, wb):
 						return wa < wb
 					var ma: Dictionary = get_affix_meta(afa)

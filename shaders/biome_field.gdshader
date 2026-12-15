@@ -61,7 +61,8 @@ void fragment() {
 			ink += vec3(0.95, 0.34, 0.08) * fiss * (0.24 * fiss_beat) * lava_boost;
 			ink += vec3(1.0, 0.82, 0.36) * fiss * fiss * (0.14 * core_beat) * lava_boost;
 		}
-		ink += vec3(0.055, 0.014, 0.0) * tension;
+		ink = mix(ink, ink * vec3(0.92, 0.90, 0.98), (1.0 - molten) * 0.18 * tension);
+		ink += vec3(0.060, 0.018, 0.0) * molten * tension;
 	} else if (chapter == 1) {
 		ink = texture(TEXTURE, uv).rgb * tint;
 		// Long wisps curl over the snow, crossing the ground at two speeds.
@@ -84,6 +85,8 @@ void fragment() {
 			ink += vec3(0.78, 0.96, 1.0) * glint * 0.22 * (1.0 + 0.35 * tension);
 			float crevasse = pow(1.0 - abs(sin(dot(place, vec2(0.019, -0.027)) + 0.55 * bend)), 8.0) * (1.0 - frost);
 			ink = mix(ink, ink * vec3(0.76, 0.90, 1.04), crevasse * 0.42);
+			float crev_lip = pow(1.0 - abs(sin(dot(place + vec2(0.0, 5.5), vec2(0.019, -0.027)) + 0.55 * bend)), 10.0) * (1.0 - frost);
+			ink += vec3(0.14, 0.22, 0.28) * crev_lip * (1.0 - crevasse) * 0.45;
 			float au_a = sin(dot(place, vec2(0.008, 0.013)) - elapsed * 0.34);
 			float au_b = sin(dot(place, vec2(-0.012, 0.007)) + elapsed * 0.23);
 			float aurora = smoothstep(0.42, 1.0, au_a * au_b) * (1.0 - frost);
@@ -99,6 +102,10 @@ void fragment() {
 		}
 		float sun = smoothstep(0.64, 1.94, dapple);
 		ink += vec3(0.118, 0.090, 0.022) * sun - vec3(0.014, 0.017, 0.003);
+		if (high_detail) {
+			float sun_rim = sun * (1.0 - sun) * 4.0;
+			ink += vec3(0.048, 0.036, 0.008) * sun_rim;
+		}
 		if (high_detail) {
 			float breeze = smoothstep(0.35, 0.95, sin(dot(place, vec2(0.018, 0.031)) - elapsed * 1.15 + 0.5 * wind));
 			float paper_glint = pow(smoothstep(0.72, 1.0, sin(place.x * 0.095 - place.y * 0.082 + elapsed * 0.85)), 2.0);

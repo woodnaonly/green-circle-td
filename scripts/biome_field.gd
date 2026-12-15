@@ -138,6 +138,7 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 					continue
 				var wf: float = smoothstep(0.0, 0.22, minf(wc, 1.0 - wc))
 				var wlen: float = 42.0 + float(wi % 2) * 22.0
+				surface.draw_line(wp + Vector2(4.0, 9.0), wp + Vector2(wlen + 4.0, 13.5 + float(wi % 2) * 2.0), Color(0.14, 0.26, 0.42, 0.11 * wf), 2.4, true)
 				surface.draw_line(wp, wp + Vector2(wlen, 4.5 + float(wi % 2) * 2.0), Color(0.90, 0.97, 1.0, 0.20 * wf), 1.8, true)
 	else:
 		for i in (14 if quality == 2 else 7):
