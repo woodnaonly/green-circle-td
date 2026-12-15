@@ -213,16 +213,33 @@ func play_tower_attack_sfx(tid: String, br: String = "", is_crit: bool = false) 
 				play_sfx("bond", -12.0, 1.28)
 		"frost":
 			var p: float = 1.18 if br == "ice_lance" else (0.88 if br == "blizzard_spire" else 1.0)
-			play_sfx("frost", -7.2 if br != "" else -7.5, p)
+			play_sfx("frost", -7.2 if br != "" else -7.5, p + (0.06 if is_crit else 0.0))
+			if is_crit:
+				play_sfx("bond", -12.5, 1.32)
 		"poison":
 			var p: float = 1.12 if br == "venom_lord" else (0.84 if br == "plague_cloud" else 1.0)
-			play_sfx("poison", -7.5, p)
+			play_sfx("poison", -7.5, p + (0.06 if is_crit else 0.0))
+			if is_crit:
+				play_sfx("bond", -12.5, 1.18)
 		"cannon":
 			var p: float = 0.82 if br == "siege_breaker" else (1.12 if br == "cluster_bomb" else 1.0)
-			play_sfx("cannon", -5.8 if br == "siege_breaker" else -6.6, p)
+			play_sfx("cannon", -5.8 if br == "siege_breaker" else -6.6, p + (0.06 if is_crit else 0.0))
+			if is_crit:
+				play_sfx("bond", -12.5, 0.96)
 		"lightning":
 			var p: float = 0.86 if br == "thunder_orb" else (1.16 if br == "chain_storm" else 1.0)
-			play_sfx("lightning", -6.6 if br == "thunder_orb" else -7.0, p)
+			play_sfx("lightning", -6.6 if br == "thunder_orb" else -7.0, p + (0.06 if is_crit else 0.0))
+			if is_crit:
+				play_sfx("bond", -12.5, 1.36)
+		"aura":
+			if br == "war_drum":
+				play_sfx("aura", -9.2, 0.88)
+				play_sfx("cannon", -13.2, 0.68)
+			elif br == "gold_totem":
+				play_sfx("aura", -9.5, 1.14)
+				play_sfx("coin", -13.5, 1.28)
+			else:
+				play_sfx("aura", -9.5, 1.0)
 		_:
 			play_sfx(tid, -7.5, 1.0)
 
@@ -258,6 +275,25 @@ func play_status_proc_sfx(kind: String) -> void:
 		"smite":
 			play_sfx("lightning", -6.4, 1.24)
 			play_sfx("bond", -10.2, 1.32)
+		"stun":
+			play_sfx("cannon", -8.8, 0.72)
+			play_sfx("shield_break", -11.5, 0.88)
+		"venom_bite":
+			play_sfx("poison", -8.0, 1.26)
+			play_sfx("arrow", -12.0, 1.32)
+
+func play_loot_pickup_sfx(kind: String) -> void:
+	match kind:
+		"gold":
+			play_sfx("coin", -5.8, 1.06)
+		"hammer":
+			play_sfx("build", -5.6, 1.18)
+			play_sfx("pickup", -5.0, 1.12)
+		"rune":
+			play_sfx("pickup", -4.6, 1.24)
+			play_sfx("bond", -9.5, 1.16)
+		_:
+			play_sfx("pickup", -5.0, 1.0)
 
 func play_claim_sfx(count: int = 1) -> void:
 	var pitch: float = clampf(1.0 + float(mini(maxi(count, 1), 6)) * 0.04, 1.0, 1.24)

@@ -168,6 +168,8 @@ void fragment() {
 		float b_pulse = 0.88 + 0.12 * sin(elapsed * 2.4);
 		vec3 vig_tint = (chapter == 1) ? vec3(0.76, 0.86, 0.98) : ((chapter == 2) ? vec3(0.92, 0.74, 0.72) : vec3(0.84, 0.78, 0.70));
 		ink = mix(ink, ink * vig_tint * 0.82, edge_r * boss_focus * b_pulse * 0.42);
+		vec3 focus_lift = (chapter == 1) ? vec3(0.018, 0.028, 0.036) : ((chapter == 2) ? vec3(0.036, 0.022, 0.012) : vec3(0.030, 0.026, 0.012));
+		ink += focus_lift * (1.0 - edge_r) * boss_focus * b_pulse;
 	}
 	if (overdrive_focus > 0.01) {
 		float od_spd = mix(2.2, 6.4, overdrive_urgent);

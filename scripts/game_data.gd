@@ -118,7 +118,7 @@ const TOWERS: Dictionary = {
 		"turret": "res://assets/sprites/towers/turret_archer.png",
 		"branches": [
 			{"id": "sniper", "name": "鹰眼狙击", "name_tw": "鷹眼狙擊", "name_en": "Deadeye Sniper", "desc": "射程+35%，必中无视闪避，高暴击与+12护甲穿透", "desc_tw": "射程+35%，必中無視閃避，高暴擊與+12護甲穿透", "desc_en": "+35% Range, True-Sight (undodgeable), high Crit & +12 Pierce"},
-			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "攻速+16%，同时齐射3支箭矢压制怪群", "desc_tw": "攻速+16%，同時齊射3支箭矢壓制怪群", "desc_en": "+16% SPD & fires 3 arrows per volley"}
+			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "攻速+16%、+6穿透，齐射3支箭矢（单目标1.55倍聚焦）", "desc_tw": "攻速+16%、+6穿透，齊射3支箭矢（單目標1.55倍聚焦）", "desc_en": "+16% SPD, +6 Pierce, 3-arrow volley (1.55x solo focus)"}
 		]
 	},
 	"frost": {
@@ -128,7 +128,7 @@ const TOWERS: Dictionary = {
 		"color": Color(0.35, 0.78, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
 		"branches": [
-			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "范围冰环减速50%+破甲，对减速敌1.25倍伤害并概率冰封", "desc_tw": "範圍冰環減速50%+破甲，對減速敵1.25倍傷害並機率冰封", "desc_en": "AoE 50% slow, shred, 1.25x vs slowed & freeze proc"},
+			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "攻速+16%、+6穿透，冰环50%减速+破甲，对减速/冰冻1.55/1.85倍（小群聚焦）", "desc_tw": "攻速+16%、+6穿透，冰環50%減速+破甲，對減速/冰凍1.55/1.85倍（小群聚焦）", "desc_en": "+16% SPD, +6 Pierce, 50% slow+shred, 1.55x/1.85x vs slow/frozen (pack focus)"},
 			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "对减速/冰冻目标造成2.75/3.25倍碎冰伤害并破甲", "desc_tw": "對減速/冰凍目標造成2.75/3.25倍碎冰傷害並破甲", "desc_en": "2.75x/3.25x shatter DMG + armor shred vs slowed/frozen"}
 		]
 	},
@@ -162,7 +162,7 @@ const TOWERS: Dictionary = {
 		"color": Color(0.62, 0.52, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_lightning.png",
 		"branches": [
-			{"id": "chain_storm", "name": "狂雷闪电链", "name_tw": "狂雷閃電鏈", "name_en": "Tempest Chain", "desc": "弹跳6个目标，感电易伤+20%", "desc_tw": "彈跳6個目標，感電易傷+20%", "desc_en": "6 bounces + 20% shock vulnerability"},
+			{"id": "chain_storm", "name": "狂雷闪电链", "name_tw": "狂雷閃電鏈", "name_en": "Tempest Chain", "desc": "攻速+15%、+7穿透，弹跳6目标并感电+20%（单目标75%回响）", "desc_tw": "攻速+15%、+7穿透，彈跳6目標並感電+20%（單目標75%迴響）", "desc_en": "+15% SPD, +7 Pierce, 6 chains + 20% shock (75% solo echo)"},
 			{"id": "thunder_orb", "name": "天罚雷神", "name_tw": "天罰雷神", "name_en": "Wrath Conduit", "desc": "高频+10穿透天雷，1.58倍轰击首领/精英/飞行（单目标1.5倍聚焦）", "desc_tw": "高頻+10穿透天雷，1.58倍轟擊首領/精英/飛行（單目標1.5倍聚焦）", "desc_en": "Rapid +10 Pierce smite (1.58x vs Boss/Elite/Air, 1.5x solo focus)"}
 		]
 	},
@@ -206,9 +206,9 @@ const MYTHIC_TOWERS: Dictionary = {
 		"dmg": 355.0, "rate": 0.54, "range": 320.0,
 		"color": Color(0.95, 0.88, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_lunar_temple.png",
-		"desc": "神箭+光环合体：同时降下5道无视护甲月火真伤并增幅全队",
-		"desc_tw": "神箭+光環合體：同時降下5道無視護甲月火真傷並增幅全隊",
-		"desc_en": "Archer+Aura: 5-target true lunar beams + supreme command aura"
+		"desc": "神箭+光环合体：降下5道无视护甲月火真伤并增幅全队（单目标1.65倍聚焦）",
+		"desc_tw": "神箭+光環合體：降下5道無視護甲月火真傷並增幅全隊（單目標1.65倍聚焦）",
+		"desc_en": "Archer+Aura: 5-target true lunar beams + command aura (1.65x solo focus)"
 	},
 	"storm_shrine": {
 		"p1": "archer", "p2": "lightning", "cost": 890,
@@ -233,12 +233,12 @@ const MYTHIC_TOWERS: Dictionary = {
 	"wither_altar": {
 		"p1": "poison", "p2": "aura", "cost": 880,
 		"name": "凋零巫毒祭坛", "name_tw": "凋零巫毒祭壇", "name_en": "Wither Voodoo Altar",
-		"dmg": 240.0, "rate": 0.56, "range": 300.0,
+		"dmg": 275.0, "rate": 0.56, "range": 300.0,
 		"color": Color(0.72, 0.42, 0.95),
 		"sprite": "res://assets/sprites/towers/tower_wither_altar.png",
-		"desc": "剧毒+光环合体：240基础+1.6%最大生命真伤光环+全域禁疗增幅",
-		"desc_tw": "劇毒+光環合體：240基礎+1.6%最大生命真傷光環+全域禁療增幅",
-		"desc_en": "Poison+Aura: 240 DMG + 1.6% Max-HP true burn + anti-heal aura"
+		"desc": "剧毒+光环合体：275基础+8穿透+1.6%最大生命真伤光环+全域禁疗增幅",
+		"desc_tw": "劇毒+光環合體：275基礎+8穿透+1.6%最大生命真傷光環+全域禁療增幅",
+		"desc_en": "Poison+Aura: 275 DMG +8 Pierce + 1.6% Max-HP true burn + anti-heal aura"
 	}
 }
 
@@ -310,7 +310,7 @@ const RELICS: Array[Dictionary] = [
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
 	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全神塔终伤 +24% 且穿透 +3", "desc_tw": "可疊加：全神塔終傷 +24% 且穿透 +3", "desc_en": "Stackable: +24% Final DMG & +3 Pierce"},
-	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 +9%~15%(随星级)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 +9%~15%(隨星級)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & +9%~15% Starred DMG"},
+	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 +9%~21%(随星级)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 +9%~21%(隨星級)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & +9%~21% Starred DMG"},
 	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +22%、暴击率 +6%、暴击伤害 +35% 且技能冷却加快 +8%", "desc_tw": "可疊加：全軍攻速 +22%、暴擊率 +6%、暴擊傷害 +35% 且技能冷卻加快 +8%", "desc_en": "Stackable: +22% Attack SPD, +6% Crit, +35% Crit DMG & +8% CD Haste"}
 ]
 

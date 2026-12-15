@@ -454,6 +454,7 @@ var hud_boss_wrap: Control
 var hud_boss_prog: ProgressBar
 var hud_boss_btn: Button
 var hud_boss_cast_badge: Label
+var hud_boss_cast_bar: ColorRect
 var _boss_interrupt_flash_until: int = 0
 var _boss_wrap_normal_sb: StyleBoxFlat
 var _boss_wrap_warn_sb: StyleBoxFlat
@@ -695,6 +696,7 @@ func _make_ivory_round_btn(txt: String, dia: float = 48.0, font_sz: int = 14) ->
 	b.add_theme_stylebox_override("hover", _make_storybook_panel(Color(1.0, 0.98, 0.91, 0.99), Color(0.84, 0.64, 0.28), rad, 3, 4, 2, 6))
 	b.add_theme_stylebox_override("pressed", _make_storybook_panel(Color(0.92, 0.86, 0.73, 0.98), Color(0.66, 0.48, 0.20), rad, 3, 4, 4, 2))
 	b.add_theme_stylebox_override("disabled", _make_storybook_panel(Color(0.84, 0.80, 0.72, 0.86), Color(0.64, 0.58, 0.48), rad, 2, 4, 2, 2))
+	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_attach_press_bounce(b)
 	return b
@@ -906,6 +908,7 @@ func _make_btn(txt: String, min_sz: Vector2 = Vector2(116.0, 48.0), accent: Colo
 	if icon_tex != null:
 		b.icon = icon_tex
 		b.expand_icon = true
+	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_attach_press_bounce(b)
 	return b
@@ -1094,7 +1097,7 @@ func _show_wave_banner(wave_num: int, boss_id: String, is_dual: bool) -> void:
 	elif boss_id != "" and GameData.ENEMIES.has(boss_id):
 		var bname: String = I18n.pick(GameData.ENEMIES[boss_id], "name")
 		hud_wave_banner_title.text = I18n.tf("banner_boss_fmt", [wave_num, bname])
-		var sub_k: String = "banner_boss_sub_dual" if is_dual else ("banner_boss_sub_lich" if boss_id == "lich_lord" else "banner_boss_sub_gen")
+		var sub_k: String = "banner_boss_sub_dual" if is_dual else ("banner_boss_sub_lich" if boss_id == "lich_lord" else ("banner_boss_sub_regen" if boss_id == "abom_boss" else ("banner_boss_sub_flyer" if boss_id == "frost_wyrm" else "banner_boss_sub_gen")))
 		hud_wave_banner_sub.text = I18n.t(sub_k)
 		var btex: Texture2D = _foe_portrait(boss_id)
 		if hud_wave_banner_icon != null:
@@ -1222,6 +1225,7 @@ func _make_lobby_dock_icon_btn(icon_path: String, caption: String, on_click: Cal
 	var hit: Button = Button.new()
 	hit.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hit.flat = true
+	hit.focus_mode = Control.FOCUS_NONE
 	hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hit.add_theme_stylebox_override("hover", _make_style(Color(0.24, 0.66, 0.30, 0.14), Color(0.24, 0.66, 0.30, 0.45), 14, 1, 0, 0))
 	hit.add_theme_stylebox_override("pressed", _make_style(Color(0.24, 0.66, 0.30, 0.24), Color(0.24, 0.66, 0.30, 0.65), 14, 1, 0, 0))
@@ -1326,6 +1330,10 @@ func _rebuild_lobby_ui() -> void:
 		node_btn.position = Vector2(node_c.x - 95.0, node_c.y - 44.0) if compact_h else Vector2(node_c.x - 115.0, node_c.y - 88.0)
 		node_btn.size = Vector2(190.0, 146.0) if compact_h else Vector2(230.0, 232.0)
 		node_btn.flat = true
+		node_btn.focus_mode = Control.FOCUS_NONE
+		node_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var node_ch_nm: String = I18n.pick(GameData.CHAPTERS[tier], "name")
+		node_btn.tooltip_text = ("%s (%s W%d)" % [node_ch_nm, I18n.t("best_wave"), bw]) if (unlocked and bw > 0) else (node_ch_nm if unlocked else ("🔒 " + I18n.t("lobby_locked_tip")))
 		node_btn.set_meta("chapter_node", tier)
 		node_btn.add_theme_stylebox_override("hover", _make_style(Color(0.98, 0.94, 0.80, 0.10), Color(0.92, 0.78, 0.36, 0.45), 28, 2, 0, 0))
 		node_btn.add_theme_stylebox_override("pressed", _make_style(Color(0.28, 0.76, 0.36, 0.16), Color(0.28, 0.76, 0.36, 0.65), 28, 2, 0, 0))
@@ -1636,6 +1644,9 @@ func _rebuild_lobby_ui() -> void:
 	var hero_hit: Button = Button.new()
 	hero_hit.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hero_hit.flat = true
+	hero_hit.focus_mode = Control.FOCUS_NONE
+	hero_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	hero_hit.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.94, 0.68, 0.14), Color(0.96, 0.82, 0.36, 0.72), 43, 2, 0, 0))
 	hero_hit.tooltip_text = I18n.tf("lobby_hero_med_tip_fmt", [I18n.pick(GameData.HEROES[GameData.selected_hero], "name"), h_stars])
 	hero_hit.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
@@ -1662,6 +1673,11 @@ func _rebuild_lobby_ui() -> void:
 	ready_strip.add_child(hero_chip)
 	var hero_chip_l: Label = Label.new()
 	hero_chip_l.text = "⚔ %s" % I18n.pick(hmeta, "name")
+	hero_chip_l.clip_text = true
+	hero_chip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if narrow_lobby:
+		hero_chip_l.custom_minimum_size = Vector2(96.0, 0.0)
+	hero_chip_l.tooltip_text = hero_chip_l.text
 	hero_chip_l.add_theme_font_size_override("font_size", 11)
 	hero_chip_l.add_theme_color_override("font_color", INK_DARK)
 	hero_chip_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1754,6 +1770,8 @@ func _rebuild_lobby_ui() -> void:
 		var asc_h: float = 40.0 if compact_h else 48.0
 		var asc_b: Button = _make_btn(asc_txt, Vector2(124.0, asc_h), Color(0.68, 0.24, 0.20) if asc_i > 0 else Color(0.46, 0.34, 0.20), 11)
 		asc_b.custom_minimum_size = Vector2(124.0, asc_h)
+		asc_b.clip_text = true
+		asc_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		asc_b.tooltip_text = I18n.t("lobby_asc_tip") + "\n" + comb_tip
 		asc_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
@@ -1817,6 +1835,9 @@ func _rebuild_lobby_ui() -> void:
 	var bl_nm: Label = Label.new()
 	bl_nm.text = "♛ " + I18n.pick(sel_meta, "boss_label")
 	bl_nm.clip_text = true
+	bl_nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	bl_nm.tooltip_text = bl_nm.text
+	bl_nm.mouse_filter = Control.MOUSE_FILTER_PASS
 	bl_nm.add_theme_font_size_override("font_size", 12)
 	bl_nm.add_theme_color_override("font_color", INK_RED)
 	boss_txt_vb.add_child(bl_nm)
@@ -2293,6 +2314,8 @@ func _rebuild_battle_hud() -> void:
 	hud_boss_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_boss_btn.tooltip_text = I18n.t("boss_bar_tip")
 	hud_boss_btn.flat = true
+	hud_boss_btn.focus_mode = Control.FOCUS_NONE
+	hud_boss_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_boss_btn.expand_icon = true
 	hud_boss_btn.clip_text = true
 	hud_boss_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -2322,6 +2345,17 @@ func _rebuild_battle_hud() -> void:
 	hud_boss_cast_badge.add_theme_stylebox_override("normal", _boss_badge_warn_sb)
 	hud_boss_cast_badge.visible = false
 	boss_inner.add_child(hud_boss_cast_badge)
+
+	hud_boss_cast_bar = ColorRect.new()
+	hud_boss_cast_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	hud_boss_cast_bar.offset_left = 4.0
+	hud_boss_cast_bar.offset_right = 4.0
+	hud_boss_cast_bar.offset_top = -3.0
+	hud_boss_cast_bar.offset_bottom = 0.0
+	hud_boss_cast_bar.color = Color(1.0, 0.80, 0.24, 0.92)
+	hud_boss_cast_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_boss_cast_bar.visible = false
+	boss_inner.add_child(hud_boss_cast_bar)
 
 	# Boss Arrival & Endless Milestone Parchment Banner
 	hud_wave_banner = PanelContainer.new()
@@ -2380,9 +2414,11 @@ func _rebuild_battle_hud() -> void:
 	hud_aim_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_aim_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud_aim_banner.text = I18n.t("bullet_time_tip")
-	hud_aim_banner.add_theme_font_size_override("font_size", 15)
+	hud_aim_banner.clip_text = true
+	hud_aim_banner.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hud_aim_banner.add_theme_font_size_override("font_size", 12 if compact_wb else 15)
 	hud_aim_banner.add_theme_color_override("font_color", INK_DARK)
-	hud_aim_banner.add_theme_stylebox_override("normal", _make_ivory_ribbon_style(20, 6))
+	hud_aim_banner.add_theme_stylebox_override("normal", _make_ivory_ribbon_style(12 if compact_wb else 20, 4 if compact_wb else 6))
 	hud_aim_banner.visible = false
 	battle_layer.add_child(hud_aim_banner)
 
@@ -2491,6 +2527,8 @@ func _rebuild_battle_hud() -> void:
 	hud_hero_btn = Button.new()
 	hud_hero_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_hero_btn.flat = true
+	hud_hero_btn.focus_mode = Control.FOCUS_NONE
+	hud_hero_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_hero_btn.pressed.connect(func () -> void:
 		arena.cast_hero_ultimate()
 	)
@@ -2604,6 +2642,8 @@ func _rebuild_battle_hud() -> void:
 	hud_quick_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_quick_btn.tooltip_text = I18n.t("quick_up_tip")
 	hud_quick_btn.flat = true
+	hud_quick_btn.focus_mode = Control.FOCUS_NONE
+	hud_quick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_quick_btn.button_down.connect(func () -> void:
 		_quick_pressed = _quick_quote
 	)
@@ -2655,6 +2695,8 @@ func _rebuild_battle_hud() -> void:
 	hud_next_wave_btn = Button.new()
 	hud_next_wave_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_next_wave_btn.flat = true
+	hud_next_wave_btn.focus_mode = Control.FOCUS_NONE
+	hud_next_wave_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_next_wave_btn.pressed.connect(func () -> void:
 		arena.launch_next_wave()
 	)
@@ -3367,6 +3409,24 @@ func _refresh_live_counters() -> void:
 					hud_boss_cast_badge.set_meta("badge_mode", "warn")
 				var urg_a: float = 0.78 + 0.22 * sin(float(Time.get_ticks_msec()) * 0.024) if cast_cd < 1.0 else 1.0
 				hud_boss_cast_badge.modulate = Color(1.0, 1.0, 1.0, urg_a)
+		if hud_boss_cast_bar != null:
+			var bi_p: Control = hud_boss_cast_bar.get_parent() as Control
+			var bar_max_w: float = maxf(0.0, (bi_p.size.x if bi_p != null else 300.0) - 8.0)
+			if interrupt_flash:
+				hud_boss_cast_bar.visible = true
+				hud_boss_cast_bar.offset_right = 4.0 + bar_max_w
+				hud_boss_cast_bar.color = Color(0.42, 0.96, 0.56, 0.95)
+			elif casting_soon:
+				hud_boss_cast_bar.visible = true
+				var wind_r: float = clampf(1.0 - cast_cd / 2.5, 0.0, 1.0)
+				hud_boss_cast_bar.offset_right = 4.0 + bar_max_w * wind_r
+				if cast_cd < 1.0:
+					var bp_c: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.024)
+					hud_boss_cast_bar.color = Color(1.0, 0.68, 0.20, 0.95).lerp(Color(1.0, 0.24, 0.20, 0.98), bp_c)
+				else:
+					hud_boss_cast_bar.color = Color(1.0, 0.80, 0.24, 0.92)
+			else:
+				hud_boss_cast_bar.visible = false
 		if interrupt_flash:
 			if _boss_wrap_warn_sb != null:
 				_boss_wrap_warn_sb.border_color = Color(0.42, 0.94, 0.56)
@@ -3389,6 +3449,8 @@ func _refresh_live_counters() -> void:
 		hud_boss_wrap.scale = Vector2.ONE
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = false
+		if hud_boss_cast_bar != null:
+			hud_boss_cast_bar.visible = false
 	var hud_vp_w: float = get_viewport_rect().size.x
 	if hud_status_pill != null and is_instance_valid(hud_status_pill):
 		var sp_st: int = int(hud_status_pill.get_meta("st_top", 8))
@@ -3977,6 +4039,7 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		var hit_btn: Button = Button.new()
 		hit_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 		hit_btn.flat = true
+		hit_btn.focus_mode = Control.FOCUS_NONE
 		hit_btn.disabled = not can_afford
 		hit_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		hit_btn.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.9, 0.35, 0.14), Color(0.84, 0.56, 0.12), 12, 2, 0, 0))
@@ -4284,16 +4347,16 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var br_id_p: String = str(bd["id"])
 			var trait_map: Dictionary = {
 				"sniper": [["+35% RNG·True", "+35%射程·必中", "+35%射程·必中", Color(0.18, 0.44, 0.72)], ["+22% Crit·+12Pen", "+22%暴·+12穿", "+22%暴·+12穿", Color(0.66, 0.24, 0.16)]],
-				"multishot": [["×3 Volley", "×3齐射", "×3齊射", Color(0.18, 0.54, 0.28)], ["Swarm", "群怪清线", "群怪清線", Color(0.56, 0.36, 0.10)]],
+				"multishot": [["×3 Volley·+6Pen", "×3齐射·+6穿", "×3齊射·+6穿", Color(0.18, 0.54, 0.28)], ["×1.55 Solo", "×1.55单焦", "×1.55單焦", Color(0.56, 0.36, 0.10)]],
 				"ice_lance": [["×2.75 Shatter", "×2.75碎冰", "×2.75碎冰", Color(0.14, 0.48, 0.76)], ["+7 Pen·Shred", "+7穿·破甲", "+7穿·破甲", Color(0.46, 0.22, 0.68)]],
-				"blizzard_spire": [["Wide AoE", "大范围AoE", "大範圍AoE", Color(0.14, 0.48, 0.76)], ["Heavy Slow", "强力群控", "強力群控", Color(0.18, 0.54, 0.44)]],
+				"blizzard_spire": [["+16%SPD·+6Pen", "+16%速·+6穿", "+16%速·+6穿", Color(0.14, 0.48, 0.76)], ["×1.55/1.85 Chill", "×1.55/1.85冰伤", "×1.55/1.85冰傷", Color(0.18, 0.54, 0.44)]],
 				"venom_lord": [["-18 Armor", "-18破甲", "-18破甲", Color(0.32, 0.56, 0.14)], ["Anti-Heal", "14s禁疗", "14s禁療", Color(0.66, 0.18, 0.24)]],
 				"plague_cloud": [["Contagion", "死后蔓延", "死後蔓延", Color(0.32, 0.56, 0.14)], ["AoE DoT·Shred", "群体毒·破甲", "群體毒·破甲", Color(0.46, 0.22, 0.68)]],
 				"siege_breaker": [["+105% DMG·+7Pen", "+105%伤·+7穿", "+105%傷·+7穿", Color(0.68, 0.28, 0.12)], ["28% Stun", "28%眩晕", "28%眩暈", Color(0.58, 0.40, 0.10)]],
 				"cluster_bomb": [["+35% Splash", "超大溅射", "超大濺射", Color(0.68, 0.28, 0.12)], ["Hits Air", "对空集束", "對空集束", Color(0.18, 0.46, 0.72)]],
-				"chain_storm": [["6 Chains", "6段连锁", "6段連鎖", Color(0.24, 0.42, 0.78)], ["Shock +20%", "感电+20%", "感電+20%", Color(0.58, 0.40, 0.10)]],
+				"chain_storm": [["6 Chains·+15%SPD", "6连锁·+15%速", "6連鎖·+15%速", Color(0.24, 0.42, 0.78)], ["+7Pen·75% Echo", "+7穿·75%回响", "+7穿·75%迴響", Color(0.58, 0.40, 0.10)]],
 				"thunder_orb": [["+22% SPD·+10Pen", "+22%速·+10穿", "+22%速·+10穿", Color(0.24, 0.42, 0.78)], ["×1.58 Boss/Air", "×1.58首领/空", "×1.58首領/空", Color(0.66, 0.22, 0.18)]],
-				"war_drum": [["+34% DMG", "+34%伤害", "+34%傷害", Color(0.72, 0.24, 0.16)], ["+26% SPD", "+26%攻速", "+26%攻速", Color(0.62, 0.40, 0.10)]],
+				"war_drum": [["+38% DMG", "+38%伤害", "+38%傷害", Color(0.72, 0.24, 0.16)], ["+30% SPD·+6%Crit", "+30%速·+6%暴", "+30%速·+6%暴", Color(0.62, 0.40, 0.10)]],
 				"gold_totem": [["+24% Gold·Crit", "+24%赏金·暴击", "+24%賞金·暴擊", Color(0.62, 0.42, 0.08)], ["+22% DMG/+18% SPD", "+22%伤/+18%速", "+22%傷/+18%速", Color(0.18, 0.54, 0.28)]]
 			}
 			if trait_map.has(br_id_p):
@@ -4722,10 +4785,13 @@ func _open_relic_modal(options: Array) -> void:
 		var sub_l: Label = Label.new()
 		sub_l.text = I18n.t("relic_abyss_sub" if is_ab else "relic_blessing_sub")
 		sub_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub_l.clip_text = true
+		sub_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var sub_fs: int = 11 if compact_rel else 13
 		if is_ab:
-			_style_outlined_label(sub_l, 13, Color(1.0, 0.66, 0.56), 3)
+			_style_outlined_label(sub_l, sub_fs, Color(1.0, 0.66, 0.56), 3)
 		else:
-			sub_l.add_theme_font_size_override("font_size", 13)
+			sub_l.add_theme_font_size_override("font_size", sub_fs)
 			sub_l.add_theme_color_override("font_color", INK_PURPLE)
 		sub_pill.add_child(sub_l)
 
@@ -4802,6 +4868,8 @@ func _open_relic_modal(options: Array) -> void:
 			var syn_l: Label = Label.new()
 			syn_l.text = syn_txt
 			syn_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			syn_l.clip_text = true
+			syn_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			syn_l.add_theme_font_size_override("font_size", 11)
 			syn_l.add_theme_color_override("font_color", Color(0.76, 0.34, 0.08) if syn_warn else (Color(1.0, 0.84, 0.42) if is_ab else INK_GREEN))
 			cvb.add_child(syn_l)
@@ -4833,7 +4901,9 @@ func _open_relic_modal(options: Array) -> void:
 		_relic_modal_ids.append(rid)
 		var btn_txt: String = I18n.t("relic_pact_btn" if is_ab else "relic_inscribe_btn") + ("" if OS.has_feature("mobile") else " [%d]" % (opt_i + 1))
 		var btn_col: Color = Color(0.72, 0.20, 0.18) if is_ab else Color(0.22, 0.58, 0.28)
-		var rb: Button = _make_btn(btn_txt, Vector2(160.0, 48.0 if compact_rel else 50.0), btn_col, 13 if compact_rel else 15)
+		var rb: Button = _make_btn(btn_txt, Vector2(160.0, 48.0 if compact_rel else 50.0), btn_col, 12 if compact_rel else 15)
+		rb.clip_text = true
+		rb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		rb.pressed.connect(func () -> void:
 			AudioManager.play_sfx("bond" if is_ab else "upgrade")
 			_clear_modals()
@@ -5739,6 +5809,7 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 		tnl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tnl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		tnl.clip_text = true
+		tnl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tnl.add_theme_font_size_override("font_size", 13)
 		tnl.add_theme_color_override("font_color", INK_RED if is_flt else INK_DARK)
 		th_hb.add_child(tnl)
@@ -5752,6 +5823,7 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 			var sl_lbl: Label = Label.new()
 			sl_lbl.add_theme_font_size_override("font_size", 11)
 			sl_lbl.clip_text = true
+			sl_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			if si == 1 and not slot2_ok:
 				sl_lbl.text = I18n.t("locked_slot2")
 				sl_lbl.add_theme_color_override("font_color", INK_MID)
@@ -5771,6 +5843,9 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 		var card_hit: Button = Button.new()
 		card_hit.set_anchors_preset(Control.PRESET_FULL_RECT)
 		card_hit.flat = true
+		card_hit.focus_mode = Control.FOCUS_NONE
+		card_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card_hit.tooltip_text = "%s — %s" % [I18n.pick(tmeta, "name"), I18n.t("gem_card_filter_tip")]
 		card_hit.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.9, 0.35, 0.14), Color(0.84, 0.56, 0.12), 10, 2, 0, 0))
 		card_hit.add_theme_stylebox_override("pressed", _make_style(Color(0.9, 0.72, 0.24, 0.22), Color(0.84, 0.56, 0.12), 10, 2, 0, 0))
 		var tid_cap: String = tid
@@ -6020,6 +6095,7 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 			var tw_l: Label = Label.new()
 			tw_l.text = I18n.pick(GameData.TOWERS[g_tid], "name")
 			tw_l.clip_text = true
+			tw_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			tw_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tw_l.add_theme_font_size_override("font_size", 12)
 			tw_l.add_theme_color_override("font_color", INK_DARK)
@@ -6043,6 +6119,9 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 			var g_hit: Button = Button.new()
 			g_hit.set_anchors_preset(Control.PRESET_FULL_RECT)
 			g_hit.flat = true
+			g_hit.focus_mode = Control.FOCUS_NONE
+			g_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			g_hit.tooltip_text = "[%s] %s · %s\n%s" % [GemSystem.get_rarity_name(r), I18n.pick(GameData.TOWERS[g_tid], "name"), GemSystem.format_gem_desc(g), I18n.t("gem_bag_socket_tip")]
 			g_hit.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.92, 0.4, 0.15), Color(0.86, 0.58, 0.14), 10, 2, 0, 0))
 			g_hit.add_theme_stylebox_override("pressed", _make_style(Color(0.92, 0.74, 0.24, 0.24), Color(0.86, 0.58, 0.14), 10, 2, 0, 0))
 			var uid_cap: int = uid
@@ -6123,12 +6202,20 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 			I18n.pick(GameData.TOWERS[st_id], "name"),
 			"  ·  " + I18n.t("gem_equipped_tag") if is_eq else ""
 		]
-		_style_outlined_label(sel_hdr, 14, GOLD_TEXT, 3)
+		sel_hdr.clip_text = true
+		sel_hdr.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		sel_hdr.tooltip_text = sel_hdr.text
+		sel_hdr.mouse_filter = Control.MOUSE_FILTER_PASS
+		_style_outlined_label(sel_hdr, 12 if compact_gw else 14, GOLD_TEXT, 3)
 		sel_info_vb.add_child(sel_hdr)
 
 		var sel_desc: Label = Label.new()
 		sel_desc.text = GemSystem.format_gem_desc(sel_g)
-		_style_outlined_label(sel_desc, 13, CREAM_TEXT, 3)
+		sel_desc.clip_text = true
+		sel_desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		sel_desc.tooltip_text = sel_desc.text
+		sel_desc.mouse_filter = Control.MOUSE_FILTER_PASS
+		_style_outlined_label(sel_desc, 11 if compact_gw else 13, CREAM_TEXT, 3)
 		sel_info_vb.add_child(sel_desc)
 
 		if not is_eq:
@@ -7035,10 +7122,10 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 
 		var t_mc: MarginContainer = MarginContainer.new()
 		t_mc.set_anchors_preset(Control.PRESET_FULL_RECT)
-		t_mc.add_theme_constant_override("margin_left", 12)
-		t_mc.add_theme_constant_override("margin_right", 12)
-		t_mc.add_theme_constant_override("margin_top", 9)
-		t_mc.add_theme_constant_override("margin_bottom", 12)
+		t_mc.add_theme_constant_override("margin_left", 6 if compact_cx else 12)
+		t_mc.add_theme_constant_override("margin_right", 6 if compact_cx else 12)
+		t_mc.add_theme_constant_override("margin_top", 4 if compact_cx else 9)
+		t_mc.add_theme_constant_override("margin_bottom", 6 if compact_cx else 12)
 		t_mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		t_stack.add_child(t_mc)
 
@@ -7090,7 +7177,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 
 		var m_tex := _foe_portrait(eid)
 		if m_tex != null:
-			var m_tr: TextureRect = _make_icon_rect(m_tex, Vector2(46.0, 46.0))
+			var m_tr: TextureRect = _make_icon_rect(m_tex, Vector2(38.0, 38.0) if compact_cx else Vector2(46.0, 46.0))
 			if not seen:
 				m_tr.modulate = Color(0.12, 0.09, 0.07, 0.92)
 			sp_center.add_child(m_tr)
@@ -7109,7 +7196,19 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 		hit.flat = true
 		hit.focus_mode = Control.FOCUS_NONE
 		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		hit.tooltip_text = m_nm.text
+		var cx_tags: PackedStringArray = PackedStringArray()
+		if seen:
+			if bool(em.get("boss", false)):
+				cx_tags.append("♛")
+			if bool(em.get("flying", false)):
+				cx_tags.append("▲")
+			if float(em.get("regen", 0.0)) > 0.0:
+				cx_tags.append("✚")
+			if float(em.get("evasion", 0.0)) > 0.0:
+				cx_tags.append("◈")
+			if float(em.get("armor", 0.0)) >= 8.0:
+				cx_tags.append("🛡")
+		hit.tooltip_text = ("%s · %s" % [m_nm.text, " ".join(cx_tags)]) if not cx_tags.is_empty() else m_nm.text
 		hit.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.9, 0.35, 0.14), Color(0.84, 0.56, 0.12), 10, 2, 0, 0))
 		var eid_cap: String = eid
 		hit.pressed.connect(func () -> void:
@@ -7320,6 +7419,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	single_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	single_b.clip_text = true
 	single_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	single_b.tooltip_text = single_txt
 	single_b.disabled = (not sel_seen) or sel_clm
 	var sel_eid_cap: String = _selected_codex_eid
 	single_b.pressed.connect(func () -> void:
@@ -7337,6 +7437,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	ca_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ca_btn.clip_text = true
 	ca_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ca_btn.tooltip_text = ("%s (%d)" % [I18n.t("claim_all"), ready_codex]) if ready_codex > 0 else I18n.t("claim_all")
 	ca_btn.disabled = ready_codex <= 0
 	ca_btn.pressed.connect(func () -> void:
 		var cl_cnt: int = GameData.claim_all_codex()

@@ -112,8 +112,21 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 				continue
 			var m_fade := smoothstep(0.0, 0.22, minf(m_cyc, 1.0 - m_cyc))
 			var mr: float = 1.6 if m_near else 1.1
+			if m_near:
+				surface.draw_circle(m_pos + Vector2(0.0, 10.0), mr * 1.15, Color(0.14, 0.10, 0.04, 0.12 * m_fade))
 			surface.draw_circle(m_pos, mr * 2.5, Color(1.0, 0.92, 0.52, (0.16 if m_near else 0.10) * m_fade))
 			surface.draw_circle(m_pos, mr, Color(1.0, 0.97, 0.78, (0.68 if m_near else 0.44) * m_fade))
+		for bi in 3:
+			var b_cyc := fposmod(elapsed * (0.11 + float(bi) * 0.018) + float(bi) * 0.33, 1.0)
+			var bf := smoothstep(0.0, 0.22, minf(b_cyc, 1.0 - b_cyc))
+			var bx := view.position.x + fposmod(float(bi * 467) - view.position.x * 1.08 + b_cyc * span_w * 0.65, span_w)
+			var by := view.position.y + fposmod(float(bi * 271) - view.position.y * 0.94 + sin(elapsed * 0.7 + float(bi) * 2.1) * 28.0, span_h)
+			var bp0 := Vector2(bx, by)
+			if not reach.has_point(bp0):
+				continue
+			var b_dir := Vector2(46.0 + float(bi % 2) * 14.0, 8.0 + sin(elapsed * 1.2 + float(bi)) * 5.0)
+			surface.draw_line(bp0 + Vector2(4.0, 9.0), bp0 + b_dir + Vector2(4.0, 9.0), Color(0.14, 0.10, 0.04, 0.09 * bf), 2.2, true)
+			surface.draw_line(bp0, bp0 + b_dir, Color(1.0, 0.96, 0.82, 0.18 * bf), 1.6, true)
 
 func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) -> void:
 	if quality <= 0:
