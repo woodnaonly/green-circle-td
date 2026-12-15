@@ -176,6 +176,12 @@ func _vault() -> void:
 	a._update_enemies(0.0)
 	check(a.corpses.size() == 1 and not a.corpses[0].boss and a.corpses[0].strip == "", "vault bounty uses normal fall")
 	check(not a.battle_paused_by_modal and a._death_shake_left == 0 and a.vault_gold_earned == _bounty(125), "vault payout")
+	a.wave = 11
+	a._spawn_enemy({"id":"goblin_bounty", "vault_mob":true})
+	var g11 := a.enemies[0]
+	g11.hp = 0.0
+	a._update_enemies(0.0)
+	check(a.vault_gold_earned == _bounty(125) + _bounty(200), "vault wave 11 gold scales to 200G")
 
 func _cast_dampening() -> void:
 	# 1. lich_lord: shock cuts seal timer 4.2 -> 2.6; sunder blocks dual-affix shield refresh
@@ -207,9 +213,11 @@ func _cast_dampening() -> void:
 	ally["pos"] = inf["pos"]
 	inf["sunder_timer"] = 3.0
 	inf["slow_timer"] = 4.0
+	inf["shield_taps"] = 0
 	a._boss_cast_mechanic(inf)
 	check(absf(float(inf["slow_timer"]) - 2.6) < 0.05, "infernal sunder retains 0.65x slow")
 	check(absf(float(ally["haste_timer"]) - 1.0) < 0.05, "infernal sunder halves ally haste")
+	check(int(inf["shield_taps"]) == 0, "infernal sunder blocks shield gain")
 	# 3. abom_boss: anti_heal + sunder cuts heal to 1.5%, shred cleanse to 1.0, belch to 1 ghoul
 	a.start_battle(0)
 	a.wave = 10
@@ -248,3 +256,19 @@ func _cast_dampening() -> void:
 	a._boss_cast_mechanic(xs)
 	check(absf(float(gb["haste_timer"]) - 1.2) < 0.05 and int(gb["shield_taps"]) == 0, "goblin_bounty hex dampens haste & blocks shield")
 	check(absf(float(xs["haste_timer"]) - 1.0) < 0.05 and int(xs["shield_taps"]) == 0, "xp_sage hex dampens haste & blocks shield")
+	# 6. W26 shade pacing + Auto-Combat Overdrive ice-seal crisis thaw while Overdrive active
+	var w26_shades: int = a.plan_wave(26).filter(func(s): return s.id == "shade").size()
+	check(w26_shades == 12, "W26 shade density smoothed to 12/37")
+	a.start_battle(0)
+	a.gold = 9999
+	a.build_tower(0, "archer")
+	a.build_tower(1, "archer")
+	a.pads[0]["ice_seal_hp"] = 2
+	a.pads[1]["ice_seal_hp"] = 2
+	a.auto_combat = true
+	a.soul_overdrive_timer = 8.0
+	a.run_souls = 6
+	a.skill_cds["thunder"] = 5.0
+	a._spawn_enemy({"id": "grunt"})
+	a._try_auto_cast_skills()
+	check(a.run_souls == 3 and int(a.pads[0]["ice_seal_hp"]) == 0 and int(a.pads[1]["ice_seal_hp"]) == 0, "auto-combat overdrive thaws 2 ice seals while active")

@@ -469,6 +469,11 @@ func play_hero_dash_sfx(hero_id: String) -> void:
 	play_sfx("arrow" if hero_id != "archmage" else "frost", -7.5, p_hi * 1.08)
 	vibrate(14)
 
+func play_hero_dash_ready_sfx(hero_id: String) -> void:
+	var p_rdy: float = 1.24 if hero_id == "archmage" else (1.16 if hero_id == "blademaster" else 1.12)
+	play_sfx("hero_move", -10.2, p_rdy)
+	play_sfx("pickup", -12.0, p_rdy + 0.08)
+
 func play_hero_dash_land_sfx(hero_id: String, hit_count: int = 0) -> void:
 	var boost_db: float = 0.8 if hit_count >= 3 else 0.0
 	if hero_id == "blademaster":
@@ -556,7 +561,10 @@ func play_tower_upgrade_sfx(new_lv: int, use_hammer: bool = false) -> void:
 	play_sfx("upgrade", -3.2, pitch)
 	if use_hammer:
 		play_sfx("build", -5.2, clampf(pitch + 0.12, 1.04, 1.32))
-	if new_lv >= 5:
+	if new_lv == 4:
+		play_sfx("pickup", -6.2, 1.24)
+		vibrate(16)
+	elif new_lv >= 5:
 		play_sfx("bond", -4.0, 1.14)
 		vibrate(24)
 

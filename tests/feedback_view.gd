@@ -92,6 +92,39 @@ func field_menu() -> void:
 		check(get_viewport().get_visible_rect().encloses(commander.get_global_rect()), "commander portrait bounds")
 	game._clear_modals()
 
+func tap_key(code: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.pressed = true
+	get_viewport().push_input(ev, true)
+
+func lobby_and_narrow_layout() -> void:
+	get_window().size = Vector2i(640, 360)
+	game._show_lobby()
+	await settle()
+	var dock_bg: Control = game.lobby_layer.find_child("LobbyDockBg", true, false) as Control
+	var launch_card: Control = game.lobby_layer.find_child("LobbyLaunchCard", true, false) as Control
+	check(dock_bg != null and launch_card != null, "lobby bottom controls present")
+	if dock_bg != null and launch_card != null:
+		check(not dock_bg.get_global_rect().intersects(launch_card.get_global_rect()), "640x360 lobby dock clear of launch card: %s vs %s" % [dock_bg.get_global_rect(), launch_card.get_global_rect()])
+	for kc in [KEY_G, KEY_H, KEY_P, KEY_C, KEY_M]:
+		tap_key(kc)
+		await settle()
+		check(game.modal_layer.get_child_count() > 0, "lobby shortcut opens modal: " + OS.get_keycode_string(kc))
+		tap_key(KEY_ESCAPE)
+		await settle()
+		check(game.modal_layer.get_child_count() == 0, "Esc closes modal after " + OS.get_keycode_string(kc))
+	game._enter_battle(0, false, false)
+	await settle()
+	var b_dock: Control = game.battle_layer.find_child("BattleBottomDock", true, false) as Control
+	var b_pills: Control = game.battle_layer.find_child("BattleRightPills", true, false) as Control
+	check(b_dock != null and b_pills != null, "battle bottom controls present")
+	if b_dock != null and b_pills != null:
+		var shield_r: Rect2 = game.hud_next_wave_btn.get_global_rect()
+		var pills_r: Rect2 = b_pills.get_global_rect()
+		check(not shield_r.intersects(pills_r), "640x360 battle wave orb clear of right pills: %s vs %s" % [shield_r, pills_r])
+		check(not game.hud_quick_target.get_global_rect().intersects(pills_r), "640x360 quick target pill clear of right pills")
+
 func _ready() -> void:
 	if OS.get_environment("GREEN_CIRCLE_SCOUT_TEST") != "1":
 		get_tree().quit(1)
@@ -104,6 +137,7 @@ func _ready() -> void:
 		for tier in range(3):
 			await camera(tier, sz)
 	await field_menu()
+	await lobby_and_narrow_layout()
 	for id in ["archer","cannon"]:
 		var t := a._get_tex(GameData.TOWERS[id].turret)
 		check(t != null and t.get_size() == Vector2(96,96), "original aiming portrait loaded")

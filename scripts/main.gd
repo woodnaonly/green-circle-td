@@ -1195,9 +1195,10 @@ func _make_lobby_ivory_chip(icon_path: String, fallback_sym: String, val_txt: St
 	hb.add_child(vl)
 	return pc
 
-func _make_lobby_dock_icon_btn(icon_path: String, caption: String, on_click: Callable, badge_count: int = 0, badge_col: Color = CORAL_RED, badge_text: String = "", compact: bool = false, tip: String = "") -> Control:
+func _make_lobby_dock_icon_btn(icon_path: String, caption: String, on_click: Callable, badge_count: int = 0, badge_col: Color = CORAL_RED, badge_text: String = "", compact: bool = false, tip: String = "", btn_w: float = -1.0) -> Control:
 	var box: Control = Control.new()
-	box.custom_minimum_size = Vector2(60.0, 66.0) if compact else Vector2(74.0, 68.0)
+	var w_px: float = btn_w if btn_w > 0.0 else (60.0 if compact else 74.0)
+	box.custom_minimum_size = Vector2(w_px, 66.0 if compact else 68.0)
 
 	var vb: VBoxContainer = VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1221,7 +1222,7 @@ func _make_lobby_dock_icon_btn(icon_path: String, caption: String, on_click: Cal
 		ico_circle.add_child(_make_icon_rect(tex, Vector2(24.0, 24.0) if compact else Vector2(28.0, 28.0)))
 	if badge_count > 0 or badge_text != "":
 		var b_pill: PanelContainer = PanelContainer.new()
-		b_pill.position = Vector2(34.0, 0.0) if compact else Vector2(44.0, 0.0)
+		b_pill.position = Vector2(w_px - 26.0, 0.0) if compact else Vector2(44.0, 0.0)
 		b_pill.custom_minimum_size = Vector2(20.0, 18.0)
 		b_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b_pill.add_theme_stylebox_override("panel", _make_style(badge_col, Color(1.0, 0.96, 0.86), 9, 1, 4, 1))
@@ -1565,20 +1566,22 @@ func _rebuild_lobby_ui() -> void:
 	var narrow_lobby: bool = compact_h or vp_sz.x < 860.0
 	var ultra_narrow_lobby: bool = vp_sz.x < 760.0
 	var bl_dock_wrap: Control = Control.new()
+	bl_dock_wrap.name = "LobbyBottomDock"
 	bl_dock_wrap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	bl_dock_wrap.offset_left = float(sl)
-	bl_dock_wrap.offset_right = float(sl + (318 if ultra_narrow_lobby else (356 if narrow_lobby else 416)))
+	bl_dock_wrap.offset_right = float(sl + (298 if ultra_narrow_lobby else (356 if narrow_lobby else 416)))
 	bl_dock_wrap.offset_top = -float(sb_bot + 92)
 	bl_dock_wrap.offset_bottom = -float(sb_bot + 2)
 	bl_dock_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lobby_layer.add_child(bl_dock_wrap)
 
 	var dock_bg: PanelContainer = PanelContainer.new()
-	dock_bg.position = Vector2(44.0, 12.0)
-	dock_bg.size = Vector2(270.0 if ultra_narrow_lobby else (308.0 if narrow_lobby else 360.0), 74.0)
-	var d_sb: StyleBoxFlat = _make_ivory_dock_style(10 if narrow_lobby else 16, 4)
-	d_sb.content_margin_left = 38 if narrow_lobby else 44
-	d_sb.content_margin_right = 10 if narrow_lobby else 16
+	dock_bg.name = "LobbyDockBg"
+	dock_bg.position = Vector2(40.0 if ultra_narrow_lobby else 44.0, 12.0)
+	dock_bg.size = Vector2(256.0 if ultra_narrow_lobby else (308.0 if narrow_lobby else 360.0), 74.0)
+	var d_sb: StyleBoxFlat = _make_ivory_dock_style(8 if ultra_narrow_lobby else (10 if narrow_lobby else 16), 4)
+	d_sb.content_margin_left = 34 if ultra_narrow_lobby else (38 if narrow_lobby else 44)
+	d_sb.content_margin_right = 8 if ultra_narrow_lobby else (10 if narrow_lobby else 16)
 	dock_bg.add_theme_stylebox_override("panel", d_sb)
 	bl_dock_wrap.add_child(dock_bg)
 
@@ -1614,24 +1617,25 @@ func _rebuild_lobby_ui() -> void:
 			shrine_ready_l += 1
 	var patrol_ready_l: bool = GameData.get_patrol_elapsed_sec() >= 900
 	var signin_ready_l: bool = not GameData.carnival_claimed_days.has(GameData.carnival_day)
+	var dock_btn_w: float = 52.0 if ultra_narrow_lobby else -1.0
 	var gem_ico_p: String = "res://assets/ui/kr2_gem_r4.png" if _get_tex("res://assets/ui/kr2_gem_r4.png") != null else "res://assets/ui/chest_gold.png"
 	dock_hb.add_child(_make_lobby_dock_icon_btn(gem_ico_p, I18n.t("dock_forge"), func () -> void:
 		AudioManager.play_sfx("click")
 		_open_gem_workshop_modal()
-	, key_total_l, CORAL_RED if key_total_l > 0 else Color(0.86, 0.56, 0.12), "" if key_total_l > 0 else ("!" if has_gem_over_l else ""), narrow_lobby, I18n.t("lobby_dock_forge_tip")))
+	, key_total_l, CORAL_RED if key_total_l > 0 else Color(0.86, 0.56, 0.12), "" if key_total_l > 0 else ("!" if has_gem_over_l else ""), narrow_lobby, I18n.t("lobby_dock_forge_tip"), dock_btn_w))
 	dock_hb.add_child(_make_lobby_dock_icon_btn("res://assets/ui/crest_gold.png", I18n.t("dock_shrine"), func () -> void:
 		AudioManager.play_sfx("click")
 		_open_shrine_modal()
-	, shrine_ready_l, CORAL_RED, "", narrow_lobby, I18n.t("lobby_dock_shrine_tip")))
+	, shrine_ready_l, CORAL_RED, "", narrow_lobby, I18n.t("lobby_dock_shrine_tip"), dock_btn_w))
 	var pat_ico_p: String = "res://assets/ui/kr2_hourglass.png" if _get_tex("res://assets/ui/kr2_hourglass.png") != null else "res://assets/sprites/loot/loot_rune.png"
 	dock_hb.add_child(_make_lobby_dock_icon_btn(pat_ico_p, I18n.t("dock_patrol"), func () -> void:
 		AudioManager.play_sfx("click")
 		_open_patrol_modal()
-	, 1 if patrol_ready_l else 0, Color(0.24, 0.66, 0.30), "●" if patrol_ready_l else "", narrow_lobby, I18n.t("lobby_dock_patrol_tip")))
+	, 1 if patrol_ready_l else 0, Color(0.24, 0.66, 0.30), "●" if patrol_ready_l else "", narrow_lobby, I18n.t("lobby_dock_patrol_tip"), dock_btn_w))
 	dock_hb.add_child(_make_lobby_dock_icon_btn("res://assets/ui/chest_open.png", I18n.t("dock_signin"), func () -> void:
 		AudioManager.play_sfx("click")
 		_open_carnival_modal()
-	, 1 if signin_ready_l else 0, CORAL_RED, "!" if signin_ready_l else "", narrow_lobby, I18n.t("lobby_dock_signin_tip")))
+	, 1 if signin_ready_l else 0, CORAL_RED, "!" if signin_ready_l else "", narrow_lobby, I18n.t("lobby_dock_signin_tip"), dock_btn_w))
 
 	# Circular Ivy-Framed Hero Portrait Medallion (overlapping left end of dock!)
 	var hmeta: Dictionary = GameData.HEROES[GameData.selected_hero]
@@ -1768,6 +1772,7 @@ func _rebuild_lobby_ui() -> void:
 	var has_resume: bool = GameData.has_battle_checkpoint()
 
 	var launch_card: PanelContainer = PanelContainer.new()
+	launch_card.name = "LobbyLaunchCard"
 	launch_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	launch_card.offset_left = -float(sr + (292 if ultra_narrow_lobby else (344 if narrow_lobby else 416)))
 	launch_card.offset_right = -float(sr)
@@ -2025,6 +2030,12 @@ func _enter_battle(tier: int, direct_endless: bool, is_vault: bool) -> void:
 
 func _rebuild_battle_hud() -> void:
 	_cancel_held_skill()
+	_last_hud_wave_tip_k = ""
+	_last_hud_cap_tip_k = ""
+	_last_hud_soul_tip_k = ""
+	_last_boss_tip_k = ""
+	_last_hero_tip_k = ""
+	_last_hud_gold = -1
 	for c in battle_layer.get_children():
 		if c != arena:
 			c.queue_free()
@@ -2512,8 +2523,9 @@ func _rebuild_battle_hud() -> void:
 	# 3. BOTTOM-CENTER FLOATING STORYBOOK DOCK (Plan E Signature Layout!)
 	#    Leaves bottom-left & bottom-right battlefield edges open and airy.
 	# =========================================================================
-	var dock_shift_x: float = -36.0 if hud_vp.x < 760.0 else 0.0
+	var dock_shift_x: float = -46.0 if ultra_narrow_top else 0.0
 	var dock_wrap: Control = Control.new()
+	dock_wrap.name = "BattleBottomDock"
 	dock_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	dock_wrap.offset_left = -258.0 + dock_shift_x
 	dock_wrap.offset_right = 258.0 + dock_shift_x
@@ -2525,7 +2537,7 @@ func _rebuild_battle_hud() -> void:
 	# Ivory capsule dock backdrop (symmetrical between hero medallion & next-wave orb)
 	var dock_capsule: PanelContainer = PanelContainer.new()
 	dock_capsule.position = Vector2(18.0, 9.0)
-	dock_capsule.size = Vector2(466.0, 74.0)
+	dock_capsule.size = Vector2(458.0 if ultra_narrow_top else 466.0, 74.0)
 	dock_capsule.add_theme_stylebox_override("panel", _make_ivory_dock_style(14, 6))
 	dock_capsule.mouse_filter = Control.MOUSE_FILTER_PASS
 	dock_wrap.add_child(dock_capsule)
@@ -2601,6 +2613,7 @@ func _rebuild_battle_hud() -> void:
 	hud_hero_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_hero_btn.flat = true
 	hud_hero_btn.focus_mode = Control.FOCUS_NONE
+	hud_hero_btn.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.94, 0.68, 0.14), Color(0.96, 0.82, 0.36, 0.72), 42, 2, 0, 0))
 	hud_hero_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_hero_btn.pressed.connect(func () -> void:
 		arena.cast_hero_ultimate()
@@ -2675,7 +2688,7 @@ func _rebuild_battle_hud() -> void:
 
 	# Delicate gold vertical divider between spells & tactical actions
 	var dock_sep: ColorRect = ColorRect.new()
-	dock_sep.position = Vector2(317.0, 22.0)
+	dock_sep.position = Vector2(313.0 if ultra_narrow_top else 317.0, 22.0)
 	dock_sep.size = Vector2(2.0, 46.0)
 	dock_sep.color = Color(0.76, 0.58, 0.28, 0.42)
 	dock_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2683,7 +2696,7 @@ func _rebuild_battle_hud() -> void:
 
 	# (C) Glossy Emerald Quick-Upgrade Gem Medallion
 	var upg_box: Control = Control.new()
-	upg_box.position = Vector2(328.0, 10.0)
+	upg_box.position = Vector2(322.0 if ultra_narrow_top else 328.0, 10.0)
 	upg_box.size = Vector2(72.0, 72.0)
 	dock_wrap.add_child(upg_box)
 
@@ -2719,6 +2732,7 @@ func _rebuild_battle_hud() -> void:
 	hud_quick_btn.tooltip_text = I18n.t("quick_up_tip")
 	hud_quick_btn.flat = true
 	hud_quick_btn.focus_mode = Control.FOCUS_NONE
+	hud_quick_btn.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.94, 0.68, 0.14), Color(0.96, 0.82, 0.36, 0.72), 36, 2, 0, 0))
 	hud_quick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_quick_btn.button_down.connect(func () -> void:
 		_quick_pressed = _quick_quote
@@ -2748,7 +2762,7 @@ func _rebuild_battle_hud() -> void:
 
 	# (D) Prominent Crimson-Gold Next Wave Medallion (projects gracefully on right end)
 	var shield_box: Control = Control.new()
-	shield_box.position = Vector2(410.0, 0.0)
+	shield_box.position = Vector2(402.0 if ultra_narrow_top else 410.0, 0.0)
 	shield_box.size = Vector2(88.0, 88.0)
 	dock_wrap.add_child(shield_box)
 
@@ -2786,6 +2800,7 @@ func _rebuild_battle_hud() -> void:
 	hud_next_wave_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_next_wave_btn.flat = true
 	hud_next_wave_btn.focus_mode = Control.FOCUS_NONE
+	hud_next_wave_btn.add_theme_stylebox_override("hover", _make_style(Color(1.0, 0.94, 0.68, 0.14), Color(0.96, 0.82, 0.36, 0.72), 42, 2, 0, 0))
 	hud_next_wave_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_next_wave_btn.pressed.connect(func () -> void:
 		arena.launch_next_wave()
@@ -2832,8 +2847,8 @@ func _rebuild_battle_hud() -> void:
 	# Quick-Upgrade Target Pill (above emerald upgrade button, clear of scout_panel)
 	hud_quick_target = Label.new()
 	hud_quick_target.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hud_quick_target.offset_left = 104.0 + dock_shift_x
-	hud_quick_target.offset_right = 264.0 + dock_shift_x
+	hud_quick_target.offset_left = (102.0 if ultra_narrow_top else 104.0) + dock_shift_x
+	hud_quick_target.offset_right = (232.0 if ultra_narrow_top else 264.0) + dock_shift_x
 	hud_quick_target.offset_top = -float(sb_bot + 128)
 	hud_quick_target.offset_bottom = -float(sb_bot + 96)
 	hud_quick_target.clip_text = true
@@ -2859,20 +2874,23 @@ func _rebuild_battle_hud() -> void:
 
 	# Bottom-Right Compact Storybook Toggle Pills (AUTO Combat, Auto-Wave, XP Boss, Bounty)
 	var narrow_br: bool = get_viewport().get_visible_rect().size.x < 1180.0
+	var br_w: float = 52.0 if ultra_narrow_top else (56.0 if narrow_br else 72.0)
 	var br_pills: Container
 	if narrow_br:
 		var br_grid: GridContainer = GridContainer.new()
+		br_grid.name = "BattleRightPills"
 		br_grid.columns = 2
 		br_grid.add_theme_constant_override("h_separation", 4)
 		br_grid.add_theme_constant_override("v_separation", 4)
 		br_grid.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-		br_grid.offset_left = -float(sr + 116)
+		br_grid.offset_left = -float(sr + (108 if ultra_narrow_top else 116))
 		br_grid.offset_right = -float(sr)
 		br_grid.offset_top = -float(sb_bot + 102)
 		br_grid.offset_bottom = -float(sb_bot + 2)
 		br_pills = br_grid
 	else:
 		var br_hb: HBoxContainer = HBoxContainer.new()
+		br_hb.name = "BattleRightPills"
 		br_hb.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 		br_hb.offset_left = -float(sr + 312)
 		br_hb.offset_right = -float(sr)
@@ -2885,7 +2903,7 @@ func _rebuild_battle_hud() -> void:
 	battle_layer.add_child(br_pills)
 
 	var br_fs: int = 11 if narrow_br else 12
-	hud_auto_combat_btn = _make_btn(I18n.t("auto_combat_short_on"), Vector2(56.0 if narrow_br else 76.0, 48.0), Color(0.22, 0.62, 0.28), br_fs)
+	hud_auto_combat_btn = _make_btn(I18n.t("auto_combat_short_on"), Vector2(br_w if narrow_br else 76.0, 48.0), Color(0.22, 0.62, 0.28), br_fs)
 	hud_auto_combat_btn.clip_text = true
 	hud_auto_combat_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_auto_combat_btn.tooltip_text = I18n.t("auto_combat_btn_tip")
@@ -2897,7 +2915,7 @@ func _rebuild_battle_hud() -> void:
 	)
 	br_pills.add_child(hud_auto_combat_btn)
 
-	hud_auto_btn = _make_btn(I18n.t("auto_wave_short_off"), Vector2(56.0 if narrow_br else 68.0, 48.0), Color(0.32, 0.24, 0.16), br_fs)
+	hud_auto_btn = _make_btn(I18n.t("auto_wave_short_off"), Vector2(br_w if narrow_br else 68.0, 48.0), Color(0.32, 0.24, 0.16), br_fs)
 	hud_auto_btn.clip_text = true
 	hud_auto_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_auto_btn.tooltip_text = I18n.t("auto_wave_btn_tip")
@@ -2911,7 +2929,7 @@ func _rebuild_battle_hud() -> void:
 	)
 	br_pills.add_child(hud_auto_btn)
 
-	hud_xp_btn = _make_btn(I18n.t("xp_boss_short"), Vector2(56.0 if narrow_br else 72.0, 48.0), Color(0.20, 0.54, 0.78), br_fs)
+	hud_xp_btn = _make_btn(I18n.t("xp_boss_short"), Vector2(br_w if narrow_br else 72.0, 48.0), Color(0.20, 0.54, 0.78), br_fs)
 	hud_xp_btn.clip_text = true
 	hud_xp_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_xp_btn.pressed.connect(func () -> void:
@@ -2919,7 +2937,7 @@ func _rebuild_battle_hud() -> void:
 	)
 	br_pills.add_child(hud_xp_btn)
 
-	hud_bounty_btn = _make_btn(I18n.t("bounty_short"), Vector2(56.0 if narrow_br else 72.0, 48.0), Color(0.68, 0.46, 0.14), br_fs)
+	hud_bounty_btn = _make_btn(I18n.t("bounty_short"), Vector2(br_w if narrow_br else 72.0, 48.0), Color(0.68, 0.46, 0.14), br_fs)
 	hud_bounty_btn.clip_text = true
 	hud_bounty_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_bounty_btn.pressed.connect(func () -> void:
@@ -3140,7 +3158,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 			_open_carnival_modal()
 			get_viewport().set_input_as_handled()
 			return
-		elif ke.keycode == KEY_M and GameData.max_ascension_unlocked > 0:
+		elif ke.keycode == KEY_M:
 			AudioManager.play_sfx("click")
 			_open_mutator_modal()
 			get_viewport().set_input_as_handled()
@@ -3182,7 +3200,14 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		KEY_E:
 			if hud_quick_btn != null and not hud_quick_btn.disabled:
 				arena.quick_upgrade_cheapest(arena.quick_upgrade_offer())
-				get_viewport().set_input_as_handled()
+			else:
+				AudioManager.play_sfx("click", -8.0)
+				var q_e: Dictionary = arena.quick_upgrade_offer()
+				if q_e.is_empty():
+					_show_toast(I18n.t("quick_up_none_tip"), Color(1.0, 0.88, 0.45))
+				else:
+					_show_toast(I18n.tf("shortfall_gold_fmt", [maxi(1, int(q_e["cost"]) - arena.gold)]), CORAL_RED)
+			get_viewport().set_input_as_handled()
 		KEY_D:
 			AudioManager.play_sfx("click", -5.0)
 			dps_panel_open = not dps_panel_open

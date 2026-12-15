@@ -118,7 +118,7 @@ const TOWERS: Dictionary = {
 		"turret": "res://assets/sprites/towers/turret_archer.png",
 		"branches": [
 			{"id": "sniper", "name": "鹰眼狙击", "name_tw": "鷹眼狙擊", "name_en": "Deadeye Sniper", "desc": "射程+35%、攻速+10%，必中无视闪避，高暴击+12穿透，首领/精英2.45倍", "desc_tw": "射程+35%、攻速+10%，必中無視閃避，高暴擊+12穿透，首領/精英2.45倍", "desc_en": "+35% Range, +10% SPD, True-Sight, +12 Pierce & 1.95x/2.45x Boss"},
-			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "攻速+20%、+8穿透，齐射3支箭矢（单目标1.65倍聚焦）", "desc_tw": "攻速+20%、+8穿透，齊射3支箭矢（單目標1.65倍聚焦）", "desc_en": "+20% SPD, +8 Pierce, 3-arrow volley (1.65x solo focus)"}
+			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "攻速+20%、+10穿透，齐射3支箭矢（单目标1.85倍聚焦）", "desc_tw": "攻速+20%、+10穿透，齊射3支箭矢（單目標1.85倍聚焦）", "desc_en": "+20% SPD, +10 Pierce, 3-arrow volley (1.85x solo focus)"}
 		]
 	},
 	"frost": {
@@ -140,7 +140,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_poison.png",
 		"branches": [
 			{"id": "venom_lord", "name": "腐化蚀骨", "name_tw": "腐化蝕骨", "name_en": "Corrosive Venom", "desc": "攻速+18%、+11穿透，叠毒破甲+禁疗，2.15倍/首领2.70倍噬咬", "desc_tw": "攻速+18%、+11穿透，疊毒破甲+禁療，2.15倍/首領2.70倍噬咬", "desc_en": "+18% SPD, +11 Pierce, stack DoT+shred & 2.15x/2.70x Boss bite"},
-			{"id": "plague_cloud", "name": "瘟疫毒雾", "name_tw": "瘟疫毒霧", "name_en": "Plague Miasma", "desc": "攻速+14%、+5穿透，大范围毒云破甲+禁疗（小群聚焦）并死亡传染", "desc_tw": "攻速+14%、+5穿透，大範圍毒雲破甲+禁療（小群聚焦）並死亡傳染", "desc_en": "+14% SPD, +5 Pierce, wide splash DoT+shred (pack focus) & contagion"}
+			{"id": "plague_cloud", "name": "瘟疫毒雾", "name_tw": "瘟疫毒霧", "name_en": "Plague Miasma", "desc": "攻速+14%、+8穿透，大范围毒云破甲+禁疗（小群聚焦）并死亡传染", "desc_tw": "攻速+14%、+8穿透，大範圍毒雲破甲+禁療（小群聚焦）並死亡傳染", "desc_en": "+14% SPD, +8 Pierce, wide splash DoT+shred (pack focus) & contagion"}
 		]
 	},
 	"cannon": {
@@ -174,7 +174,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_aura.png",
 		"branches": [
 			{"id": "war_drum", "name": "嗜血战鼓", "name_tw": "嗜血戰鼓", "name_en": "Bloodlust Drums", "desc": "周围友塔伤害+44%、攻速+34%、暴击+8%", "desc_tw": "周圍友塔傷害+44%、攻速+34%、暴擊+8%", "desc_en": "Nearby towers +44% DMG, +34% SPD & +8% Crit"},
-			{"id": "gold_totem", "name": "财神圣坛", "name_tw": "財神聖壇", "name_en": "Fortune Totem", "desc": "周围赏金+24%、友塔伤害+22%/攻速+18%，暴击率+12%起（至高+26%）", "desc_tw": "周圍賞金+24%、友塔傷害+22%/攻速+18%，暴擊率+12%起（至高+26%）", "desc_en": "Nearby +24% Bounty, +22% DMG/+18% SPD & +12% Crit (up to +26%)"}
+			{"id": "gold_totem", "name": "财神圣坛", "name_tw": "財神聖壇", "name_en": "Fortune Totem", "desc": "周围赏金+34%、友塔伤害+28%/攻速+22%，暴击率+16%起（至高+30%）", "desc_tw": "周圍賞金+34%、友塔傷害+28%/攻速+22%，暴擊率+16%起（至高+30%）", "desc_en": "Nearby +34% Bounty, +28% DMG/+22% SPD & +16% Crit (up to +30%)"}
 		]
 	}
 }

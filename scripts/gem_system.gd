@@ -46,6 +46,9 @@ const AFFIX_WEIGHTS: Dictionary = {
 	"aura_range": 0.92
 }
 
+func _eff_crit_sum(raw_map: Dictionary) -> float:
+	return float(raw_map.get("crit_rate", 0.0)) + float(raw_map.get("archer_crit", 0.0)) * 0.35
+
 func _affix_weight(af_id: String, crit_rate_sum: float = 0.0) -> float:
 	if af_id == "crit_dmg" and crit_rate_sum >= 0.28:
 		return 1.06
@@ -159,7 +162,7 @@ func roll_gem(rarity: int = -1, forced_tower: String = "", emit_sig: bool = true
 		candidates = AFFIX_POOL.duplicate()
 	var picked: Dictionary = candidates[randi() % candidates.size()]
 	if avoid_capped:
-		var roll_crit_sum: float = float(cap_st.get("crit_rate", {}).get("raw", 0.0))
+		var roll_crit_sum: float = float(cap_st.get("crit_rate", {}).get("raw", 0.0)) + float(cap_st.get("archer_crit", {}).get("raw", 0.0)) * 0.35
 		var total_w: float = 0.0
 		for c_af in candidates:
 			total_w += maxf(0.25, _affix_weight(str(c_af["id"]), roll_crit_sum))
@@ -313,16 +316,27 @@ func auto_equip_best() -> int:
 	for tid in TOWER_ORDER:
 		pd[tid] = [0, 0]
 		fill_idx[tid] = 0
+	var pot_crit_rate: float = 0.0
+	var pot_archer_crit: float = 0.0
+	for pg in inventory:
+		var paf: String = str(pg.get("affix", ""))
+		if paf == "crit_rate":
+			pot_crit_rate += float(pg.get("val", 0.0))
+		elif paf == "archer_crit":
+			pot_archer_crit += float(pg.get("val", 0.0))
+	var pot_eff_crit: float = minf(0.45, pot_crit_rate) + minf(0.54, pot_archer_crit) * 0.35
 	var total_picks: int = TOWER_ORDER.size() * max_s
 	for _step in range(total_picks):
 		var best_tid: String = ""
 		var best_g: Dictionary = {}
 		var best_score: float = -1.0
-		var base_crit: float = float(running_sums.get("crit_rate", 0.0))
+		var eff_crit: float = maxf(_eff_crit_sum(running_sums), pot_eff_crit)
 		for tid in TOWER_ORDER:
 			if int(fill_idx[tid]) >= max_s:
 				continue
-			var eff_crit: float = base_crit + float(running_sums.get("archer_crit", 0.0)) * 0.35
+			var top1_sc: float = -1.0
+			var top2_sc: float = 0.0
+			var top1_g: Dictionary = {}
 			for cand in inventory:
 				if str(cand.get("tower", "")) != tid:
 					continue
@@ -345,10 +359,21 @@ func auto_equip_best() -> int:
 						break
 				var base_score: float = float(RARITY_CP[clampi(int(cand.get("rarity", 0)), 0, 4)]) * w_mult + clampf(cval / max_v, 0.0, 1.5) * 10.0
 				var score: float = base_score * eff_ratio * (0.88 + 0.12 * eff_ratio)
-				if score > best_score:
-					best_score = score
+				if score > top1_sc:
+					if top1_sc > 0.0:
+						top2_sc = maxf(top2_sc, top1_sc)
+					top1_sc = score
+					top1_g = cand
+				elif score > top2_sc:
+					top2_sc = score
+			if not top1_g.is_empty():
+				var pick_sc: float = top1_sc
+				if BONUS_CAPS.has(str(top1_g.get("affix", ""))):
+					pick_sc += maxf(0.0, top1_sc - top2_sc) * 0.25
+				if pick_sc > best_score:
+					best_score = pick_sc
 					best_tid = tid
-					best_g = cand
+					best_g = top1_g
 		if best_g.is_empty():
 			break
 		var buid: int = int(best_g["uid"])
@@ -359,6 +384,32 @@ func auto_equip_best() -> int:
 		var baf: String = str(best_g.get("affix", ""))
 		running_sums[baf] = float(running_sums.get(baf, 0.0)) + float(best_g.get("val", 0.0))
 		equipped_count += 1
+	var cur_cp: int = get_gem_combat_power()
+	for tid_sw in TOWER_ORDER:
+		var slots_sw: Array = pd.get(tid_sw, [0, 0])
+		for si_sw in range(min(max_s, slots_sw.size())):
+			var old_u: int = int(slots_sw[si_sw])
+			if old_u <= 0:
+				continue
+			var best_swap_u: int = 0
+			var best_swap_cp: int = cur_cp
+			for cand_sw in inventory:
+				if str(cand_sw.get("tower", "")) != tid_sw:
+					continue
+				var cu_sw: int = int(cand_sw.get("uid", 0))
+				if used_uids.has(cu_sw):
+					continue
+				slots_sw[si_sw] = cu_sw
+				var try_cp: int = get_gem_combat_power()
+				if try_cp > best_swap_cp:
+					best_swap_cp = try_cp
+					best_swap_u = cu_sw
+			slots_sw[si_sw] = old_u
+			if best_swap_u > 0:
+				used_uids.erase(old_u)
+				used_uids[best_swap_u] = true
+				slots_sw[si_sw] = best_swap_u
+				cur_cp = best_swap_cp
 	gems_updated.emit()
 	GameData.save_data()
 	return equipped_count
@@ -393,7 +444,7 @@ func merge_three_in_one() -> int:
 					var sb: int = 2 if bool(cap_st.get(afb, {}).get("capped", false)) else (1 if (BONUS_CAPS.has(afb) and float(cap_st.get(afb, {}).get("raw", 0.0)) + float(gb.get("val", 0.0)) > float(BONUS_CAPS[afb]) + 0.0005) else 0)
 					if sa != sb:
 						return sa > sb
-					var cr_sum_m: float = float(cap_st.get("crit_rate", {}).get("raw", 0.0))
+					var cr_sum_m: float = float(cap_st.get("crit_rate", {}).get("raw", 0.0)) + float(cap_st.get("archer_crit", {}).get("raw", 0.0)) * 0.35
 					var wa: float = _affix_weight(afa, cr_sum_m)
 					var wb: float = _affix_weight(afb, cr_sum_m)
 					if not is_equal_approx(wa, wb):
@@ -469,7 +520,7 @@ func reforge_gem(uid: int) -> bool:
 				candidates.append(af)
 	if candidates.is_empty():
 		candidates = AFFIX_POOL.duplicate()
-	var rf_crit_sum: float = float(other_raw.get("crit_rate", 0.0))
+	var rf_crit_sum: float = _eff_crit_sum(other_raw)
 	var total_w: float = 0.0
 	for c_af in candidates:
 		total_w += maxf(0.25, _affix_weight(str(c_af["id"]), rf_crit_sum))
@@ -635,7 +686,7 @@ func replace_overflow_gem(affix_id: String = "") -> Dictionary:
 				eff_r = maxf(0.0, minf(cap_v, cur_raw + cval) - cur_raw) / maxf(0.0001, cval)
 				if eff_r < 0.50 - 0.0005:
 					continue
-			var w_mult: float = _affix_weight(caf, float(cap_st.get("crit_rate", {}).get("raw", 0.0)))
+			var w_mult: float = _affix_weight(caf, float(cap_st.get("crit_rate", {}).get("raw", 0.0)) + float(cap_st.get("archer_crit", {}).get("raw", 0.0)) * 0.35)
 			var sc: float = float(RARITY_CP[clampi(int(cand.get("rarity", 0)), 0, 4)]) * w_mult * eff_r * (0.88 + 0.12 * eff_r)
 			if sc > best_score:
 				best_score = sc

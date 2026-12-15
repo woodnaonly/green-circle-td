@@ -34,8 +34,9 @@ void fragment() {
 		// the original hot seams; the violet plates stay dark and readable.
 		float ripple = sin(place.y * 0.081 + elapsed * 2.15 + sin(place.x * 0.038));
 		if (high_detail) {
-			uv.x += ripple * 0.82 / tile_span;
-			uv.y += cos(place.x * 0.062 - elapsed * 2.4) * 0.36 / tile_span;
+			float thermal = sin(place.y * 0.145 + elapsed * (3.6 + 0.9 * boss_focus) + place.x * 0.045);
+			uv.x += (ripple * 0.76 + thermal * 0.28 * (1.0 + 0.35 * tension)) / tile_span;
+			uv.y += (cos(place.x * 0.062 - elapsed * 2.4) * 0.34 - thermal * 0.16) / tile_span;
 		}
 		ink = texture(TEXTURE, uv).rgb * tint;
 		float molten = smoothstep(0.075, 0.50, ink.r - ink.b);
@@ -66,8 +67,9 @@ void fragment() {
 			// World-anchored glowing magma crust fissures on cooled basalt plates
 			float fiss = pow(1.0 - abs(sin(dot(place, vec2(0.017, -0.024)) + 0.55 * ripple)), 10.0) * (1.0 - molten);
 			float fiss_beat = 0.55 + 0.45 * sin(elapsed * 1.45 + place.y * 0.009);
-			ink += vec3(0.95, 0.34, 0.08) * fiss * (0.24 * fiss_beat) * lava_boost;
-			ink += vec3(1.0, 0.82, 0.36) * fiss * fiss * (0.14 * core_beat) * lava_boost;
+			float fiss_surge = pow(0.5 + 0.5 * sin(dot(place, vec2(0.031, 0.022)) - elapsed * (2.8 + 0.8 * boss_focus)), 4.0);
+			ink += vec3(0.95, 0.34, 0.08) * fiss * (0.24 * fiss_beat + 0.16 * fiss_surge) * lava_boost;
+			ink += vec3(1.0, 0.86, 0.42) * fiss * fiss * (0.14 * core_beat + 0.22 * fiss_surge) * lava_boost;
 			// Storybook cold-pressed parchment weave on cooled obsidian plates
 			float lava_weave = sin(place.x * 0.24) * sin(place.y * 0.24) * (1.0 - molten) * 0.014;
 			ink += vec3(0.032, 0.020, 0.016) * lava_weave;
