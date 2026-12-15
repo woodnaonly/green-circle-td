@@ -170,6 +170,21 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				var wlen: float = 42.0 + float(wi % 2) * 22.0
 				surface.draw_line(wp + Vector2(4.0, 9.0), wp + Vector2(wlen + 4.0, 13.5 + float(wi % 2) * 2.0), Color(0.14, 0.26, 0.42, 0.11 * wf), 2.4, true)
 				surface.draw_line(wp, wp + Vector2(wlen, 4.5 + float(wi % 2) * 2.0), Color(0.90, 0.97, 1.0, 0.20 * wf), 1.8, true)
+			for ai in 6:
+				var ac: float = fposmod(elapsed * (0.075 + 0.014 * float(ai % 3)) + float(ai) * 0.317, 1.0)
+				var ax: float = view.position.x + fposmod(float(ai * 431) - view.position.x * 0.92 + sin(elapsed * 0.9 + float(ai) * 1.7) * 24.0, span_w)
+				var ay: float = view.position.y + fposmod(float(ai * 257) - view.position.y * 0.92 - ac * span_h * 0.45, span_h)
+				var ap: Vector2 = Vector2(ax, ay)
+				if not reach.has_point(ap):
+					continue
+				var af: float = smoothstep(0.0, 0.28, minf(ac, 1.0 - ac)) * (0.58 + 0.42 * sin(elapsed * 2.8 + float(ai) * 2.1))
+				var ar: float = 3.2 + float(ai % 2) * 1.3
+				_snow_glint[0] = ap + Vector2(0.0, -ar)
+				_snow_glint[1] = ap + Vector2(ar * 0.65, 0.0)
+				_snow_glint[2] = ap + Vector2(0.0, ar)
+				_snow_glint[3] = ap + Vector2(-ar * 0.65, 0.0)
+				var aur_c: Color = Color(0.46, 0.96, 0.88, 0.24 * af) if (ai % 2 == 0) else Color(0.62, 0.88, 1.0, 0.22 * af)
+				surface.draw_colored_polygon(_snow_glint, aur_c)
 	else:
 		for i in (16 if quality == 2 else 7):
 			var e_near: bool = (i % 2 == 0)

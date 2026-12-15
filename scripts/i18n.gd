@@ -432,7 +432,7 @@ const DICT: Dictionary = {
 	"lobby_reward_mult_tip_fmt": {"zh_cn": "综合收益倍率：灵魂 ×%.2f · 星尘/钥匙 ×%.2f", "zh_tw": "綜合收益倍率：靈魂 ×%.2f · 星塵/鑰匙 ×%.2f", "en": "Combined Reward Multiplier: Souls ×%.2f · Dust/Keys ×%.2f"},
 	"shortfall_souls_fmt": {"zh_cn": "还差 %d◈ 灵魂", "zh_tw": "還差 %d◈ 靈魂", "en": "Need %d◈ more Souls"},
 	"shortfall_gold_fmt": {"zh_cn": "还差 %dG 金币", "zh_tw": "還差 %dG 金幣", "en": "Need %dG more Gold"},
-	"hero_star_delta_tip_fmt": {"zh_cn": "下一星：出战全塔+8%(助战+2%) · 英雄伤害+22% · 攻速+10% · 射程+6%", "zh_tw": "下一星：出戰全塔+8%(助戰+2%) · 英雄傷害+22% · 攻速+10% · 射程+6%", "en": "Next Star: +8% Tower DMG (+2% bench) · +22% Hero DMG · +10% SPD · +6% RNG"},
+	"hero_star_delta_tip_fmt": {"zh_cn": "下一星：出战全塔+8%(助战+3.5%) · 英雄伤害+22% · 攻速+10% · 射程+6%", "zh_tw": "下一星：出戰全塔+8%(助戰+3.5%) · 英雄傷害+22% · 攻速+10% · 射程+6%", "en": "Next Star: +8% Tower DMG (+3.5% bench) · +22% Hero DMG · +10% SPD · +6% RNG"},
 	"talent_cumul_fmt": {"zh_cn": "当前: %s  →  下级: %s", "zh_tw": "當前: %s  →  下級: %s", "en": "Now: %s  →  Next: %s"},
 	"talent_cumul_max_fmt": {"zh_cn": "当前满级总计: %s", "zh_tw": "當前滿級總計: %s", "en": "Max Total: %s"},
 	"cap_tag_archer": {"zh_cn": "▲对空 · ", "zh_tw": "▲對空 · ", "en": "▲Air · "},
@@ -464,7 +464,23 @@ const DICT: Dictionary = {
 	"codex_armor_tip_fmt": {"zh_cn": "物理护甲 %d：约减免 %d%% 物理伤害（穿透与真伤可无视）", "zh_tw": "物理護甲 %d：約減免 %d%% 物理傷害（穿透與真傷可無視）", "en": "Armor %d: ~%d%% physical reduction (bypassed by Pen & True DMG)"},
 	"auto_equip_done_fmt": {"zh_cn": "✦ 一键装备完成：优化了 %d 个宝石槽位", "zh_tw": "✦ 一鍵裝備完成：優化了 %d 個寶石槽位", "en": "✦ Auto-Equip updated %d gem slots"},
 	"auto_equip_same_toast": {"zh_cn": "✓ 当前方案已是最优宝石配置", "zh_tw": "✓ 當前方案已是最優寶石配置", "en": "✓ Current preset already uses your best gems"},
-	"hud_gold_interest_tip_fmt": {"zh_cn": "下波结算预计利息：+%dG（上限 %dG）", "zh_tw": "下波結算預計利息：+%dG（上限 %dG）", "en": "Next wave clear interest: +%dG (cap %dG)"}
+	"hud_gold_interest_tip_fmt": {"zh_cn": "下波结算预计利息：+%dG（上限 %dG）", "zh_tw": "下波結算預計利息：+%dG（上限 %dG）", "en": "Next wave clear interest: +%dG (cap %dG)"},
+	"star_break_short": {"zh_cn": "★突破", "zh_tw": "★突破", "en": "★Break"},
+	"star_maxed_badge": {"zh_cn": "★ 25 / 25 星界巅峰已满", "zh_tw": "★ 25 / 25 星界巔峰已滿", "en": "★ 25 / 25 Star Cap Maxed"},
+	"mythic_endless_star_hint": {"zh_cn": "★ 无尽深渊解锁最高 ★25 星界突破", "zh_tw": "★ 無盡深淵解鎖最高 ★25 星界突破", "en": "★ Endless Mode unlocks up to ★25 Star Breaks"},
+	"starforge_disc_tip_fmt": {"zh_cn": "深渊星炉 ×%d：星界突破费用 -%d%%，每星额外伤害加成", "zh_tw": "深淵星爐 ×%d：星界突破費用 -%d%%，每星額外傷害加成", "en": "Abyssal Starforge ×%d: -%d%% Star Break cost & bonus per-star DMG"},
+	"ach_locked_prog_fmt": {"zh_cn": "进度：%d / %d（未达成）", "zh_tw": "進度：%d / %d（未達成）", "en": "Progress: %d / %d (Locked)"},
+	"hero_star_aura_tip_fmt": {"zh_cn": "当前全塔增伤：出战 +%d%% · 助战 +%s%%（每助战星 +3.5%%，上限 +28%%）", "zh_tw": "當前全塔增傷：出戰 +%d%% · 助戰 +%s%%（每助戰星 +3.5%%，上限 +28%%）", "en": "Global Tower DMG: Active +%d%% · Bench +%s%% (+3.5%%/bench ★, max +28%%)"},
+	"pause_zoom_out_tip": {"zh_cn": "缩小战场视野（快捷键 -）", "zh_tw": "縮小戰場視野（快捷鍵 -）", "en": "Zoom out battlefield view (Key -)"},
+	"pause_zoom_cycle_tip": {"zh_cn": "循环切换预设视角缩放", "zh_tw": "循環切換預設視角縮放", "en": "Cycle preset camera zoom levels"},
+	"pause_zoom_in_tip": {"zh_cn": "放大战场视野（快捷键 +）", "zh_tw": "放大戰場視野（快捷鍵 +）", "en": "Zoom in battlefield view (Key +)"},
+	"pause_lang_tip": {"zh_cn": "在简体中文 / 繁體中文 / English 间切换", "zh_tw": "在简体中文 / 繁體中文 / English 間切換", "en": "Switch between 简体中文 / 繁體中文 / English"},
+	"pause_auto_tip": {"zh_cn": "自动释放暴风雪、天雷与英雄大招", "zh_tw": "自動釋放暴風雪、天雷與英雄大招", "en": "Auto-cast Blizzard, Thunder & Hero Ult"},
+	"pause_exit_save_tip": {"zh_cn": "保存当前波次进度并返回世界大厅", "zh_tw": "保存當前波次進度並返回世界大廳", "en": "Save current wave checkpoint and return to Lobby"},
+	"pause_exit_retry_tip_fmt": {"zh_cn": "撤退将回退至第 %d 波起始存档点", "zh_tw": "撤退將回退至第 %d 波起始存檔點", "en": "Retreating restores the Wave %d checkpoint"},
+	"pause_exit_vault_tip": {"zh_cn": "立即放弃本次金库挑战并返回大厅", "zh_tw": "立即放棄本次金庫挑戰並返回大廳", "en": "Abandon this Vault run and return to Lobby"},
+	"settle_defeat_cp_fmt": {"zh_cn": "⚔ 战力 %d / 推荐 %d", "zh_tw": "⚔ 戰力 %d / 推薦 %d", "en": "⚔ CP %d / Rec. %d"},
+	"settle_defeat_tip": {"zh_cn": "前往圣殿升星、点天赋或合成宝石以提升战力", "zh_tw": "前往聖殿升星、點天賦或合成寶石以提升戰力", "en": "Visit Shrine & Gem Forge to boost CP before retrying"}
 }
 
 func _ready() -> void:

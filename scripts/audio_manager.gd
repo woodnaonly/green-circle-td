@@ -182,27 +182,31 @@ func play_mythic_ascension_sfx() -> void:
 	play_sfx("mythic", -1.5, 0.92)
 	vibrate(50)
 
-func play_mythic_attack_sfx(mid: String) -> void:
+func play_mythic_attack_sfx(mid: String, is_crit: bool = false) -> void:
+	var cp: float = 0.06 if is_crit else 0.0
 	match mid:
 		"lunar_temple":
-			play_sfx("mythic", -7.5, 1.14)
+			play_sfx("mythic", -7.5, 1.14 + cp)
+			play_sfx("bond", -11.2, 1.24 + cp)
 		"storm_shrine":
-			play_sfx("mythic", -8.0, 1.08)
-			play_sfx("lightning", -11.5, 1.16)
+			play_sfx("mythic", -8.0, 1.08 + cp)
+			play_sfx("lightning", -11.5, 1.16 + cp)
 		"frost_dragon":
-			play_sfx("mythic", -7.8, 0.94)
-			play_sfx("frost", -11.0, 0.92)
+			play_sfx("mythic", -7.8, 0.94 + cp)
+			play_sfx("frost", -11.0, 0.92 + cp)
 		"plague_doom":
-			play_sfx("mythic", -7.8, 0.84)
-			play_sfx("poison", -11.0, 0.88)
+			play_sfx("mythic", -7.8, 0.84 + cp)
+			play_sfx("poison", -11.0, 0.88 + cp)
 		"cryo_fortress":
-			play_sfx("mythic", -7.6, 0.88)
-			play_sfx("cannon", -11.0, 1.06)
+			play_sfx("mythic", -7.6, 0.88 + cp)
+			play_sfx("cannon", -11.0, 1.06 + cp)
 		"wither_altar":
-			play_sfx("mythic", -7.8, 0.98)
-			play_sfx("aura", -11.5, 0.86)
+			play_sfx("mythic", -7.8, 0.98 + cp)
+			play_sfx("aura", -11.5, 0.86 + cp)
 		_:
-			play_sfx("mythic", -7.5, 1.0)
+			play_sfx("mythic", -7.5, 1.0 + cp)
+	if is_crit and mid != "lunar_temple":
+		play_sfx("bond", -12.0, 1.32)
 
 func play_tower_attack_sfx(tid: String, br: String = "", is_crit: bool = false) -> void:
 	match tid:
@@ -242,6 +246,37 @@ func play_tower_attack_sfx(tid: String, br: String = "", is_crit: bool = false) 
 				play_sfx("aura", -9.5, 1.0)
 		_:
 			play_sfx(tid, -7.5, 1.0)
+
+func play_boss_arrive_sfx(boss_id: String, dual_affix: bool = false) -> void:
+	match boss_id:
+		"frost_wyrm":
+			play_sfx("frost", -4.2, 0.72)
+			play_sfx("boss_warn", -4.8, 0.94)
+		"abom_boss":
+			play_sfx("poison", -4.5, 0.70)
+			play_sfx("boss_warn", -4.6, 0.84)
+		"pit_lord", "demon_lord":
+			play_sfx("cannon", -4.6, 0.66)
+			play_sfx("boss_warn", -4.2, 0.82)
+		_:
+			play_sfx("boss_warn", -4.5, 0.90)
+	if dual_affix:
+		play_sfx("mythic", -6.5, 0.78)
+	vibrate(35)
+
+func play_active_skill_sfx(skill_id: String, hit_count: int = 0, had_shatter: bool = false) -> void:
+	match skill_id:
+		"blizzard":
+			play_sfx("frost", -3.6, 0.90 if hit_count >= 4 else 1.02)
+			play_sfx("aura", -7.8, 1.18)
+		"thunder":
+			play_sfx("lightning", -3.4, 1.08)
+			play_sfx("cannon", -6.8, 0.84)
+			if had_shatter:
+				play_sfx("shield_break", -5.2, 1.16)
+		_:
+			play_sfx("skill", -4.0, 1.0)
+	vibrate(24 if skill_id == "thunder" else 18)
 
 func play_boss_defeat_sfx() -> void:
 	play_sfx("bounty", -2.0, 1.0)

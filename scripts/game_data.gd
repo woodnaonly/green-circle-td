@@ -248,7 +248,7 @@ const BONDS: Array[Dictionary] = [
 	{"id": "toxic_rot", "req": ["poison", "frost"], "name": "寒毒蚀心", "name_tw": "寒毒蝕心", "name_en": "Venom Chill", "desc": "中毒移速-12%、毒伤+22%，冰毒同中易伤+12%", "desc_tw": "中毒移速-12%、毒傷+22%，冰毒同中易傷+12%", "desc_en": "Poisoned -12% spd, +22% DoT & +12% DMG if chilled"},
 	{"id": "war_volley", "req": ["archer", "aura"], "name": "精灵战歌", "name_tw": "精靈戰歌", "name_en": "Elven Warcry", "desc": "全军暴击率+10%且暴击伤害+20%", "desc_tw": "全軍暴擊率+10%且暴擊傷害+20%", "desc_en": "+10% Global Crit & +20% Crit DMG"},
 	{"id": "siege_thunder", "req": ["cannon", "lightning"], "name": "雷火轰鸣", "name_tw": "雷火轟鳴", "name_en": "Thunder Siege", "desc": "溅射与闪电链伤害+18%", "desc_tw": "濺射與閃電鏈傷害+18%", "desc_en": "+18% Splash & Chain DMG"},
-	{"id": "dark_ritual", "req": ["poison", "aura"], "name": "巫毒祭礼", "name_tw": "巫毒祭禮", "name_en": "Voodoo Rite", "desc": "首领与精英承受伤害+16%", "desc_tw": "首領與精英承受傷害+16%", "desc_en": "+16% DMG to Bosses & Elites"}
+	{"id": "dark_ritual", "req": ["poison", "aura"], "name": "巫毒祭礼", "name_tw": "巫毒祭禮", "name_en": "Voodoo Rite", "desc": "首领与精英承受伤害+22%", "desc_tw": "首領與精英承受傷害+22%", "desc_en": "+22% DMG to Bosses & Elites"}
 ]
 
 const HEROES: Dictionary = {
@@ -417,6 +417,9 @@ func get_combat_power() -> int:
 	var cp: int = 620
 	var h_star: int = int(hero_stars.get(selected_hero, 1))
 	cp += h_star * 240
+	for hk in HEROES.keys():
+		if str(hk) != selected_hero:
+			cp += maxi(0, int(hero_stars.get(hk, 1)) - 1) * 65
 	for tid in talents.keys():
 		cp += int(talents[tid]) * 145
 	cp += GemSystem.get_gem_combat_power()
@@ -472,6 +475,23 @@ func is_achievement_unlocked(aid: String) -> bool:
 		"endless_60":
 			return max_w >= 60
 	return false
+
+func get_achievement_progress(aid: String) -> Vector2i:
+	var max_w: int = maxi(int(best_waves.get(0, 0)), maxi(int(best_waves.get(1, 0)), int(best_waves.get(2, 0))))
+	match aid:
+		"clear_ch1":
+			return Vector2i(mini(30, int(best_waves.get(0, 0))), 30)
+		"clear_ch2":
+			return Vector2i(mini(30, int(best_waves.get(1, 0))), 30)
+		"clear_ch3":
+			return Vector2i(mini(30, int(best_waves.get(2, 0))), 30)
+		"first_mythic":
+			return Vector2i(1 if mythic_fused_once else 0, 1)
+		"endless_40":
+			return Vector2i(mini(40, max_w), 40)
+		"endless_60":
+			return Vector2i(mini(60, max_w), 60)
+	return Vector2i(0, 1)
 
 func claim_all_codex() -> int:
 	var count: int = 0

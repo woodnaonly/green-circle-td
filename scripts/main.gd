@@ -4514,13 +4514,18 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 					hl.add_theme_font_size_override("font_size", 12)
 					rec_vb.add_child(hl)
 
+		var cur_star_i: int = int(arena.pads[pad_idx].get("star_lv", 0))
 		if arena.can_star_break(pad_idx):
-			var cur_star: int = int(arena.pads[pad_idx].get("star_lv", 0))
 			var sp_lbl: Label = Label.new()
 			var sp_pct: String = "24" if str(arena.pads[pad_idx].get("mythic_id", "")) != "" else "21.5"
-			sp_lbl.text = I18n.tf("star_progress_fmt", [cur_star, sp_pct])
+			sp_lbl.text = I18n.tf("star_progress_fmt", [cur_star_i, sp_pct])
 			sp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			_style_outlined_label(sp_lbl, 12, GOLD_TEXT, 2)
+			sp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var sf_cnt_i: int = int(arena.relics_owned.get("abyss_starforge", 0))
+			if sf_cnt_i > 0:
+				sp_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+				sp_lbl.tooltip_text = I18n.tf("starforge_disc_tip_fmt", [sf_cnt_i, mini(45, sf_cnt_i * 15)])
+			_style_outlined_label(sp_lbl, 11 if compact_insp else 12, GOLD_TEXT, 2)
 			rvb.add_child(sp_lbl)
 
 			var sb_row: HBoxContainer = HBoxContainer.new()
@@ -4530,33 +4535,49 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var scost: int = arena.star_break_cost(pad_idx)
 			var hcost: int = arena.star_break_hammer_cost(pad_idx)
 			var use_h: bool = arena.hammers >= hcost
-			var sb_txt: String = ("%s +1 (⚒%d)" % [I18n.t("star_break"), hcost] if use_h else "%s +1 (%dG)" % [I18n.t("star_break"), scost]) + (" +%d" % dps_delta if dps_delta > 0 else "")
-			var sb_btn: Button = _make_btn(sb_txt, Vector2(128.0, 50.0), Color(0.22, 0.56, 0.30) if use_h else Color(0.62, 0.42, 0.12), 13)
+			var batch_plan: Dictionary = arena.preview_star_break_batch(pad_idx, 5, use_h)
+			var b_steps: int = int(batch_plan.get("steps", 0))
+			var sb_lbl_head: String = I18n.t("star_break_short") if (compact_insp or b_steps >= 2) else I18n.t("star_break")
+			var sb_full: String = ("%s +1 (⚒%d)" % [I18n.t("star_break"), hcost] if use_h else "%s +1 (%dG)" % [I18n.t("star_break"), scost]) + (" +%d" % dps_delta if dps_delta > 0 else "")
+			var sb_txt: String = ("%s +1 (⚒%d)" % [sb_lbl_head, hcost] if use_h else "%s +1 (%dG)" % [sb_lbl_head, scost]) + (" +%d" % dps_delta if dps_delta > 0 else "")
+			var sb_btn: Button = _make_btn(sb_txt, Vector2(116.0 if compact_insp else 128.0, 50.0), Color(0.22, 0.56, 0.30) if use_h else Color(0.62, 0.42, 0.12), 12 if compact_insp else 13)
 			sb_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			sb_btn.clip_text = true
 			sb_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			sb_btn.disabled = (not use_h) and arena.gold < scost
-			if sb_btn.disabled:
-				sb_btn.tooltip_text = I18n.tf("shortfall_gold_fmt", [scost - arena.gold])
+			sb_btn.tooltip_text = I18n.tf("shortfall_gold_fmt", [scost - arena.gold]) if sb_btn.disabled else sb_full
 			sb_btn.pressed.connect(func () -> void:
 				if arena.star_break_tower(pad_idx, use_h):
 					_open_pad_dialog(pad_idx, false)
 			)
 			sb_row.add_child(sb_btn)
 
-			var batch_plan: Dictionary = arena.preview_star_break_batch(pad_idx, 5, use_h)
-			var b_steps: int = int(batch_plan.get("steps", 0))
 			if b_steps >= 2:
 				var b_txt: String = I18n.tf("star_batch_hammer_fmt", [b_steps, int(batch_plan["hammer_cost"])]) if use_h else I18n.tf("star_batch_gold_fmt", [b_steps, int(batch_plan["gold_cost"])])
-				var sb_batch: Button = _make_btn(b_txt, Vector2(110.0, 50.0), Color(0.16, 0.46, 0.24) if use_h else Color(0.52, 0.32, 0.08), 13)
+				var sb_batch: Button = _make_btn(b_txt, Vector2(104.0 if compact_insp else 110.0, 50.0), Color(0.16, 0.46, 0.24) if use_h else Color(0.52, 0.32, 0.08), 12 if compact_insp else 13)
 				sb_batch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				sb_batch.clip_text = true
 				sb_batch.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				sb_batch.tooltip_text = b_txt
 				sb_batch.pressed.connect(func () -> void:
 					if arena.star_break_batch(pad_idx, 5, use_h) > 0:
 						_open_pad_dialog(pad_idx, false)
 				)
 				sb_row.add_child(sb_batch)
+		elif cur_star_i >= 25:
+			var sm_lbl: Label = Label.new()
+			sm_lbl.text = I18n.t("star_maxed_badge")
+			sm_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			sm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_style_outlined_label(sm_lbl, 12, Color(0.66, 1.0, 0.72), 2)
+			rvb.add_child(sm_lbl)
+		elif is_mythic and not arena.endless_mode:
+			var me_lbl: Label = Label.new()
+			me_lbl.text = I18n.t("mythic_endless_star_hint")
+			me_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			me_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_style_outlined_label(me_lbl, 11, CREAM_TEXT, 2)
+			rvb.add_child(me_lbl)
 
 		var spacer_r: Control = Control.new()
 		spacer_r.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4965,6 +4986,7 @@ func _open_pause_modal(animate: bool = true) -> void:
 	var ch_lbl: Label = Label.new()
 	ch_lbl.text = ch_title
 	ch_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ch_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ch_lbl.add_theme_font_size_override("font_size", 16)
 	ch_lbl.add_theme_color_override("font_color", INK_DARK)
 	sit_vb.add_child(ch_lbl)
@@ -5023,6 +5045,7 @@ func _open_pause_modal(animate: bool = true) -> void:
 
 	var z_out: Button = _make_btn("🔍 －", Vector2(140.0, 48.0), Color(0.46, 0.30, 0.16), 15)
 	z_out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	z_out.tooltip_text = I18n.t("pause_zoom_out_tip")
 	z_out.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -4.0)
 		_pause_scroll_y = p_sc.scroll_vertical
@@ -5033,6 +5056,7 @@ func _open_pause_modal(animate: bool = true) -> void:
 
 	var z_cur: Button = _make_btn("🔍 %d%%" % zoom_pct, Vector2(160.0, 48.0), Color(0.22, 0.46, 0.72), 15)
 	z_cur.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	z_cur.tooltip_text = I18n.t("pause_zoom_cycle_tip")
 	z_cur.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -4.0)
 		_pause_scroll_y = p_sc.scroll_vertical
@@ -5043,6 +5067,7 @@ func _open_pause_modal(animate: bool = true) -> void:
 
 	var z_in: Button = _make_btn("🔍 ＋", Vector2(140.0, 48.0), Color(0.46, 0.30, 0.16), 15)
 	z_in.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	z_in.tooltip_text = I18n.t("pause_zoom_in_tip")
 	z_in.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -4.0)
 		_pause_scroll_y = p_sc.scroll_vertical
@@ -5061,6 +5086,8 @@ func _open_pause_modal(animate: bool = true) -> void:
 	var bgm_on: bool = AudioManager.bgm_enabled
 	var bgm_b: Button = _make_btn("%s: %s" % [I18n.t("bgm_toggle"), I18n.t("state_on" if bgm_on else "state_off")], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if bgm_on else Color(0.36, 0.24, 0.14), 14)
 	bgm_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bgm_b.clip_text = true
+	bgm_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	bgm_b.pressed.connect(func () -> void:
 		_pause_scroll_y = p_sc.scroll_vertical
 		AudioManager.set_bgm_enabled(not AudioManager.bgm_enabled)
@@ -5072,6 +5099,8 @@ func _open_pause_modal(animate: bool = true) -> void:
 	var sfx_on: bool = AudioManager.sfx_enabled
 	var sfx_b: Button = _make_btn("%s: %s" % [I18n.t("sfx_toggle"), I18n.t("state_on" if sfx_on else "state_off")], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if sfx_on else Color(0.36, 0.24, 0.14), 14)
 	sfx_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sfx_b.clip_text = true
+	sfx_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sfx_b.pressed.connect(func () -> void:
 		_pause_scroll_y = p_sc.scroll_vertical
 		AudioManager.set_sfx_enabled(not AudioManager.sfx_enabled)
@@ -5082,6 +5111,9 @@ func _open_pause_modal(animate: bool = true) -> void:
 
 	var lang_b: Button = _make_btn(I18n.t("lang_btn"), Vector2(220.0, 48.0), Color(0.62, 0.42, 0.12), 14)
 	lang_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lang_b.clip_text = true
+	lang_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lang_b.tooltip_text = I18n.t("pause_lang_tip")
 	lang_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_pause_scroll_y = p_sc.scroll_vertical
@@ -5093,6 +5125,9 @@ func _open_pause_modal(animate: bool = true) -> void:
 	var ac_on: bool = arena.auto_combat if arena != null else false
 	var ac_b: Button = _make_btn("%s: %s" % [I18n.t("auto_combat_toggle"), I18n.t("state_on" if ac_on else "state_off")], Vector2(220.0, 48.0), Color(0.22, 0.56, 0.28) if ac_on else Color(0.36, 0.24, 0.14), 14)
 	ac_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ac_b.clip_text = true
+	ac_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ac_b.tooltip_text = I18n.t("pause_auto_tip")
 	ac_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		if arena != null:
@@ -5136,6 +5171,8 @@ func _open_pause_modal(animate: bool = true) -> void:
 
 	var res_b: Button = _make_btn(I18n.t("resume_game"), Vector2(220.0, 52.0), Color(0.22, 0.58, 0.28), 15)
 	res_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	res_b.clip_text = true
+	res_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	res_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		if arena != null and not arena._relic_modal_open:
@@ -5145,12 +5182,18 @@ func _open_pause_modal(animate: bool = true) -> void:
 	bot_hb.add_child(res_b)
 
 	var exit_label := I18n.t("save_and_exit")
+	var exit_tip := I18n.t("pause_exit_save_tip")
 	if arena.vault_mode:
 		exit_label = I18n.t("vault_abandon")
+		exit_tip = I18n.t("pause_exit_vault_tip")
 	elif arena.in_wave:
 		exit_label = I18n.tf("retreat_retry", [arena.retry_wave()])
+		exit_tip = I18n.tf("pause_exit_retry_tip_fmt", [arena.retry_wave()])
 	var exit_b: Button = _make_btn(exit_label, Vector2(220.0, 52.0), Color(0.68, 0.22, 0.18), 15)
 	exit_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exit_b.clip_text = true
+	exit_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	exit_b.tooltip_text = exit_tip
 	exit_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		arena.save_and_retreat()
@@ -5280,6 +5323,18 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		cp_now.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_style_outlined_label(cp_now, 14, Color(0.66, 1.0, 0.70), 3)
 		right_wing.add_child(cp_now)
+	else:
+		var ch_idx_d: int = clampi(arena.chapter_tier if arena != null else selected_chapter, 0, GameData.CHAPTERS.size() - 1)
+		var rec_cp_d: int = int(GameData.CHAPTERS[ch_idx_d].get("rec_cp", 1200))
+		var cur_cp_d: int = GameData.get_combat_power()
+		var dcp_lbl: Label = Label.new()
+		dcp_lbl.text = I18n.tf("settle_defeat_cp_fmt", [cur_cp_d, rec_cp_d])
+		dcp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dcp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dcp_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+		dcp_lbl.tooltip_text = I18n.t("settle_defeat_tip")
+		_style_outlined_label(dcp_lbl, 12 if compact_settle else 13, Color(1.0, 0.78, 0.44) if cur_cp_d < rec_cp_d else Color(0.66, 1.0, 0.70), 3)
+		right_wing.add_child(dcp_lbl)
 
 	var set_sc: ScrollContainer = ScrollContainer.new()
 	set_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -5305,6 +5360,8 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		var sp_card: PanelContainer = PanelContainer.new()
 		sp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sp_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sp_card.mouse_filter = Control.MOUSE_FILTER_PASS
+		sp_card.tooltip_text = "%s: %s" % [str(sd[1]), str(sd[2])]
 		sp_card.add_theme_stylebox_override("panel", _make_parchment_style(not is_defeat, 8 if compact_settle else 12, 6 if compact_settle else 10))
 		if int(sd[4]) <= 0:
 			sp_card.modulate.a = 0.56
@@ -5415,6 +5472,8 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 			mvp_l.text = "♛ MVP %s · %d%%" % [mvp_name, int(round(clampf(mvp_dmg / total_dmg, 0.0, 1.0) * 100.0))]
 		mvp_l.clip_text = true
 		mvp_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		mvp_pill.mouse_filter = Control.MOUSE_FILTER_PASS
+		mvp_pill.tooltip_text = mvp_l.text
 		_style_outlined_label(mvp_l, 11, GOLD_TEXT, 2)
 		mvp_pill.add_child(mvp_l)
 		if compact_settle:
@@ -5497,20 +5556,26 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 
 		var bg_lbl: Label = Label.new()
 		bg_lbl.text = I18n.tf("settle_bonus_gem_fmt", [bonus_gem_str])
-		bg_lbl.add_theme_font_size_override("font_size", 15)
+		bg_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bg_lbl.add_theme_font_size_override("font_size", 14 if compact_settle else 15)
 		bg_lbl.add_theme_color_override("font_color", INK_RED)
 		bg_hb.add_child(bg_lbl)
 
 	# Bottom Big Glossy Action Buttons
 	var hb: HBoxContainer = HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 16)
+	hb.add_theme_constant_override("separation", 8 if compact_settle else 16)
 	vb.add_child(hb)
 
 	var set_btn_h: float = 48.0 if compact_settle else 52.0
-	var set_btn_fs: int = 15 if compact_settle else 16
+	var set_btn_w: float = 140.0 if compact_settle else 210.0
+	var set_btn_fs: int = 14 if compact_settle else 16
 	if kind == "victory":
-		var end_b: Button = _make_btn(I18n.t("enter_endless"), Vector2(210.0, set_btn_h), Color(0.68, 0.22, 0.18), set_btn_fs)
+		var end_b: Button = _make_btn(I18n.t("enter_endless"), Vector2(set_btn_w, set_btn_h), Color(0.68, 0.22, 0.18), set_btn_fs)
 		end_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end_b.clip_text = true
+		end_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		end_b.tooltip_text = end_b.text
 		end_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("horn")
 			_clear_modals()
@@ -5519,8 +5584,11 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		hb.add_child(end_b)
 		var next_ch: int = arena.chapter_tier + 1
 		if next_ch < GameData.CHAPTERS.size() and GameData.is_chapter_unlocked(next_ch):
-			var nxt_b: Button = _make_btn(I18n.t("next_chapter_btn"), Vector2(200.0, set_btn_h), Color(0.22, 0.58, 0.28), set_btn_fs)
+			var nxt_b: Button = _make_btn(I18n.t("next_chapter_btn"), Vector2(set_btn_w, set_btn_h), Color(0.22, 0.58, 0.28), set_btn_fs)
 			nxt_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nxt_b.clip_text = true
+			nxt_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			nxt_b.tooltip_text = nxt_b.text
 			nxt_b.pressed.connect(func () -> void:
 				AudioManager.play_sfx("horn")
 				selected_chapter = next_ch
@@ -5528,16 +5596,22 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 			)
 			hb.add_child(nxt_b)
 	elif kind == "endless_over":
-		var re_end_b: Button = _make_btn(I18n.t("retry_endless_btn"), Vector2(220.0, set_btn_h), Color(0.68, 0.22, 0.18), set_btn_fs)
+		var re_end_b: Button = _make_btn(I18n.t("retry_endless_btn"), Vector2(set_btn_w, set_btn_h), Color(0.68, 0.22, 0.18), set_btn_fs)
 		re_end_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		re_end_b.clip_text = true
+		re_end_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		re_end_b.tooltip_text = re_end_b.text
 		re_end_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("horn")
 			_enter_battle(arena.chapter_tier, true, false)
 		)
 		hb.add_child(re_end_b)
 	elif kind == "vault_done" and GameData.vault_tickets > 0:
-		var v_again_b: Button = _make_btn(I18n.tf("vault_again_fmt", [GameData.vault_tickets]), Vector2(220.0, set_btn_h), Color(0.72, 0.48, 0.14), set_btn_fs)
+		var v_again_b: Button = _make_btn(I18n.tf("vault_again_fmt", [GameData.vault_tickets]), Vector2(set_btn_w, set_btn_h), Color(0.72, 0.48, 0.14), set_btn_fs)
 		v_again_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v_again_b.clip_text = true
+		v_again_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v_again_b.tooltip_text = v_again_b.text
 		v_again_b.pressed.connect(func () -> void:
 			if GameData.vault_tickets > 0:
 				GameData.vault_tickets -= 1
@@ -5547,8 +5621,11 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		)
 		hb.add_child(v_again_b)
 	elif is_defeat:
-		var ret_b: Button = _make_btn(I18n.t("retry_battle"), Vector2(220.0, set_btn_h), Color(0.22, 0.58, 0.28), set_btn_fs)
+		var ret_b: Button = _make_btn(I18n.t("retry_battle"), Vector2(set_btn_w, set_btn_h), Color(0.22, 0.58, 0.28), set_btn_fs)
 		ret_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ret_b.clip_text = true
+		ret_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		ret_b.tooltip_text = ret_b.text
 		ret_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
 			_enter_battle(arena.chapter_tier, false, false)
@@ -5556,8 +5633,11 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		hb.add_child(ret_b)
 
 	var lob_key: String = "back_lobby" if is_defeat else "back_lobby_win"
-	var lob_b: Button = _make_btn(I18n.t(lob_key), Vector2(220.0, set_btn_h), Color(0.22, 0.46, 0.74), 15 if compact_settle else 16)
+	var lob_b: Button = _make_btn(I18n.t(lob_key), Vector2(set_btn_w, set_btn_h), Color(0.22, 0.46, 0.74), set_btn_fs)
 	lob_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lob_b.clip_text = true
+	lob_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lob_b.tooltip_text = lob_b.text
 	lob_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -4.0)
 		_show_lobby()
@@ -6652,6 +6732,8 @@ func _open_shrine_modal(animate: bool = true) -> void:
 			_get_tex(tab_icons[ti])
 		)
 		tb.clip_text = true
+		tb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tb.tooltip_text = t_txt
 		if tab_keys[ti] == "tab_heroes":
 			tb.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			if ready_heroes > 0:
@@ -6775,6 +6857,15 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 
 		# Row of 5 Painted 3D Stars (24x24)
 		var stars_c: CenterContainer = CenterContainer.new()
+		var act_star_a: int = int(GameData.hero_stars.get(GameData.selected_hero, 1))
+		var bench_stars_a: int = 0
+		for _bh_k in GameData.HEROES.keys():
+			if str(_bh_k) != GameData.selected_hero:
+				bench_stars_a += maxi(0, int(GameData.hero_stars.get(_bh_k, 1)) - 1)
+		var bench_pct_a: float = minf(28.0, float(bench_stars_a) * 3.5)
+		var bench_pct_s: String = ("%.1f" % bench_pct_a) if fmod(bench_pct_a, 1.0) > 0.05 else ("%d" % int(round(bench_pct_a)))
+		stars_c.mouse_filter = Control.MOUSE_FILTER_PASS
+		stars_c.tooltip_text = I18n.tf("hero_star_aura_tip_fmt", [(act_star_a - 1) * 8, bench_pct_s])
 		stars_c.add_child(_make_star_row(star, 5, 16.0 if compact_sh else 24.0, 3 if compact_sh else 4))
 		hvb.add_child(stars_c)
 
@@ -6782,7 +6873,11 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		var nl: Label = Label.new()
 		nl.text = I18n.pick(hm, "name")
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nl.add_theme_font_size_override("font_size", 18)
+		nl.clip_text = true
+		nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nl.mouse_filter = Control.MOUSE_FILTER_PASS
+		nl.tooltip_text = nl.text
+		nl.add_theme_font_size_override("font_size", 15 if compact_sh else 18)
 		nl.add_theme_color_override("font_color", INK_DARK)
 		hvb.add_child(nl)
 
@@ -6794,7 +6889,10 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		rl.text = I18n.pick(hm, "role")
 		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rl.clip_text = true
-		rl.add_theme_font_size_override("font_size", 12)
+		rl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		rl.mouse_filter = Control.MOUSE_FILTER_PASS
+		rl.tooltip_text = rl.text
+		rl.add_theme_font_size_override("font_size", 11 if compact_sh else 12)
 		rl.add_theme_color_override("font_color", INK_PURPLE)
 		role_pill.add_child(rl)
 
@@ -6823,7 +6921,9 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 			var skl: Label = Label.new()
 			skl.text = str(sp[0])
 			skl.custom_minimum_size = Vector2(54.0 if compact_sh else 74.0, 0.0)
-			skl.add_theme_font_size_override("font_size", 12)
+			skl.clip_text = true
+			skl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			skl.add_theme_font_size_override("font_size", 11 if compact_sh else 12)
 			skl.add_theme_color_override("font_color", INK_MID)
 			s_row.add_child(skl)
 
@@ -6997,6 +7097,10 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 
 		var tnl: Label = Label.new()
 		tnl.text = I18n.pick(tm, "name")
+		tnl.clip_text = true
+		tnl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tnl.mouse_filter = Control.MOUSE_FILTER_PASS
+		tnl.tooltip_text = tnl.text
 		tnl.add_theme_font_size_override("font_size", 15 if compact_t else 19)
 		tnl.add_theme_color_override("font_color", INK_DARK)
 		rvb.add_child(tnl)
@@ -7057,6 +7161,8 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 			rvb.add_child(max_hb)
 		else:
 			var tb_btn: Button = _make_btn(I18n.tf("talent_research_fmt", [cost]), Vector2(140.0 if compact_t else 200.0, 48.0), Color(0.22, 0.56, 0.28), 13 if compact_t else 15)
+			tb_btn.clip_text = true
+			tb_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			tb_btn.disabled = GameData.souls < cost
 			if tb_btn.disabled:
 				tb_btn.tooltip_text = I18n.tf("shortfall_souls_fmt", [cost - GameData.souls])
@@ -7469,6 +7575,8 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 			Color(0.20, 0.56, 0.24),
 			12 if compact_h else 14
 		)
+		claim_all_btn.clip_text = true
+		claim_all_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		claim_all_btn.pressed.connect(func () -> void:
 			var claimed_n: int = 0
 			for _am_ca in GameData.ACHIEVEMENTS:
@@ -7554,13 +7662,40 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 		adl.add_theme_color_override("font_color", INK_MID)
 		txt_vb.add_child(adl)
 
+		var ach_p: Vector2i = GameData.get_achievement_progress(aid)
+		if not unl:
+			var prog_hb: HBoxContainer = HBoxContainer.new()
+			prog_hb.add_theme_constant_override("separation", 6)
+			txt_vb.add_child(prog_hb)
+			var apb: ProgressBar = ProgressBar.new()
+			apb.custom_minimum_size = Vector2(0.0, 12.0)
+			apb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			apb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			apb.max_value = float(maxi(1, ach_p.y))
+			apb.value = float(clampi(ach_p.x, 0, ach_p.y))
+			apb.show_percentage = false
+			apb.add_theme_stylebox_override("background", _make_style(Color(0.24, 0.15, 0.08, 0.85), Color(0.46, 0.30, 0.16), 4, 1, 0, 0))
+			apb.add_theme_stylebox_override("fill", _make_style(Color(0.24, 0.62, 0.34), Color(0.56, 0.90, 0.62), 4, 1, 0, 0))
+			prog_hb.add_child(apb)
+			var apl: Label = Label.new()
+			apl.text = "%d / %d" % [ach_p.x, ach_p.y]
+			apl.add_theme_font_size_override("font_size", 10 if compact_h else 11)
+			apl.add_theme_color_override("font_color", INK_MID)
+			prog_hb.add_child(apl)
+
 		# Bottom Reward Chips + Right-Side Claim Button / Green Wax Seal
 		var bot_hb: HBoxContainer = HBoxContainer.new()
 		bot_hb.add_theme_constant_override("separation", 8)
 		pvb.add_child(bot_hb)
 
-		bot_hb.add_child(_make_res_chip("res://assets/sprites/loot/loot_rune.png", "◈", "+%d" % int(am["reward_souls"]), Color(0.88, 0.80, 1.0)))
-		bot_hb.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "🗝", "+%d" % int(am["reward_keys"]), GOLD_TEXT))
+		var sc_chip: PanelContainer = _make_res_chip("res://assets/sprites/loot/loot_rune.png", "◈", "+%d" % int(am["reward_souls"]), Color(0.88, 0.80, 1.0))
+		sc_chip.mouse_filter = Control.MOUSE_FILTER_PASS
+		sc_chip.tooltip_text = "%s +%d" % [I18n.t("loot_souls_name"), int(am["reward_souls"])]
+		bot_hb.add_child(sc_chip)
+		var kc_chip: PanelContainer = _make_res_chip("res://assets/ui/chest_gold.png", "🗝", "+%d" % int(am["reward_keys"]), GOLD_TEXT)
+		kc_chip.mouse_filter = Control.MOUSE_FILTER_PASS
+		kc_chip.tooltip_text = "%s +%d" % [I18n.t("loot_gold_name"), int(am["reward_keys"])]
+		bot_hb.add_child(kc_chip)
 
 		var b_sp: Control = Control.new()
 		b_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -7575,7 +7710,11 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 				Color(0.22, 0.56, 0.28) if unl else Color(0.36, 0.24, 0.14),
 				12 if compact_h else 14
 			)
+			ab.clip_text = true
+			ab.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			ab.disabled = not unl
+			if not unl:
+				ab.tooltip_text = I18n.tf("ach_locked_prog_fmt", [ach_p.x, ach_p.y])
 			var aid_cap: String = aid
 			ab.pressed.connect(func () -> void:
 				if GameData.claim_achievement(aid_cap):
