@@ -365,6 +365,26 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			_snow_glint[2] = op + Vector2(0.0, orad)
 			_snow_glint[3] = op + Vector2(-orad * 0.72, 0.0)
 			surface.draw_colored_polygon(_snow_glint, od_c)
+	if _wave_warmth > 0.06 and quality >= 1:
+		var wm_cnt: int = 5 if quality == 2 else 3
+		for wi in range(wm_cnt):
+			var wc: float = fposmod(elapsed * 0.42 + float(wi) * 0.217, 1.0)
+			var wx: float = view.position.x + view.size.x * (0.14 + float(wi) * 0.18 + sin(elapsed * 1.1 + float(wi) * 1.9) * 0.025)
+			var wy: float = view.position.y + view.size.y * (0.86 - wc * 0.62)
+			var wp: Vector2 = Vector2(wx, wy)
+			var wfade: float = smoothstep(0.0, 0.22, minf(wc, 1.0 - wc)) * _wave_warmth
+			var wrad: float = 3.4 if (wi % 2 == 0) else 2.6
+			var wrad_o: float = wrad + 1.1
+			_snow_glint[0] = wp + Vector2(0.0, -wrad_o)
+			_snow_glint[1] = wp + Vector2(wrad_o * 0.72, 0.0)
+			_snow_glint[2] = wp + Vector2(0.0, wrad_o)
+			_snow_glint[3] = wp + Vector2(-wrad_o * 0.72, 0.0)
+			surface.draw_colored_polygon(_snow_glint, Color(0.18, 0.10, 0.02, 0.56 * wfade))
+			_snow_glint[0] = wp + Vector2(0.0, -wrad)
+			_snow_glint[1] = wp + Vector2(wrad * 0.72, 0.0)
+			_snow_glint[2] = wp + Vector2(0.0, wrad)
+			_snow_glint[3] = wp + Vector2(-wrad * 0.72, 0.0)
+			surface.draw_colored_polygon(_snow_glint, Color(1.0, 0.94, 0.56, 0.82 * wfade))
 
 # A single generated texture pass on the battle canvas after world effects.
 # The HUD and localized labels are separate CanvasItems above this pass.

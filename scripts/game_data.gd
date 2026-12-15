@@ -128,7 +128,7 @@ const TOWERS: Dictionary = {
 		"color": Color(0.35, 0.78, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
 		"branches": [
-			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "攻速+16%、+6穿透，冰环50%减速+破甲，对减速/冰冻1.55/1.85倍（小群聚焦）", "desc_tw": "攻速+16%、+6穿透，冰環50%減速+破甲，對減速/冰凍1.55/1.85倍（小群聚焦）", "desc_en": "+16% SPD, +6 Pierce, 50% slow+shred, 1.55x/1.85x chill (pack focus)"},
+			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "攻速+16%、+8穿透，冰环50%减速+破甲，对减速/冰冻1.70/2.05倍（小群聚焦）", "desc_tw": "攻速+16%、+8穿透，冰環50%減速+破甲，對減速/冰凍1.70/2.05倍（小群聚焦）", "desc_en": "+16% SPD, +8 Pierce, 50% slow+shred, 1.70x/2.05x chill (pack focus)"},
 			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "攻速+24%、+12穿透，对减速/冰冻3.60/4.40倍必中碎冰并破甲", "desc_tw": "攻速+24%、+12穿透，對減速/冰凍3.60/4.40倍必中碎冰並破甲", "desc_en": "+24% SPD, +12 Pierce, 3.60x/4.40x shatter DMG + shred vs slow/frozen"}
 		]
 	},
@@ -173,7 +173,7 @@ const TOWERS: Dictionary = {
 		"color": Color(1.0, 0.82, 0.28),
 		"sprite": "res://assets/sprites/towers/tower_aura.png",
 		"branches": [
-			{"id": "war_drum", "name": "嗜血战鼓", "name_tw": "嗜血戰鼓", "name_en": "Bloodlust Drums", "desc": "周围友塔伤害+38%、攻速+30%、暴击+6%", "desc_tw": "周圍友塔傷害+38%、攻速+30%、暴擊+6%", "desc_en": "Nearby towers +38% DMG, +30% SPD & +6% Crit"},
+			{"id": "war_drum", "name": "嗜血战鼓", "name_tw": "嗜血戰鼓", "name_en": "Bloodlust Drums", "desc": "周围友塔伤害+44%、攻速+34%、暴击+8%", "desc_tw": "周圍友塔傷害+44%、攻速+34%、暴擊+8%", "desc_en": "Nearby towers +44% DMG, +34% SPD & +8% Crit"},
 			{"id": "gold_totem", "name": "财神圣坛", "name_tw": "財神聖壇", "name_en": "Fortune Totem", "desc": "周围赏金+24%、友塔伤害+22%/攻速+18%，暴击率+12%起（至高+26%）", "desc_tw": "周圍賞金+24%、友塔傷害+22%/攻速+18%，暴擊率+12%起（至高+26%）", "desc_en": "Nearby +24% Bounty, +22% DMG/+18% SPD & +12% Crit (up to +26%)"}
 		]
 	}

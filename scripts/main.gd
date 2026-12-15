@@ -464,6 +464,7 @@ var hud_boss_cast_badge: Label
 var hud_boss_cast_bar: ColorRect
 var _boss_interrupt_flash_until: int = 0
 var _last_boss_tip_k: String = ""
+var _last_hero_tip_k: String = ""
 var _boss_wrap_normal_sb: StyleBoxFlat
 var _boss_wrap_warn_sb: StyleBoxFlat
 var _boss_badge_warn_sb: StyleBoxFlat
@@ -1562,10 +1563,11 @@ func _rebuild_lobby_ui() -> void:
 	# 4. BOTTOM-LEFT: Ivy Hero Medallion + 4-Icon Floating Storybook Dock
 	# =========================================================================
 	var narrow_lobby: bool = compact_h or vp_sz.x < 860.0
+	var ultra_narrow_lobby: bool = vp_sz.x < 760.0
 	var bl_dock_wrap: Control = Control.new()
 	bl_dock_wrap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	bl_dock_wrap.offset_left = float(sl)
-	bl_dock_wrap.offset_right = float(sl + (356 if narrow_lobby else 416))
+	bl_dock_wrap.offset_right = float(sl + (318 if ultra_narrow_lobby else (356 if narrow_lobby else 416)))
 	bl_dock_wrap.offset_top = -float(sb_bot + 92)
 	bl_dock_wrap.offset_bottom = -float(sb_bot + 2)
 	bl_dock_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1573,7 +1575,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var dock_bg: PanelContainer = PanelContainer.new()
 	dock_bg.position = Vector2(44.0, 12.0)
-	dock_bg.size = Vector2(308.0 if narrow_lobby else 360.0, 74.0)
+	dock_bg.size = Vector2(270.0 if ultra_narrow_lobby else (308.0 if narrow_lobby else 360.0), 74.0)
 	var d_sb: StyleBoxFlat = _make_ivory_dock_style(10 if narrow_lobby else 16, 4)
 	d_sb.content_margin_left = 38 if narrow_lobby else 44
 	d_sb.content_margin_right = 10 if narrow_lobby else 16
@@ -1688,7 +1690,7 @@ func _rebuild_lobby_ui() -> void:
 	var ready_strip: HBoxContainer = HBoxContainer.new()
 	ready_strip.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	ready_strip.offset_left = float(sl + 6)
-	ready_strip.offset_right = float(sl + (366 if narrow_lobby else 440))
+	ready_strip.offset_right = float(sl + (314 if ultra_narrow_lobby else (366 if narrow_lobby else 440)))
 	ready_strip.offset_top = -float(sb_bot + 142)
 	ready_strip.offset_bottom = -float(sb_bot + 94)
 	ready_strip.add_theme_constant_override("separation", 6)
@@ -1767,7 +1769,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var launch_card: PanelContainer = PanelContainer.new()
 	launch_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	launch_card.offset_left = -float(sr + (344 if (compact_h or vp_sz.x < 860.0) else 416))
+	launch_card.offset_left = -float(sr + (292 if ultra_narrow_lobby else (344 if narrow_lobby else 416)))
 	launch_card.offset_right = -float(sr)
 	launch_card.offset_top = -float(sb_bot + ((198 if GameData.max_ascension_unlocked > 0 else 186) if compact_h else 214))
 	launch_card.offset_bottom = -float(sb_bot + 4)
@@ -2510,10 +2512,11 @@ func _rebuild_battle_hud() -> void:
 	# 3. BOTTOM-CENTER FLOATING STORYBOOK DOCK (Plan E Signature Layout!)
 	#    Leaves bottom-left & bottom-right battlefield edges open and airy.
 	# =========================================================================
+	var dock_shift_x: float = -36.0 if hud_vp.x < 760.0 else 0.0
 	var dock_wrap: Control = Control.new()
 	dock_wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	dock_wrap.offset_left = -258.0
-	dock_wrap.offset_right = 258.0
+	dock_wrap.offset_left = -258.0 + dock_shift_x
+	dock_wrap.offset_right = 258.0 + dock_shift_x
 	dock_wrap.offset_top = -float(sb_bot + 90)
 	dock_wrap.offset_bottom = -float(sb_bot + 2)
 	dock_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2727,6 +2730,20 @@ func _rebuild_battle_hud() -> void:
 			arena.quick_upgrade_cheapest(_quick_pressed)
 	)
 	upg_box.add_child(hud_quick_btn)
+	if not OS.has_feature("mobile"):
+		var upg_hk_bg: PanelContainer = PanelContainer.new()
+		upg_hk_bg.position = Vector2(2.0, 2.0)
+		upg_hk_bg.size = Vector2(18.0, 16.0)
+		upg_hk_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		upg_hk_bg.add_theme_stylebox_override("panel", _make_style(Color(0.14, 0.08, 0.03, 0.88), Color(0.92, 0.76, 0.34, 0.90), 5, 1, 2, 0))
+		upg_box.add_child(upg_hk_bg)
+		var upg_hk_l: Label = Label.new()
+		upg_hk_l.text = "E"
+		upg_hk_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		upg_hk_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		upg_hk_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_style_outlined_label(upg_hk_l, 10, Color(1.0, 0.94, 0.72), 2)
+		upg_hk_bg.add_child(upg_hk_l)
 	_attach_press_bounce(hud_quick_btn, upg_box)
 
 	# (D) Prominent Crimson-Gold Next Wave Medallion (projects gracefully on right end)
@@ -2774,6 +2791,20 @@ func _rebuild_battle_hud() -> void:
 		arena.launch_next_wave()
 	)
 	shield_box.add_child(hud_next_wave_btn)
+	if not OS.has_feature("mobile"):
+		var wv_hk_bg: PanelContainer = PanelContainer.new()
+		wv_hk_bg.position = Vector2(62.0, 2.0)
+		wv_hk_bg.size = Vector2(24.0, 16.0)
+		wv_hk_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wv_hk_bg.add_theme_stylebox_override("panel", _make_style(Color(0.14, 0.08, 0.03, 0.88), Color(0.92, 0.76, 0.34, 0.90), 5, 1, 2, 0))
+		shield_box.add_child(wv_hk_bg)
+		var wv_hk_l: Label = Label.new()
+		wv_hk_l.text = "␣"
+		wv_hk_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		wv_hk_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		wv_hk_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_style_outlined_label(wv_hk_l, 10, Color(1.0, 0.94, 0.72), 2)
+		wv_hk_bg.add_child(wv_hk_l)
 	_attach_press_bounce(hud_next_wave_btn, shield_box)
 
 	# =========================================================================
@@ -2783,8 +2814,8 @@ func _rebuild_battle_hud() -> void:
 	# Wave Enemy Forecast Ivory Capsule (above left-center of dock, <= 366px wide)
 	scout_panel = PanelContainer.new()
 	scout_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	scout_panel.offset_left = -254.0
-	scout_panel.offset_right = 98.0
+	scout_panel.offset_left = -254.0 + dock_shift_x
+	scout_panel.offset_right = 98.0 + dock_shift_x
 	scout_panel.offset_top = -float(sb_bot + 144)
 	scout_panel.offset_bottom = -float(sb_bot + 94)
 	scout_panel.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -2801,8 +2832,8 @@ func _rebuild_battle_hud() -> void:
 	# Quick-Upgrade Target Pill (above emerald upgrade button, clear of scout_panel)
 	hud_quick_target = Label.new()
 	hud_quick_target.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hud_quick_target.offset_left = 104.0
-	hud_quick_target.offset_right = 264.0
+	hud_quick_target.offset_left = 104.0 + dock_shift_x
+	hud_quick_target.offset_right = 264.0 + dock_shift_x
 	hud_quick_target.offset_top = -float(sb_bot + 128)
 	hud_quick_target.offset_bottom = -float(sb_bot + 96)
 	hud_quick_target.clip_text = true
@@ -3089,12 +3120,38 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 			_enter_battle(selected_chapter, false, false)
 			get_viewport().set_input_as_handled()
 			return
+		elif ke.keycode == KEY_G:
+			AudioManager.play_sfx("click")
+			_open_gem_workshop_modal()
+			get_viewport().set_input_as_handled()
+			return
+		elif ke.keycode == KEY_H:
+			AudioManager.play_sfx("click")
+			_open_shrine_modal()
+			get_viewport().set_input_as_handled()
+			return
+		elif ke.keycode == KEY_P:
+			AudioManager.play_sfx("click")
+			_open_patrol_modal()
+			get_viewport().set_input_as_handled()
+			return
+		elif ke.keycode == KEY_C:
+			AudioManager.play_sfx("click")
+			_open_carnival_modal()
+			get_viewport().set_input_as_handled()
+			return
+		elif ke.keycode == KEY_M and GameData.max_ascension_unlocked > 0:
+			AudioManager.play_sfx("click")
+			_open_mutator_modal()
+			get_viewport().set_input_as_handled()
+			return
 	if not battle_layer.visible or arena == null or (modal_layer != null and modal_layer.get_child_count() > 0):
 		return
 	match ke.keycode:
 		KEY_1, KEY_2:
 			var hk_sid: String = "blizzard" if ke.keycode == KEY_1 else "thunder"
-			if float(arena.skill_cds[hk_sid]) <= 0.0:
+			var hk_cd: float = float(arena.skill_cds[hk_sid])
+			if hk_cd <= 0.0:
 				if not arena.has_skill_target(hk_sid):
 					_show_toast(I18n.t("skill_wait_" + hk_sid), Color.WHITE)
 				else:
@@ -3103,6 +3160,9 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 						arena.cast_skill_at(hk_sid, best_hk["pos"])
 					else:
 						_show_toast(I18n.t("skill_miss"))
+			else:
+				AudioManager.play_sfx("click", -8.0)
+				_show_toast(I18n.tf("skill_cd_toast_fmt", [I18n.t("skill_" + hk_sid), maxi(1, int(ceil(hk_cd)))]), Color(1.0, 0.88, 0.45))
 			get_viewport().set_input_as_handled()
 		KEY_3:
 			arena.cast_hero_ultimate()
@@ -3250,6 +3310,8 @@ func _refresh_scout() -> void:
 		if BOSS_CAMEO.has(id):
 			portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		portrait.mouse_filter = Control.MOUSE_FILTER_PASS
+		portrait.tooltip_text = I18n.tf("scout_foe_tip_fmt", [I18n.pick(meta, "name"), int(forecast.counts[id]), I18n.t("codex_hint_" + id)])
 		scout_row.add_child(portrait)
 		var count := Label.new()
 		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3617,12 +3679,15 @@ func _refresh_live_counters() -> void:
 		hud_hero_cd_lbl.text = ("%ds" % maxi(1, int(ceil(ucd)))) if ucd > 0.0 else ""
 	if hud_hero_btn != null:
 		var h_id_hud: String = str(arena.hero.get("id", GameData.selected_hero))
-		var h_nm_hud: String = I18n.pick(GameData.HEROES.get(h_id_hud, GameData.HEROES["blademaster"]), "name")
-		var h_ult_tip: String = I18n.tf("hero_ult_tip_cd_fmt", [h_nm_hud, ucd]) if ucd > 0.0 else I18n.tf("hero_ult_tip_ready_fmt", [h_nm_hud])
 		var h_lv_cur: int = int(h_xp_info.get("lv", 1))
-		var h_lv_max: int = int(h_xp_info.get("max_lv", 15))
-		var h_xp_line: String = I18n.tf("hero_xp_max_tip_fmt", [h_lv_cur, h_lv_max]) if h_lv_cur >= h_lv_max else I18n.tf("hero_xp_tip_fmt", [h_lv_cur, h_lv_max, int(h_xp_info.get("xp", 0)), int(h_xp_info.get("need", 100))])
-		hud_hero_btn.tooltip_text = "%s\n%s" % [h_ult_tip, h_xp_line]
+		var h_tip_k: String = "%s|%d|%d|%d|%s" % [h_id_hud, int(ceil(ucd)), h_lv_cur, int(h_xp_info.get("xp", 0)), I18n.lang]
+		if h_tip_k != _last_hero_tip_k:
+			_last_hero_tip_k = h_tip_k
+			var h_nm_hud: String = I18n.pick(GameData.HEROES.get(h_id_hud, GameData.HEROES["blademaster"]), "name")
+			var h_ult_tip: String = I18n.tf("hero_ult_tip_cd_fmt", [h_nm_hud, ucd]) if ucd > 0.0 else I18n.tf("hero_ult_tip_ready_fmt", [h_nm_hud])
+			var h_lv_max: int = int(h_xp_info.get("max_lv", 15))
+			var h_xp_line: String = I18n.tf("hero_xp_max_tip_fmt", [h_lv_cur, h_lv_max]) if h_lv_cur >= h_lv_max else I18n.tf("hero_xp_tip_fmt", [h_lv_cur, h_lv_max, int(h_xp_info.get("xp", 0)), int(h_xp_info.get("need", 100))])
+			hud_hero_btn.tooltip_text = "%s\n%s" % [h_ult_tip, h_xp_line]
 		var h_wrap: Control = hud_hero_btn.get_parent() as Control
 		if h_wrap != null:
 			if hero_ready_live:
@@ -3650,7 +3715,7 @@ func _refresh_live_counters() -> void:
 		hud_overdrive_orb.dimmed = (arena.run_souls < 3 and od_t <= 0.0)
 		if od_t > 0.0:
 			var od_sec_i: int = int(ceil(od_t))
-			hud_overdrive_orb.badge_txt = (I18n.tf("overdrive_cd_cut_short" if od_t >= 23.0 else "overdrive_ext_short", [od_sec_i])) if arena.run_souls >= 3 else I18n.tf("overdrive_active_tag", [od_sec_i])
+			hud_overdrive_orb.badge_txt = ("%s·%ds" % [I18n.t("overdrive_cd_cut_short" if od_t >= 23.0 else "overdrive_ext_short"), od_sec_i]) if arena.run_souls >= 3 else "%ds" % od_sec_i
 			hud_overdrive_orb.tooltip_text = I18n.tf("overdrive_rem_fmt", [od_sec_i])
 		elif arena.run_souls < 3:
 			hud_overdrive_orb.badge_txt = "%d/3◈" % arena.run_souls

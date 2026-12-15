@@ -32,7 +32,8 @@ func _ready() -> void:
 	await _crowd()
 	_redemption()
 	_vault()
-	print("menagerie: 5 bosses, 30 cast frames, KO, pause, cap, restore, vault; %d checks; %d failures" % [checks, failures])
+	_cast_dampening()
+	print("menagerie: 5 bosses, 30 cast frames, KO, pause, cap, restore, vault, dampening; %d checks; %d failures" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
 
 func _art() -> void:
@@ -175,3 +176,75 @@ func _vault() -> void:
 	a._update_enemies(0.0)
 	check(a.corpses.size() == 1 and not a.corpses[0].boss and a.corpses[0].strip == "", "vault bounty uses normal fall")
 	check(not a.battle_paused_by_modal and a._death_shake_left == 0 and a.vault_gold_earned == _bounty(125), "vault payout")
+
+func _cast_dampening() -> void:
+	# 1. lich_lord: shock cuts seal timer 4.2 -> 2.6; sunder blocks dual-affix shield refresh
+	a.start_battle(0)
+	a.gold = 9999
+	a.build_tower(0, "archer")
+	a.build_tower(1, "archer")
+	a.wave = 55
+	a._spawn_enemy({"id": "lich_lord", "boss": true, "dual_affix": true})
+	var ll := a.enemies[0]
+	ll["pos"] = a.pads[0]["pos"]
+	ll["shock_timer"] = 3.0
+	ll["sunder_timer"] = 3.0
+	ll["shield_taps"] = 0
+	a._boss_cast_mechanic(ll)
+	var sealed_damp := 0
+	for p_ll in a.pads:
+		if int(p_ll["ice_seal_hp"]) > 0 and absf(float(p_ll["ice_seal_timer"]) - 2.6) < 0.05:
+			sealed_damp += 1
+	check(sealed_damp == 2, "lich_lord shock dampens 2 seals to 2.6s")
+	check(int(ll["shield_taps"]) == 0, "lich_lord sunder blocks dual-affix shield")
+	# 2. infernal: sunder retains 0.65x slow and cuts ally haste to 1.0s
+	a.start_battle(0)
+	a.wave = 15
+	a._spawn_enemy({"id": "infernal", "boss": true})
+	a._spawn_enemy({"id": "grunt"})
+	var inf := a.enemies[0]
+	var ally := a.enemies[1]
+	ally["pos"] = inf["pos"]
+	inf["sunder_timer"] = 3.0
+	inf["slow_timer"] = 4.0
+	a._boss_cast_mechanic(inf)
+	check(absf(float(inf["slow_timer"]) - 2.6) < 0.05, "infernal sunder retains 0.65x slow")
+	check(absf(float(ally["haste_timer"]) - 1.0) < 0.05, "infernal sunder halves ally haste")
+	# 3. abom_boss: anti_heal + sunder cuts heal to 1.5%, shred cleanse to 1.0, belch to 1 ghoul
+	a.start_battle(0)
+	a.wave = 10
+	a._spawn_enemy({"id": "abom_boss", "boss": true})
+	var ab := a.enemies[0]
+	ab["hp"] = float(ab["max_hp"]) * 0.50
+	var hp_before: float = float(ab["hp"])
+	ab["armor_shred"] = 5.0
+	ab["anti_heal_timer"] = 3.0
+	ab["sunder_timer"] = 3.0
+	a._boss_cast_mechanic(ab)
+	check(absf((float(ab["hp"]) - hp_before) - float(ab["max_hp"]) * 0.015) < 2.0, "abom anti_heal cuts heal to 1.5%")
+	check(absf(float(ab["armor_shred"]) - 4.0) < 0.05, "abom sunder cuts shred cleanse to 1.0")
+	check(a.enemies.size() == 2, "abom anti_heal trims ghoul belch to 1")
+	# 4. frost_wyrm: shock halves haste to 0.9s and retains 0.70x slow
+	a.start_battle(0)
+	a._spawn_enemy({"id": "frost_wyrm", "boss": true})
+	var fw := a.enemies[0]
+	fw["shock_timer"] = 3.0
+	fw["slow_timer"] = 4.0
+	a._boss_cast_mechanic(fw)
+	check(absf(float(fw["haste_timer"]) - 0.9) < 0.05, "frost_wyrm shock halves haste")
+	check(absf(float(fw["slow_timer"]) - 2.8) < 0.05, "frost_wyrm shock retains 0.70x slow")
+	# 5. goblin_bounty (W35) & xp_sage (W20): hex halves haste and blocks shield gain
+	a.start_battle(0)
+	a.wave = 35
+	a._spawn_enemy({"id": "goblin_bounty", "boss": true, "bounty_boss": true})
+	a._spawn_enemy({"id": "xp_sage", "boss": true, "xp_boss": true})
+	var gb := a.enemies[0]
+	var xs := a.enemies[1]
+	gb["hex_timer"] = 3.0
+	gb["shield_taps"] = 0
+	xs["hex_timer"] = 3.0
+	xs["shield_taps"] = 0
+	a._boss_cast_mechanic(gb)
+	a._boss_cast_mechanic(xs)
+	check(absf(float(gb["haste_timer"]) - 1.2) < 0.05 and int(gb["shield_taps"]) == 0, "goblin_bounty hex dampens haste & blocks shield")
+	check(absf(float(xs["haste_timer"]) - 1.0) < 0.05 and int(xs["shield_taps"]) == 0, "xp_sage hex dampens haste & blocks shield")

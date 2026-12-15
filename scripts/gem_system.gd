@@ -322,7 +322,7 @@ func auto_equip_best() -> int:
 		for tid in TOWER_ORDER:
 			if int(fill_idx[tid]) >= max_s:
 				continue
-			var eff_crit: float = base_crit + (float(running_sums.get("archer_crit", 0.0)) if tid == "archer" else 0.0)
+			var eff_crit: float = base_crit + float(running_sums.get("archer_crit", 0.0)) * 0.35
 			for cand in inventory:
 				if str(cand.get("tower", "")) != tid:
 					continue
@@ -628,12 +628,15 @@ func replace_overflow_gem(affix_id: String = "") -> Dictionary:
 			if caf == target_af:
 				continue
 			var cval: float = float(cand.get("val", 0.0))
+			var eff_r: float = 1.0
 			if BONUS_CAPS.has(caf):
 				var cur_raw: float = float(cap_st.get(caf, {}).get("raw", 0.0))
-				if cur_raw + cval > float(BONUS_CAPS[caf]) + 0.0005:
+				var cap_v: float = float(BONUS_CAPS[caf])
+				eff_r = maxf(0.0, minf(cap_v, cur_raw + cval) - cur_raw) / maxf(0.0001, cval)
+				if eff_r < 0.50 - 0.0005:
 					continue
 			var w_mult: float = _affix_weight(caf, float(cap_st.get("crit_rate", {}).get("raw", 0.0)))
-			var sc: float = float(RARITY_CP[clampi(int(cand.get("rarity", 0)), 0, 4)]) * w_mult
+			var sc: float = float(RARITY_CP[clampi(int(cand.get("rarity", 0)), 0, 4)]) * w_mult * eff_r * (0.88 + 0.12 * eff_r)
 			if sc > best_score:
 				best_score = sc
 				best_uid = cuid

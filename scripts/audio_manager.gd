@@ -63,7 +63,7 @@ func _ready() -> void:
 	bgm_player.volume_db = -7.5
 	bgm_player.finished.connect(_on_bgm_finished)
 	add_child(bgm_player)
-	for i in range(12):
+	for i in range(14):
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		add_child(p)
 		sfx_pool.append(p)
@@ -129,12 +129,12 @@ func play_sfx(key: String, vol_db: float = -4.0, pitch: float = 1.0) -> void:
 	if st == null or sfx_pool.is_empty():
 		return
 	var p: AudioStreamPlayer
-	if sfx_pool.size() >= 12:
+	if sfx_pool.size() >= 14:
 		if is_combat:
 			p = sfx_pool[_sfx_idx % 9]
 			_sfx_idx += 1
 		else:
-			p = sfx_pool[9 + (_ui_sfx_idx % 3)]
+			p = sfx_pool[9 + (_ui_sfx_idx % 5)]
 			_ui_sfx_idx += 1
 	else:
 		p = sfx_pool[_sfx_idx % sfx_pool.size()]
@@ -594,6 +594,11 @@ func play_bladestorm_tick_sfx(is_crit: bool = false) -> void:
 	play_sfx("arrow", -7.2 if is_crit else -8.4, 0.82 if is_crit else 0.90)
 	if is_crit:
 		play_sfx("cannon", -11.5, 1.28)
+
+func play_archmage_aftershock_sfx(hit_count: int = 1) -> void:
+	var p_up: float = minf(0.14, float(maxi(0, hit_count - 1)) * 0.02)
+	play_sfx("frost", -8.2, 1.18 + p_up)
+	play_sfx("lightning", -11.4, 1.24 + p_up)
 
 func play_relic_pick_sfx(is_abyss: bool = false) -> void:
 	play_sfx("bond", -2.8, 1.14 if is_abyss else 1.06)
