@@ -128,7 +128,7 @@ const TOWERS: Dictionary = {
 		"color": Color(0.35, 0.78, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
 		"branches": [
-			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "范围冰环减速50%并概率冰封", "desc_tw": "範圍冰環減速50%並機率冰封", "desc_en": "AoE 50% slow & freeze proc"},
+			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "范围冰环减速50%+破甲，对减速敌1.25倍伤害并概率冰封", "desc_tw": "範圍冰環減速50%+破甲，對減速敵1.25倍傷害並機率冰封", "desc_en": "AoE 50% slow, shred, 1.25x vs slowed & freeze proc"},
 			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "对减速/冰冻目标造成2.45/2.75倍碎冰伤害", "desc_tw": "對減速/冰凍目標造成2.45/2.75倍碎冰傷害", "desc_en": "2.45x/2.75x shatter DMG vs slowed/frozen"}
 		]
 	},
@@ -310,14 +310,14 @@ const RELICS: Array[Dictionary] = [
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
 	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全神塔终伤 +24% 且穿透 +3", "desc_tw": "可疊加：全神塔終傷 +24% 且穿透 +3", "desc_en": "Stackable: +24% Final DMG & +3 Pierce"},
-	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~3⚒ 神铸锤 + 520G+，突破费 -8%，星铸塔伤害 +4%", "desc_tw": "可疊加：即刻獲贈 2~3⚒ 神鑄錘 + 520G+，突破費 -8%，星鑄塔傷害 +4%", "desc_en": "Stackable: +2~3⚒ Hammers, +520G+, -8% Star Cost & +4% Starred DMG"},
+	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 +9%~15%(随星级)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 +9%~15%(隨星級)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & +9%~15% Starred DMG"},
 	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +18%、暴击伤害 +35% 且技能冷却加快 +8%", "desc_tw": "可疊加：全軍攻速 +18%、暴擊傷害 +35% 且技能冷卻加快 +8%", "desc_en": "Stackable: +18% Attack SPD, +35% Crit DMG & +8% CD Haste"}
 ]
 
 const MUTATORS: Array[Dictionary] = [
 	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -8，击杀赏金 +18% · 灵魂 +35% · 星尘/钥匙 +15% · 无尽每10波+1⚒", "desc_tw": "怪物上限 -8，擊殺賞金 +18% · 靈魂 +35% · 星塵/鑰匙 +15% · 無盡每10波+1⚒", "desc_en": "-8 Cap; +18% Bounty, +35% Souls, +15% Dust/Keys & +1⚒/10 Endless W"},
-	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +5，结算灵魂 +35% 且星尘与钥匙 +35%", "desc_tw": "敵軍護甲 +5，結算靈魂 +35% 且星塵與鑰匙 +35%", "desc_en": "+5 Enemy Armor, +35% Souls & +35% Stardust/Keys"},
-	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20% 且出怪加快，结算灵魂 +40% 且无尽首领灵魂 +1", "desc_tw": "敵軍移速 +20% 且出怪加快，結算靈魂 +40% 且無盡首領靈魂 +1", "desc_en": "+20% Enemy Speed & faster spawns, +40% Souls & +1 Endless Boss Soul"}
+	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +3~5（随波次递增），结算灵魂 +35% 且星尘与钥匙 +35%", "desc_tw": "敵軍護甲 +3~5（隨波次遞增），結算靈魂 +35% 且星塵與鑰匙 +35%", "desc_en": "+3~5 Enemy Armor (scales with wave), +35% Souls & +35% Stardust/Keys"},
+	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20% 且出怪加快，结算灵魂 +40% · 星尘/钥匙 +20% · 无尽首领灵魂 +1", "desc_tw": "敵軍移速 +20% 且出怪加快，結算靈魂 +40% · 星塵/鑰匙 +20% · 無盡首領靈魂 +1", "desc_en": "+20% Enemy Speed & faster spawns; +40% Souls, +20% Dust/Keys & +1 Endless Boss Soul"}
 ]
 
 const TALENTS: Array[Dictionary] = [

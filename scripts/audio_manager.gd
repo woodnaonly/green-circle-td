@@ -314,6 +314,24 @@ func play_tower_upgrade_sfx(new_lv: int, use_hammer: bool = false) -> void:
 		play_sfx("bond", -4.0, 1.14)
 		vibrate(24)
 
+func play_wave_clear_sfx(is_milestone: bool = false) -> void:
+	play_sfx("coin", -3.6, 1.12 if is_milestone else 1.04)
+	play_sfx("pickup", -4.8, 1.18 if is_milestone else 1.08)
+	if is_milestone:
+		play_sfx("bond", -4.4, 1.10)
+		vibrate(22)
+
+func play_hero_ult_sfx(hero_id: String) -> void:
+	play_hero_voice(hero_id, -2.0)
+	if hero_id == "blademaster":
+		play_sfx("cannon", -5.2, 1.08)
+	elif hero_id == "archmage":
+		play_sfx("blizzard", -5.4, 1.14)
+	else:
+		play_sfx("poison", -5.0, 0.96)
+		play_sfx("aura", -6.2, 1.12)
+	vibrate(35)
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
 		_request_quit()

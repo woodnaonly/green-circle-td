@@ -1474,7 +1474,7 @@ func plan_wave(w: int) -> Array[Dictionary]:
 	for i in range(mob_count):
 		var eid: String = pool[(w + i) % pool.size()]
 		var spec_2nd: bool = (w <= 30 and spec_eid != "knight" and spec_eid != "abomination") and ((i % 10 == 2) if (w < 12 or w >= 26 or spec_eid == "shade") else (i % 5 == 2))
-		var spec_stride: int = 8 if (spec_eid == "knight" or spec_eid == "abomination") else 5
+		var spec_stride: int = 8 if (spec_eid == "knight" or spec_eid == "abomination") else (6 if pool.size() == 5 else 5)
 		if spec_eid != "" and (i % spec_stride == 0 or spec_2nd):
 			eid = spec_eid
 		elif w == 9 and eid == "knight" and (i % 6 != 0):
@@ -1702,9 +1702,19 @@ func _spawn_enemy(spec: Dictionary) -> void:
 			en["sunder_timer"] = maxf(float(en.get("sunder_timer", 0.0)), 6.0)
 		var ward_boss_hit: bool = is_boss and not bool(en["bounty_boss"])
 		if ward_boss_hit:
+			var prev_sh: int = int(en.get("shield_taps", 0))
 			var sh_strip: int = 2 if w_eff >= 55 else 1
-			en["shield_taps"] = maxi(0, int(en.get("shield_taps", 0)) - sh_strip)
+			en["shield_taps"] = maxi(0, prev_sh - sh_strip)
 			en["cast_cd"] = float(en["cast_cd"]) + (2.2 if end_w_fw > 0 else 1.5)
+			_spawn_ring_fx(start_pt, 62.0, Color(0.68, 0.96, 1.0, 0.92), 0.34, 8)
+			if prev_sh > int(en["shield_taps"]):
+				_spawn_float_text(start_pt + Vector2(0.0, -24.0), "❄ -%d🛡" % (prev_sh - int(en["shield_taps"])), Color(0.68, 0.96, 1.0))
+			if particles.size() < MAX_PARTICLES - 4:
+				for fwi in range(4):
+					var fwa: float = float(fwi) * (PI * 0.5) + 0.42
+					particles.append({"kind": "sparkle", "pos": start_pt + Vector2(0.0, -6.0), "vel": Vector2(cos(fwa) * 74.0, sin(fwa) * 52.0 - 24.0), "r": 3.8, "col": Color(0.82, 0.98, 1.0, 0.95), "t": 0.32, "max_t": 0.32})
+		elif particles.size() < LOW_PRIO_PARTICLE_CAP:
+			_spawn_ring_fx(start_pt, 30.0, Color(0.62, 0.94, 1.0, 0.78), 0.24, 8)
 		AudioManager.play_frost_ward_trigger_sfx(ward_boss_hit)
 	_next_enemy_uid += 1
 	enemies.append(en)
@@ -1718,8 +1728,9 @@ func _process(delta: float) -> void:
 		return
 	if biome_quality > 0:
 		_biome.elapsed += delta
-		var target_tension: float = clampf(float(maxi(0, wave - 10)) / 25.0 * 0.45 + (0.55 if not get_active_boss().is_empty() else 0.0) + (0.18 if soul_overdrive_timer > 0.0 else 0.0), 0.0, 1.0)
-		_biome.step_atmosphere(delta, target_tension, active_anomaly)
+		var has_boss: bool = not get_active_boss().is_empty()
+		var target_tension: float = clampf(float(maxi(0, wave - 10)) / 25.0 * 0.45 + (0.55 if has_boss else 0.0) + (0.18 if soul_overdrive_timer > 0.0 else 0.0), 0.0, 1.0)
+		_biome.step_atmosphere(delta, target_tension, active_anomaly, has_boss)
 	var eff_speed: float = 0.25 if bullet_time_active else game_speed
 	var dt: float = delta * eff_speed
 	if dt <= 0.0:
@@ -1984,13 +1995,21 @@ func _pick_hero_auto_target(origin: Vector2, atk_rng: float) -> Dictionary:
 			var boss_track_r: float = maxf(1100.0, world_w * 0.55)
 			var boss_cast_r: float = maxf(1400.0, world_w * 0.85)
 			if bool(cur_en["boss"]) and d_cur <= boss_track_r:
-				return cur_en
+				var keep_boss: bool = _has_threat_boss_cast(cur_en)
+				if not keep_boss:
+					keep_boss = true
+					for b_ov in enemies:
+						if int(b_ov["uid"]) != locked_uid and _has_threat_boss_cast(b_ov) and float(b_ov.get("cast_cd", 99.0)) > 0.0 and float(b_ov.get("cast_cd", 99.0)) < 2.5 and origin.distance_to(b_ov["pos"]) <= boss_cast_r:
+							keep_boss = false
+							break
+				if keep_boss:
+					return cur_en
 			if d_cur <= atk_rng * 1.12:
 				var urgent_boss: bool = false
 				for b_chk in enemies:
 					if bool(b_chk.get("boss", false)):
 						var bd: float = origin.distance_to(b_chk["pos"])
-						if bd <= boss_track_r or (float(b_chk.get("cast_cd", 99.0)) < 2.5 and bd <= boss_cast_r):
+						if bd <= boss_track_r or (_has_threat_boss_cast(b_chk) and float(b_chk.get("cast_cd", 99.0)) < 2.5 and bd <= boss_cast_r):
 							urgent_boss = true
 							break
 				if not urgent_boss:
@@ -2003,7 +2022,7 @@ func _pick_hero_auto_target(origin: Vector2, atk_rng: float) -> Dictionary:
 		var sc: float = (-minf(d, 1400.0) * 0.45 if bool(en["boss"]) else -d * 0.58) + minf(340.0, float(en["dist"]) * 0.09)
 		if bool(en["boss"]):
 			sc += 940.0
-			if float(en.get("cast_cd", 99.0)) > 0.0 and float(en.get("cast_cd", 99.0)) < 2.5:
+			if _has_threat_boss_cast(en) and float(en.get("cast_cd", 99.0)) > 0.0 and float(en.get("cast_cd", 99.0)) < 2.5:
 				sc += 620.0
 		elif bool(en["elite"]):
 			sc += 260.0
@@ -2061,18 +2080,19 @@ func _find_best_cluster_pos(origin: Vector2, max_cast_range: float, aoe_rad: flo
 				else:
 					sc += 1.0
 				var is_any_boss: bool = bool(en["boss"])
+				var is_threat_cast: bool = _has_threat_boss_cast(en) and float(en.get("cast_cd", 99.0)) > 0.0 and float(en.get("cast_cd", 99.0)) < 2.5
 				if for_thunder:
-					if is_any_boss and float(en.get("cast_cd", 99.0)) > 0.0 and float(en.get("cast_cd", 99.0)) < 2.5:
+					if is_threat_cast:
 						sc += 4.5
 					if int(en.get("shield_taps", 0)) > 0:
 						sc += 2.2
 				elif for_hero_ult:
 					if int(en.get("shield_taps", 0)) > 0:
 						sc += 2.4
-					if is_any_boss and float(en.get("cast_cd", 99.0)) > 0.0 and float(en.get("cast_cd", 99.0)) < 2.5:
+					if is_threat_cast:
 						sc += 2.0
 				else:
-					if is_any_boss and float(en.get("cast_cd", 99.0)) > 0.0 and float(en.get("cast_cd", 99.0)) < 2.5:
+					if is_threat_cast:
 						sc += 3.2
 					if float(en["freeze_timer"]) <= 0.0 and float(en["slow_pct"]) < 0.25:
 						sc += 0.35
@@ -2091,20 +2111,32 @@ func _find_best_cluster_pos(origin: Vector2, max_cast_range: float, aoe_rad: flo
 			best_pos = cpos
 			has_pos = true
 	if for_thunder:
+		var thaw_reach: float = aoe_rad + THAW_REACH
+		var sealed_pts: Array[Vector2] = []
 		for p in pads:
 			if int(p["ice_seal_hp"]) > 0:
-				var ppos: Vector2 = p["pos"]
-				var ice_sc: float = 0.0
-				for p2 in pads:
-					if int(p2["ice_seal_hp"]) > 0 and (p2["pos"] as Vector2).distance_to(ppos) <= aoe_rad + THAW_REACH:
-						ice_sc += 5.0
-				for en2 in enemies:
-					if float(en2["hp"]) > 0.0 and (en2["pos"] as Vector2).distance_to(ppos) <= aoe_rad:
-						ice_sc += 3.7 if bool(en2.get("boss", false)) else 1.2
-				if ice_sc > best_score:
-					best_score = ice_sc
-					best_pos = ppos
-					has_pos = true
+				sealed_pts.append(p["pos"] as Vector2)
+		var thunder_pts: Array[Vector2] = sealed_pts.duplicate()
+		for si in range(sealed_pts.size()):
+			for sj in range(si + 1, sealed_pts.size()):
+				if sealed_pts[si].distance_to(sealed_pts[sj]) <= thaw_reach * 2.0:
+					thunder_pts.append((sealed_pts[si] + sealed_pts[sj]) * 0.5)
+		for ppos in thunder_pts:
+			var ice_sc: float = 0.0
+			for sp in sealed_pts:
+				if sp.distance_to(ppos) <= thaw_reach:
+					ice_sc += 5.0
+			for en2 in enemies:
+				if float(en2["hp"]) > 0.0 and (en2["pos"] as Vector2).distance_to(ppos) <= aoe_rad:
+					ice_sc += 3.6 if bool(en2["boss"]) else (1.8 if bool(en2["elite"]) else 1.0)
+					if _has_threat_boss_cast(en2) and float(en2.get("cast_cd", 99.0)) > 0.0 and float(en2.get("cast_cd", 99.0)) < 2.5:
+						ice_sc += 4.5
+					if int(en2.get("shield_taps", 0)) > 0:
+						ice_sc += 2.2
+			if ice_sc > best_score:
+				best_score = ice_sc
+				best_pos = ppos
+				has_pos = true
 	return {"ok": has_pos, "pos": best_pos, "score": best_score}
 
 func _try_auto_cast_skills() -> void:
@@ -2124,10 +2156,11 @@ func _try_auto_cast_skills() -> void:
 				var near_sc: float = 0.0
 				var hpos: Vector2 = hero["pos"]
 				for en in enemies:
-					var bm_chk_r: float = 290.0 if (bool(en["boss"]) and float(en.get("cast_cd", 99.0)) < 2.5) else 185.0
+					var bm_threat_c: bool = _has_threat_boss_cast(en) and float(en.get("cast_cd", 99.0)) > 0.0 and float(en.get("cast_cd", 99.0)) < 2.5
+					var bm_chk_r: float = 290.0 if bm_threat_c else 185.0
 					if (en["pos"] as Vector2).distance_to(hpos) <= bm_chk_r:
 						near_sc += 3.6 if bool(en["boss"]) else (1.8 if bool(en["elite"]) else 1.0)
-						if bool(en["boss"]) and float(en.get("cast_cd", 99.0)) > 0.0 and float(en.get("cast_cd", 99.0)) < 2.5:
+						if bm_threat_c:
 							near_sc += 2.0
 						if int(en.get("shield_taps", 0)) > 0:
 							near_sc += 2.0
@@ -2154,9 +2187,9 @@ func _try_auto_cast_skills() -> void:
 	if soul_overdrive_timer <= 1.0 and frost_gate < 0:
 		var od_emerg: bool = enemies.size() >= maxi(4, mcap_a - 3) and run_souls >= 4
 		var od_end_boss: bool = false
-		if endless_mode and run_souls >= 6:
+		if (endless_mode or wave == 30) and run_souls >= 6:
 			for en_od in enemies:
-				if bool(en_od.get("boss", false)) and float(en_od.get("hp", 0.0)) > 0.0:
+				if bool(en_od.get("boss", false)) and not bool(en_od.get("bounty_boss", false)) and not bool(en_od.get("xp_boss", false)) and float(en_od.get("hp", 0.0)) > 0.0:
 					od_end_boss = true
 					break
 		var od_soul_anom: bool = active_anomaly == "soul" and run_souls >= 8 and enemies.size() >= int(float(mcap_a) * 0.35)
@@ -2174,14 +2207,13 @@ func _try_auto_cast_skills() -> void:
 				break
 	if not th_urgent_reason and th_ready:
 		for en_th in enemies:
-			if bool(en_th.get("boss", false)) and ((float(en_th.get("cast_cd", 99.0)) > 0.0 and float(en_th.get("cast_cd", 99.0)) < 2.5) or int(en_th.get("shield_taps", 0)) >= 2):
+			if (_has_threat_boss_cast(en_th) and float(en_th.get("cast_cd", 99.0)) > 0.0 and float(en_th.get("cast_cd", 99.0)) < 2.5) or (bool(en_th.get("boss", false)) and int(en_th.get("shield_taps", 0)) >= 2):
 				th_urgent_reason = true
 				break
 	var hold_for_boss: bool = false
 	if th_ready:
 		for en_hb in enemies:
-			var is_bounty_hb: bool = bool(en_hb.get("bounty_boss", false))
-			if bool(en_hb.get("boss", false)) and (not is_bounty_hb or wave >= 35) and not (bool(en_hb.get("xp_boss", false)) and wave < 10):
+			if _has_threat_boss_cast(en_hb):
 				var hb_cd: float = float(en_hb.get("cast_cd", 99.0))
 				if hb_cd >= 2.5 and hb_cd < 4.8:
 					hold_for_boss = true
@@ -2233,8 +2265,8 @@ func _update_serpent_wards(dt: float) -> void:
 				var w_cm: float = 1.85 + float(int(relics_owned.get("abyss_chrono", 0))) * 0.35 + (0.20 if relics_owned.has("eagle_lens") else 0.0) + (0.20 if active_bonds.has("war_volley") else 0.0)
 				var w_dmg: float = float(w["dmg"]) * (w_cm if randf() < w_crit_ch else 1.0)
 				w["atk_fx"] = 0.22
-				_spawn_beam(wpos + Vector2(0.0, -18.0), wtgt["pos"], Color(0.56, 1.0, 0.42, 0.9))
-				_apply_damage(wtgt, w_dmg, "hero", false, float(w["pen"]))
+				_spawn_beam(wpos + Vector2(0.0, -24.0), wtgt["pos"], Color(0.52, 0.98, 0.36, 0.92), 3.2, 4)
+				_apply_damage(wtgt, w_dmg, "hero", false, float(w["pen"]), false)
 		wi -= 1
 
 func _update_hero(dt: float) -> void:
@@ -2449,7 +2481,7 @@ func _update_hero(dt: float) -> void:
 				target["hex_timer"] = maxf(float(target.get("hex_timer", 0.0)), 4.0)
 				target["armor_shred"] = minf(12.0, float(target.get("armor_shred", 0.0)) + 1.5)
 				var sh_bounces: int = 3 + (1 if sh_lv_now >= 15 else 0) + (1 if sh_lv_now >= 25 else 0)
-				_chain_strike(target, sh_bounces, dmg, "hero", hero_pen)
+				_chain_strike(target, sh_bounces, dmg, "hero", hero_pen, 0.86, 0.40)
 				if sh_crit:
 					_spawn_float_text(t_now + Vector2(0.0, -18.0), I18n.tf("crit_float_fmt", [int(round(dmg))]), Color(0.86, 0.56, 1.0))
 				AudioManager.play_sfx("lightning", -8.0, 1.22)
@@ -2596,8 +2628,7 @@ func cast_hero_ultimate_at(cast_pos: Vector2) -> bool:
 			var w_ttl_init: float = 7.5 + float(h_star - 1) * 0.6
 			serpent_wards.append({"pos": w_pt, "ttl": w_ttl_init, "max_ttl": w_ttl_init, "atk_fx": 0.0, "cd": 0.12 * float(wi), "dmg": ward_dmg, "pen": float(lv) * 0.8 + float(wrath_ult) * 3.0})
 	_spawn_float_text(center + Vector2(0.0, -28.0), I18n.pick(GameData.HEROES[hid], "ult_name") + "!", ring_col.lightened(0.3))
-	AudioManager.play_hero_voice(hid, -2.0)
-	AudioManager.vibrate(35)
+	AudioManager.play_hero_ult_sfx(hid)
 	hud_dirty.emit()
 	return true
 
@@ -2772,6 +2803,8 @@ func get_pad_tower_stats(pad_idx: int) -> Dictionary:
 			dmg *= 1.75
 		elif str(p["branch"]) == "ice_lance":
 			dmg *= 2.45
+		elif str(p["branch"]) == "blizzard_spire":
+			dmg *= 1.25
 		elif str(p["branch"]) == "venom_lord":
 			dmg *= 1.32
 	var dup_scale_s: float = 1.0
@@ -2788,8 +2821,14 @@ func get_pad_tower_stats(pad_idx: int) -> Dictionary:
 			dmg *= 0.74
 		elif mid == "frost_dragon":
 			dmg *= 1.18
-	if active_bonds.has("siege_thunder") and ((not is_mythic and (tid == "cannon" or tid == "lightning" or str(p["branch"]) == "blizzard_spire" or str(p["branch"]) == "plague_cloud")) or mid == "storm_shrine" or mid == "frost_dragon" or mid == "plague_doom" or mid == "cryo_fortress"):
+	var has_st_s: bool = active_bonds.has("siege_thunder") and ((not is_mythic and (tid == "cannon" or tid == "lightning" or str(p["branch"]) == "blizzard_spire" or str(p["branch"]) == "plague_cloud")) or mid == "storm_shrine" or mid == "frost_dragon" or mid == "plague_doom" or mid == "cryo_fortress")
+	if has_st_s:
 		dmg *= 1.18
+	if active_bonds.has("frost_shatter"):
+		if (not is_mythic and tid == "frost") or mid == "frost_dragon":
+			dmg *= 1.15
+		elif mid == "cryo_fortress":
+			dmg *= 1.25
 	if relics_owned.has("sharp_blades"):
 		dmg *= 1.22
 	if relics_owned.has("arcane_tome"):
@@ -2802,7 +2841,7 @@ func get_pad_tower_stats(pad_idx: int) -> Dictionary:
 		dmg *= (1.0 + float(abyss_wrath_stacks) * 0.24)
 	var sf_stacks_s: int = int(relics_owned.get("abyss_starforge", 0))
 	if sf_stacks_s > 0 and star_lv > 0:
-		dmg *= (1.0 + float(sf_stacks_s) * 0.04)
+		dmg *= (1.0 + float(sf_stacks_s) * (0.09 + minf(0.06, float(star_lv) * 0.006)))
 	var will_star: bool = (is_mythic or int(p["level"]) >= 5) and can_star_break(pad_idx)
 	var next_lv_mul: float = 1.38 * (1.12 if int(p["level"]) == 4 else 1.0)
 	var next_dmg: float = dmg * next_lv_mul if (not is_mythic and int(p["level"]) < 5) else (dmg * (1.24 if is_mythic else 1.215) if will_star else dmg)
@@ -2868,7 +2907,7 @@ func get_pad_tower_stats(pad_idx: int) -> Dictionary:
 		elif tid == "cannon" and str(p["branch"]) == "cluster_bomb":
 			volley_mult = 2.20
 		elif tid == "frost" and str(p["branch"]) == "blizzard_spire":
-			volley_mult = 2.8
+			volley_mult = 3.0
 		elif tid == "poison" and str(p["branch"]) == "plague_cloud":
 			volley_mult = 2.1
 		elif tid == "lightning" and str(p["branch"]) == "thunder_orb":
@@ -2881,24 +2920,26 @@ func get_pad_tower_stats(pad_idx: int) -> Dictionary:
 			volley_mult = (1.0 - pow(0.85, float(base_ch))) / 0.15
 	var dot_dps_now: float = 0.0
 	var dot_dps_next: float = 0.0
+	var tr_dot_mul: float = 1.22 if active_bonds.has("toxic_rot") else 1.0
 	if is_mythic and mid == "plague_doom":
-		var pd_dot_f: float = (0.42 + float(_gem_bonuses.get("poison_dot", 0.0)) * 0.75) * 2.25
+		var pd_st_div: float = 1.18 if has_st_s else 1.0
+		var pd_dot_f: float = (0.42 + float(_gem_bonuses.get("poison_dot", 0.0)) * 0.75) * 2.25 * tr_dot_mul / pd_st_div
 		dot_dps_now = dmg * pd_dot_f
 		dot_dps_next = next_dmg * pd_dot_f
 	elif is_mythic and mid == "wither_altar":
-		var wa_dot_f: float = (0.35 + float(_gem_bonuses.get("poison_dot", 0.0)) * 0.75) * 5.2 + 0.32
+		var wa_dot_f: float = (0.35 + float(_gem_bonuses.get("poison_dot", 0.0)) * 0.75) * 5.2 * tr_dot_mul + 0.32
 		dot_dps_now = dmg * wa_dot_f
 		dot_dps_next = next_dmg * wa_dot_f
 	elif not is_mythic and tid == "poison" and str(p["branch"]) == "venom_lord":
-		var vl_dot_f: float = (0.48 + float(_gem_bonuses.get("poison_dot", 0.0))) * 2.6
+		var vl_dot_f: float = (0.48 + float(_gem_bonuses.get("poison_dot", 0.0))) * 2.6 * tr_dot_mul
 		dot_dps_now = (dmg / 1.32) * vl_dot_f
 		dot_dps_next = (next_dmg / 1.32) * vl_dot_f
 	elif not is_mythic and tid == "poison" and str(p["branch"]) == "plague_cloud":
-		var pc_dot_f: float = (0.55 + float(_gem_bonuses.get("poison_dot", 0.0)) * 0.85) * 2.5
+		var pc_dot_f: float = (0.55 + float(_gem_bonuses.get("poison_dot", 0.0)) * 0.85) * 2.5 * tr_dot_mul
 		dot_dps_now = dmg * pc_dot_f
 		dot_dps_next = next_dmg * pc_dot_f
 	elif not is_mythic and tid == "poison":
-		var base_p_f: float = 0.48 + float(_gem_bonuses.get("poison_dot", 0.0))
+		var base_p_f: float = (0.48 + float(_gem_bonuses.get("poison_dot", 0.0))) * tr_dot_mul
 		dot_dps_now = dmg * base_p_f
 		dot_dps_next = next_dmg * base_p_f
 	var dps_now: float = (dmg * exp_mult * volley_mult) / maxf(0.05, eff_rate) + dot_dps_now
@@ -3084,7 +3125,7 @@ func _update_towers(dt: float) -> void:
 			dmg *= (1.0 + float(abyss_wrath_stacks) * 0.24)
 		var sf_stacks_u: int = int(relics_owned.get("abyss_starforge", 0))
 		if sf_stacks_u > 0 and star_lv > 0:
-			dmg *= (1.0 + float(sf_stacks_u) * 0.04)
+			dmg *= (1.0 + float(sf_stacks_u) * (0.09 + minf(0.06, float(star_lv) * 0.006)))
 		var crit_rate: float = 0.08 + float(_gem_bonuses.get("crit_rate", 0.0)) + float(aura_b["crit"])
 		if (not is_mythic and tid == "archer") or mid == "lunar_temple" or mid == "storm_shrine":
 			crit_rate += float(_gem_bonuses.get("archer_crit", 0.0))
@@ -3324,17 +3365,20 @@ func _on_projectile_hit(pr: Dictionary, t_en: Dictionary, dest: Vector2) -> void
 			var bs_frz: float = 0.16 + float(_gem_bonuses.get("frost_freeze", 0.0)) * 0.65
 			for en in enemies:
 				if (en["pos"] as Vector2).distance_to(dest) <= 110.0:
-					var fs_aoe: float = 1.15 if (active_bonds.has("frost_shatter") and (float(en["slow_timer"]) > 0.0 or float(en["freeze_timer"]) > 0.0)) else 1.0
+					var was_chilled: bool = float(en["slow_timer"]) > 0.0 or float(en["freeze_timer"]) > 0.0
+					var fs_aoe: float = (1.25 if was_chilled else 1.0) * (1.15 if (active_bonds.has("frost_shatter") and was_chilled) else 1.0)
 					en["slow_pct"] = maxf(float(en["slow_pct"]), bs_slow)
 					en["slow_timer"] = 3.0
+					en["armor_shred"] = minf(10.0, float(en.get("armor_shred", 0.0)) + 2.0)
 					if int(en["uid"]) != int(t_en["uid"]):
-						_apply_damage(en, dmg * 0.90 * fs_aoe * (1.18 if active_bonds.has("siege_thunder") else 1.0), "frost", false, pen + 3.0)
+						_apply_damage(en, dmg * fs_aoe * (1.18 if active_bonds.has("siege_thunder") else 1.0), "frost", false, pen + 3.0)
 					if randf() < bs_frz:
 						en["freeze_timer"] = maxf(float(en["freeze_timer"]), 0.75)
 		var frz_base: float = 0.22 if br == "blizzard_spire" else (0.18 if br == "ice_lance" else 0.14)
 		if randf() < (frz_base + float(_gem_bonuses.get("frost_freeze", 0.0))):
 			t_en["freeze_timer"] = maxf(float(t_en["freeze_timer"]), 0.9)
-		var fs_main: float = (1.15 if active_bonds.has("frost_shatter") else 1.0) * (1.18 if (br == "blizzard_spire" and active_bonds.has("siege_thunder")) else 1.0)
+		var bs_main_chill: float = 1.25 if (br == "blizzard_spire" and (float(t_en["slow_timer"]) > 0.0 or float(t_en["freeze_timer"]) > 0.0)) else 1.0
+		var fs_main: float = bs_main_chill * (1.15 if active_bonds.has("frost_shatter") else 1.0) * (1.18 if (br == "blizzard_spire" and active_bonds.has("siege_thunder")) else 1.0)
 		_apply_damage(t_en, dmg * fs_main, "frost", false, pen + (5.0 if br == "ice_lance" else (3.0 if br == "blizzard_spire" else 0.0)))
 	elif src == "poison":
 		var base_pdot: float = dmg * (0.48 + float(_gem_bonuses.get("poison_dot", 0.0)))
@@ -3860,7 +3904,7 @@ func _check_wave_or_overflow(dt: float) -> void:
 					var ot_cnt: int = 8 if _boss_overtime_ticks == 1 else 6
 					for r_i in range(ot_cnt):
 						_spawn_enemy({"id": "abomination", "boss": false, "loop": r_i % ot_loops, "elite": true, "no_gold": true})
-				elif _boss_overtime_ticks >= 2 and not active_b.is_empty():
+				elif _boss_overtime_ticks >= 2 and not active_b.is_empty() and not bool(active_b.get("bounty_boss", false)) and not bool(active_b.get("xp_boss", false)):
 					var ot_b_cnt: int = 3 if wave <= 10 else (4 if wave <= 20 else 6)
 					for r_b in range(ot_b_cnt):
 						var ot_eid: String = ("grunt" if r_b % 2 == 0 else "troll") if wave <= 10 else (("knight" if r_b % 2 == 0 else "troll") if wave <= 20 else ("abomination" if r_b % 2 == 0 else "knight"))
@@ -3940,6 +3984,7 @@ func _on_wave_cleared() -> void:
 	_spawn_float_text(hero["pos"], "+%dG (+%d)" % [interest + clear_bonus, interest], Color(1.0, 0.88, 0.3))
 	_spawn_ring_fx(hero["pos"], 74.0, Color(1.0, 0.88, 0.36, 0.78), 0.34)
 	if wave != 30 or endless_mode:
+		AudioManager.play_wave_clear_sfx(wave % 5 == 0)
 		toast_requested.emit(I18n.tf("wave_clear_gold_fmt", [wave, interest + clear_bonus, interest]), Color(1.0, 0.90, 0.42))
 	GameData.record_wave_progress(chapter_tier, wave, ascension_lv, wave == 30 and not endless_mode)
 	if wave == 30 and not endless_mode:
@@ -3948,8 +3993,9 @@ func _on_wave_cleared() -> void:
 	if wave % 5 == 0:
 		if endless_mode:
 			var iron_m: bool = run_mutators.has("ironclad")
+			var end_dust_mut: float = 1.0 + (0.15 if run_mutators.has("greed_rush") else 0.0) + (0.35 if iron_m else 0.0) + (0.20 if run_mutators.has("frenzy_loop") else 0.0)
 			var ch_end_mul: float = 1.0 + float(chapter_tier) * 0.25
-			var dust_m: int = int(round(80.0 * ch_end_mul * (1.0 + float(ascension_lv) * 0.12) * (1.35 if iron_m else 1.0)))
+			var dust_m: int = int(round(80.0 * ch_end_mul * (1.0 + float(ascension_lv) * 0.12) * end_dust_mut))
 			GameData.gold_keys += 2 if (iron_m and wave % 10 == 0) else 1
 			GameData.stardust += dust_m
 			var end_s: int = (3 if run_mutators.has("frenzy_loop") else 2) + (1 if chapter_tier >= 2 else 0)
@@ -4063,7 +4109,7 @@ func _finish_battle(kind: String) -> void:
 	battle_paused_by_modal = true
 	var asc_mul: float = 1.0 + float(ascension_lv) * 0.18
 	var soul_mut_mul: float = 1.0 + (0.35 if run_mutators.has("greed_rush") else 0.0) + (0.35 if run_mutators.has("ironclad") else 0.0) + (0.40 if run_mutators.has("frenzy_loop") else 0.0)
-	var dust_mut_mul: float = 1.0 + (0.15 if run_mutators.has("greed_rush") else 0.0) + (0.35 if run_mutators.has("ironclad") else 0.0)
+	var dust_mut_mul: float = 1.0 + (0.15 if run_mutators.has("greed_rush") else 0.0) + (0.35 if run_mutators.has("ironclad") else 0.0) + (0.20 if run_mutators.has("frenzy_loop") else 0.0)
 	var eff_souls: float = float(maxi(run_souls, run_souls_earned)) * 0.80 + float(run_souls) * 0.20
 	var ch_meta_mul: float = 1.0 + float(chapter_tier) * 0.25
 	var souls_reward: int = int(round((eff_souls + float(wave) * 1.5) * ch_meta_mul * asc_mul * soul_mut_mul))
@@ -4756,6 +4802,15 @@ func get_active_boss() -> Dictionary:
 			if opt_boss.is_empty():
 				opt_boss = en
 	return opt_boss
+
+func _has_threat_boss_cast(en: Dictionary) -> bool:
+	if not bool(en.get("boss", false)):
+		return false
+	if bool(en.get("bounty_boss", false)) and wave < 35:
+		return false
+	if bool(en.get("xp_boss", false)) and wave < 10:
+		return false
+	return true
 
 func _is_blood_frenzy_active() -> bool:
 	if active_anomaly != "blood":
@@ -5961,18 +6016,43 @@ func _draw_tower_pedestal_signboard(font: Font, spt: Vector2, p: Dictionary) -> 
 	draw_string_outline(font, Vector2(txt_x, txt_y), badge, HORIZONTAL_ALIGNMENT_CENTER, txt_w, 12, 3, Color(0.14, 0.06, 0.02, 0.98))
 	draw_string(font, Vector2(txt_x, txt_y), badge, HORIZONTAL_ALIGNMENT_CENTER, txt_w, 12, txt_col)
 
+# Zero-alloc fusion readiness check for _draw(): 0 = none, 1 = partner ready, 2 = affordable.
+func _get_fusion_ready_state(pad_idx: int) -> int:
+	var p: Dictionary = pads[pad_idx]
+	var tid: String = str(p["tower_id"])
+	if tid == "" or str(p["mythic_id"]) != "" or int(p["level"]) < 5:
+		return 0
+	var ppos: Vector2 = p["pos"]
+	var crown_mul: float = 0.85 if relics_owned.has("mythic_crown") else 1.0
+	var state: int = 0
+	for other_idx in range(pads.size()):
+		if other_idx == pad_idx:
+			continue
+		var op: Dictionary = pads[other_idx]
+		if str(op["tower_id"]) == "" or str(op["mythic_id"]) != "" or int(op["level"]) < 5:
+			continue
+		if ppos.distance_to(op["pos"]) > 275.0:
+			continue
+		var otid: String = str(op["tower_id"])
+		for mid in GameData.MYTHIC_TOWERS:
+			var m: Dictionary = GameData.MYTHIC_TOWERS[mid]
+			var mp1: String = str(m["p1"])
+			var mp2: String = str(m["p2"])
+			if (mp1 == tid and mp2 == otid) or (mp2 == tid and mp1 == otid):
+				var cost: int = int(round(float(int(m["cost"])) * crown_mul))
+				if gold >= cost:
+					return 2
+				state = 1
+	return state
+
 func _draw_tower_ready_indicator(font: Font, pi: int, spt: Vector2, p: Dictionary, build_pulse: float) -> void:
 	if font == null or int(p["ice_seal_hp"]) > 0 or str(p["mythic_id"]) != "":
 		return
 	var lv: int = int(p["level"])
 	var bob_y: float = sin(_pulse_t * 5.2 + float(pi) * 0.95) * 2.6
-	var fc_list: Array = get_fusion_candidates(pi) if lv == 5 else []
-	if lv == 5 and not fc_list.is_empty():
-		var can_afford_fusion: bool = false
-		for fc_i in fc_list:
-			if gold >= int(fc_i.get("cost", 999999)):
-				can_afford_fusion = true
-				break
+	var f_state: int = _get_fusion_ready_state(pi) if lv == 5 else 0
+	if lv == 5 and f_state > 0:
+		var can_afford_fusion: bool = (f_state == 2)
 		var f_pos: Vector2 = spt + Vector2(22.0, -35.0 + (bob_y if can_afford_fusion else 0.0))
 		if can_afford_fusion:
 			draw_circle(f_pos, 13.5 + 2.5 * build_pulse, Color(1.0, 0.36, 0.18, 0.28 + 0.14 * build_pulse))
@@ -6354,7 +6434,7 @@ func _spawn_celebration_fx(pos: Vector2, main_col: Color, radius: float, sparkle
 		particles.append({"kind": "sparkle", "pos": sp_pos, "vel": sp_vel, "r": randf_range(3.2, 4.8), "col": main_col.lerp(Color(1.0, 0.90, 0.42), 0.45), "t": sp_dur, "max_t": sp_dur})
 
 func _draw_mythic_pedestal_aura(plinth_c: Vector2, mid: String, build_pulse: float) -> void:
-	var m_col: Color = GameData.MYTHIC_TOWERS.get(mid, {}).get("color", Color(1.0, 0.82, 0.28))
+	var m_col: Color = GameData.MYTHIC_TOWERS[mid].get("color", Color(1.0, 0.82, 0.28)) if GameData.MYTHIC_TOWERS.has(mid) else Color(1.0, 0.82, 0.28)
 	var gild_col: Color = m_col.lerp(Color(1.0, 0.86, 0.34), 0.40)
 	var wash_rx: float = 39.5 + 1.8 * build_pulse
 	_draw_world_ellipse(plinth_c, wash_rx, wash_rx * PERSP_Y, Color(m_col.r, m_col.g, m_col.b, 0.13 + 0.05 * build_pulse))
@@ -7239,10 +7319,20 @@ func _draw() -> void:
 			if rise_h > 0.55:
 				var sw_band: Vector2 = sw_bu.lerp(sw_pu + Vector2(0.0, -8.0), rise_h)
 				draw_line(sw_band + Vector2(-4.0, 0.0), sw_band + Vector2(4.0, 0.0), Color(0.96, 0.78, 0.26), 2.2)
+				var hood_w: float = 11.5 * rise_h
+				_scratch_tri[0] = sw_orb_c + Vector2(0.0, -10.0 * rise_h)
+				_scratch_tri[1] = sw_orb_c + Vector2(-hood_w, 4.5 * rise_h)
+				_scratch_tri[2] = sw_orb_c + Vector2(hood_w, 4.5 * rise_h)
+				draw_colored_polygon(_scratch_tri, Color(0.16, 0.08, 0.04, 0.94 * sw_flk))
+				_scratch_tri[0] = sw_orb_c + Vector2(0.0, -7.8 * rise_h)
+				_scratch_tri[1] = sw_orb_c + Vector2(-hood_w * 0.76, 3.0 * rise_h)
+				_scratch_tri[2] = sw_orb_c + Vector2(hood_w * 0.76, 3.0 * rise_h)
+				draw_colored_polygon(_scratch_tri, Color(0.46, 0.28, 0.14, sw_flk))
 			var orb_r: float = lerpf(8.2, 10.6, sw_atk_u) * rise_h
 			draw_circle(sw_orb_c, orb_r + 1.8, Color(0.16, 0.08, 0.04, 0.94 * sw_flk))
 			draw_circle(sw_orb_c, orb_r, Color(0.42, 0.98, 0.36, sw_flk).lerp(Color(0.96, 0.94, 0.56, sw_flk), sw_atk_u * 0.55))
 			draw_circle(sw_orb_c, orb_r * 0.48, Color(1.0, 0.96, 0.48, sw_flk))
+			draw_circle(sw_orb_c + Vector2(-orb_r * 0.32, -orb_r * 0.32), maxf(1.2, orb_r * 0.22), Color(1.0, 1.0, 0.94, 0.92 * sw_flk))
 		elif k_code == 3:
 			var ld_u: Dictionary = loot_drops[k_idx]
 			var lpos_u: Vector2 = ld_u["pos"]

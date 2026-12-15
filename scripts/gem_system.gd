@@ -10,10 +10,10 @@ const BONUS_CAPS: Dictionary = {
 	"crit_rate": 0.45,
 	"range_pct": 0.35,
 	"armor_pen": 24.0,
-	"lightning_chain": 7.0,
-	"archer_crit": 0.35,
-	"archer_multishot": 0.45,
-	"cannon_splash": 0.42,
+	"lightning_chain": 9.0,
+	"archer_crit": 0.48,
+	"archer_multishot": 0.58,
+	"cannon_splash": 0.50,
 	"poison_dot": 0.72
 }
 

@@ -1679,7 +1679,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var asc_r_mul: float = 1.0 + float(GameData.selected_ascension) * 0.18
 	var mut_s_mul: float = 1.0 + (0.35 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.35 if GameData.active_mutators.has("ironclad") else 0.0) + (0.40 if GameData.active_mutators.has("frenzy_loop") else 0.0)
-	var mut_d_mul: float = 1.0 + (0.15 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.35 if GameData.active_mutators.has("ironclad") else 0.0)
+	var mut_d_mul: float = 1.0 + (0.15 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.35 if GameData.active_mutators.has("ironclad") else 0.0) + (0.20 if GameData.active_mutators.has("frenzy_loop") else 0.0)
 	var comb_s_mul: float = asc_r_mul * mut_s_mul
 	var comb_d_mul: float = asc_r_mul * mut_d_mul
 	var comb_tip: String = I18n.tf("lobby_reward_mult_tip_fmt", [comb_s_mul, comb_d_mul])
@@ -4411,7 +4411,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		if arena.can_star_break(pad_idx):
 			var cur_star: int = int(arena.pads[pad_idx].get("star_lv", 0))
 			var sp_lbl: Label = Label.new()
-			var sp_pct: int = 24 if str(arena.pads[pad_idx].get("mythic_id", "")) != "" else 19
+			var sp_pct: String = "24" if str(arena.pads[pad_idx].get("mythic_id", "")) != "" else "21.5"
 			sp_lbl.text = I18n.tf("star_progress_fmt", [cur_star, sp_pct])
 			sp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			sp_lbl.add_theme_font_size_override("font_size", 12)
@@ -5243,8 +5243,9 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	if s_myth > 0 or s_bond > 0 or s_rel > 0 or s_anom != "":
 		var ctx_parts: PackedStringArray = PackedStringArray()
 		ctx_parts.append(I18n.tf("settle_build_summary_fmt", [s_myth, s_bond, s_rel]))
-		if s_anom != "" and GameData.ANOMALIES.has(s_anom):
-			ctx_parts.append(I18n.tf("settle_anom_fmt", [I18n.pick(GameData.ANOMALIES[s_anom], "name")]))
+		if s_anom in ["blood", "rift", "soul"]:
+			var anom_lbl: String = I18n.t("anom_" + s_anom + "_short").replace(" ▸", "").strip_edges()
+			ctx_parts.append(I18n.tf("settle_anom_fmt", [anom_lbl]))
 		var ctx_pill: PanelContainer = PanelContainer.new()
 		ctx_pill.add_theme_stylebox_override("panel", _make_style(Color(0.20, 0.14, 0.09, 0.86), Color(0.66, 0.48, 0.24, 0.85), 8, 1, 10, 4))
 		set_body.add_child(ctx_pill)
@@ -6983,8 +6984,10 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 				glyph_s += "🛡"
 			if float(em.get("regen", 0.0)) > 0.0:
 				glyph_s += "✚"
-			if float(em.get("evade", 0.0)) > 0.0:
+			if float(em.get("evasion", 0.0)) > 0.0:
 				glyph_s += "◈"
+			if bool(em.get("ice_seal", false)):
+				glyph_s += "❄"
 		var cr_lbl: Label = Label.new()
 		cr_lbl.text = glyph_s
 		cr_lbl.add_theme_font_size_override("font_size", 11 if glyph_s.length() > 1 else 13)
@@ -7489,7 +7492,7 @@ func _open_patrol_modal() -> void:
 	var est_souls: int = 0 if sec_p < 300 else maxi(2, int(round(mins_f * 0.45 * prog_mul_p)))
 	var est_dust: int = 0 if sec_p < 300 else maxi(5, int(round(mins_f * 1.1 * prog_mul_p)))
 	var est_silver: int = 0 if sec_p < 300 else mini(4, int(mins_f / 90.0))
-	var est_gem_r: String = "" if mins_f < 15.0 else ("epic" if mins_f >= 240.0 else ("rare" if mins_f >= 60.0 else "common"))
+	var est_gem_r: int = -1 if mins_f < 15.0 else (3 if (mins_f >= 660.0 and ch_prog_p >= 3) else (2 if (mins_f >= 360.0 or (mins_f >= 180.0 and ch_prog_p >= 2)) else (1 if mins_f >= 90.0 else 0)))
 
 	var mid_hb: HBoxContainer = HBoxContainer.new()
 	mid_hb.add_theme_constant_override("separation", 12)
@@ -7554,10 +7557,10 @@ func _open_patrol_modal() -> void:
 	rate_l.add_theme_font_size_override("font_size", 12)
 	rate_l.add_theme_color_override("font_color", INK_GREEN)
 	hg_vb.add_child(rate_l)
-	if est_silver > 0 or est_gem_r != "":
+	if est_silver > 0 or est_gem_r >= 0:
 		var bp_p: PackedStringArray = PackedStringArray()
-		if est_gem_r != "":
-			bp_p.append("❖ %s" % I18n.t("rarity_" + est_gem_r))
+		if est_gem_r >= 0:
+			bp_p.append("❖ %s" % GemSystem.get_rarity_name(est_gem_r))
 		if est_silver > 0:
 			bp_p.append("🗝 +%d" % est_silver)
 		var bonus_prev_l: Label = Label.new()
@@ -7625,7 +7628,7 @@ func _open_patrol_modal() -> void:
 			var s_k: int = int(r.get("silver", 0))
 			var k_s: String = ("  +%d🗝" % s_k) if s_k > 0 else ""
 			var g_drop: Dictionary = r.get("gem", {})
-			var g_s: String = ("  +❖[%s]" % I18n.t("rarity_" + str(g_drop.get("rarity", "common")))) if not g_drop.is_empty() else ""
+			var g_s: String = ("  +❖[%s] %s" % [GemSystem.get_rarity_name(int(g_drop.get("rarity", 0))), GemSystem.format_gem_desc(g_drop)]) if not g_drop.is_empty() else ""
 			_show_toast("+%d◈  +%d★%s%s" % [int(r["souls"]), int(r["dust"]), k_s, g_s])
 			_clear_modals()
 			_rebuild_lobby_ui()
@@ -7763,6 +7766,10 @@ func _open_carnival_modal(animate: bool = true) -> void:
 				var res_c: Dictionary = GameData.claim_carnival_today()
 				if not res_c.is_empty():
 					AudioManager.play_sfx("gacha_legend")
+					var g_c: Dictionary = res_c.get("gem", {})
+					var g_cs: String = ("  +❖[%s] %s" % [GemSystem.get_rarity_name(int(g_c.get("rarity", 0))), GemSystem.format_gem_desc(g_c)]) if not g_c.is_empty() else ""
+					_show_toast("+%d◈  +%d★  +%d🗝%s" % [int(res_c["souls"]), int(res_c["dust"]), int(res_c["gold_keys"]), g_cs])
+					_rebuild_lobby_ui()
 					_open_carnival_modal(false)
 			)
 			dvb.add_child(db)
@@ -7797,13 +7804,13 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		var s_pct: int = (35 if GameData.active_mutators.has("greed_rush") else 0) + (35 if GameData.active_mutators.has("ironclad") else 0) + (40 if GameData.active_mutators.has("frenzy_loop") else 0)
 		if s_pct > 0:
 			b_parts.append(I18n.tf("mut_bonus_souls_fmt", [s_pct]))
-		var d_pct: int = (15 if GameData.active_mutators.has("greed_rush") else 0) + (35 if GameData.active_mutators.has("ironclad") else 0)
+		var d_pct: int = (15 if GameData.active_mutators.has("greed_rush") else 0) + (35 if GameData.active_mutators.has("ironclad") else 0) + (20 if GameData.active_mutators.has("frenzy_loop") else 0)
 		if d_pct > 0:
 			b_parts.append(I18n.tf("mut_bonus_dust_keys_fmt", [d_pct]))
 		var bonus_l: Label = Label.new()
 		var m_asc_m: float = 1.0 + float(GameData.selected_ascension) * 0.18
 		var m_s_m: float = 1.0 + float(s_pct) / 100.0
-		var m_d_m: float = 1.0 + (0.15 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.35 if GameData.active_mutators.has("ironclad") else 0.0)
+		var m_d_m: float = 1.0 + float(d_pct) / 100.0
 		bonus_l.text = I18n.tf("mutator_active_bonuses_fmt", [GameData.active_mutators.size(), "  ·  ".join(b_parts)]) + "  |  " + I18n.tf("lobby_reward_mult_tip_fmt", [m_asc_m * m_s_m, m_asc_m * m_d_m])
 		bonus_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bonus_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

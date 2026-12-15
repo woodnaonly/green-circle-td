@@ -9,6 +9,7 @@ uniform float elapsed;
 uniform int chapter;
 uniform bool high_detail;
 uniform float tension : hint_range(0.0, 1.0) = 0.0;
+uniform float boss_focus : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 anomaly_tint = vec3(0.0);
 uniform float anomaly_strength : hint_range(0.0, 1.0) = 0.0;
 uniform int anomaly_kind = 0;
@@ -96,6 +97,8 @@ void fragment() {
 			float ic2 = sin(place.x * 0.041 - place.y * 0.059 + elapsed * 0.42);
 			float ice_caustic = pow(smoothstep(0.35, 1.0, ic1 * ic2), 2.0) * (1.0 - frost) * (1.0 - crevasse);
 			ink += vec3(0.10, 0.22, 0.28) * ice_caustic * 0.14;
+			float storm_sh = smoothstep(0.20, 0.86, sin(dot(place, vec2(0.0078, 0.0056)) - elapsed * 0.26) * 0.6 + sin(dot(place, vec2(-0.0054, 0.0082)) + elapsed * 0.18) * 0.4);
+			ink *= mix(1.0, 0.925, storm_sh * 0.62);
 		}
 	} else {
 		ink = texture(TEXTURE, uv).rgb * tint;
@@ -150,6 +153,12 @@ void fragment() {
 		float shaft = pow(smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(shaft_coord) * cos(shaft_coord * 0.43 + 1.2)), 2.0);
 		vec3 shaft_col = (chapter == 1) ? vec3(0.042, 0.072, 0.088) : ((chapter == 2) ? vec3(0.070, 0.028, 0.012) : vec3(0.064, 0.052, 0.018));
 		ink += shaft_col * shaft * (0.65 + 0.35 * clamp(key_slope + 0.5, 0.0, 1.0));
+	}
+	if (boss_focus > 0.01) {
+		float edge_r = smoothstep(0.36, 0.78, length(UV - vec2(0.5)));
+		float b_pulse = 0.88 + 0.12 * sin(elapsed * 2.4);
+		vec3 vig_tint = (chapter == 1) ? vec3(0.76, 0.86, 0.98) : ((chapter == 2) ? vec3(0.92, 0.74, 0.72) : vec3(0.84, 0.78, 0.70));
+		ink = mix(ink, ink * vig_tint * 0.82, edge_r * boss_focus * b_pulse * 0.42);
 	}
 	COLOR = vec4(ink, 1.0);
 }
