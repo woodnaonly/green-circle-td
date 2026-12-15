@@ -4,8 +4,8 @@ signal gems_updated
 
 const BONUS_CAPS: Dictionary = {
 	"frost_freeze": 0.30,
-	"cannon_stun": 0.22,
-	"frost_slow": 0.22,
+	"cannon_stun": 0.28,
+	"frost_slow": 0.28,
 	"bounty_pct": 0.45,
 	"crit_rate": 0.45,
 	"range_pct": 0.35,
@@ -76,18 +76,18 @@ const AFFIX_POOL: Array[Dictionary] = [
 	{"id": "bounty_pct", "tower": "all", "base": 0.04, "step": 0.03, "name": "击杀赏金", "name_tw": "擊殺賞金", "name_en": "Kill Bounty"},
 	{"id": "range_pct", "tower": "all", "base": 0.04, "step": 0.025, "name": "攻击射程", "name_tw": "攻擊射程", "name_en": "Attack Range"},
 	{"id": "armor_pen", "tower": "all", "base": 1.5, "step": 1.4, "flat": true, "name": "护甲穿透", "name_tw": "護甲穿透", "name_en": "Armor Pierce"},
-	{"id": "archer_dmg", "tower": "archer", "base": 0.1, "step": 0.07, "name": "神箭伤害", "name_tw": "神箭傷害", "name_en": "Archer DMG"},
+	{"id": "archer_dmg", "tower": "archer", "base": 0.14, "step": 0.09, "name": "神箭伤害", "name_tw": "神箭傷害", "name_en": "Archer DMG"},
 	{"id": "archer_multishot", "tower": "archer", "base": 0.08, "step": 0.06, "name": "神箭连射率", "name_tw": "神箭連射率", "name_en": "Archer Multishot"},
 	{"id": "archer_crit", "tower": "archer", "base": 0.07, "step": 0.05, "name": "神箭致命", "name_tw": "神箭致命", "name_en": "Archer Crit"},
-	{"id": "frost_dmg", "tower": "frost", "base": 0.1, "step": 0.07, "name": "寒冰伤害", "name_tw": "寒冰傷害", "name_en": "Frost DMG"},
+	{"id": "frost_dmg", "tower": "frost", "base": 0.14, "step": 0.09, "name": "寒冰伤害", "name_tw": "寒冰傷害", "name_en": "Frost DMG"},
 	{"id": "frost_slow", "tower": "frost", "base": 0.06, "step": 0.04, "name": "寒冰减速强度", "name_tw": "寒冰減速強度", "name_en": "Frost Slow"},
 	{"id": "frost_freeze", "tower": "frost", "base": 0.05, "step": 0.04, "name": "寒冰冻结率", "name_tw": "寒冰凍結率", "name_en": "Freeze Chance"},
-	{"id": "poison_dmg", "tower": "poison", "base": 0.1, "step": 0.07, "name": "剧毒伤害", "name_tw": "劇毒傷害", "name_en": "Poison DMG"},
+	{"id": "poison_dmg", "tower": "poison", "base": 0.14, "step": 0.09, "name": "剧毒伤害", "name_tw": "劇毒傷害", "name_en": "Poison DMG"},
 	{"id": "poison_dot", "tower": "poison", "base": 0.12, "step": 0.08, "name": "毒伤持续加成", "name_tw": "毒傷持續加成", "name_en": "Poison DoT"},
-	{"id": "cannon_dmg", "tower": "cannon", "base": 0.1, "step": 0.07, "name": "重炮伤害", "name_tw": "重砲傷害", "name_en": "Cannon DMG"},
+	{"id": "cannon_dmg", "tower": "cannon", "base": 0.14, "step": 0.09, "name": "重炮伤害", "name_tw": "重砲傷害", "name_en": "Cannon DMG"},
 	{"id": "cannon_splash", "tower": "cannon", "base": 0.08, "step": 0.05, "name": "重炮溅射范围", "name_tw": "重砲濺射範圍", "name_en": "Cannon Splash"},
 	{"id": "cannon_stun", "tower": "cannon", "base": 0.05, "step": 0.035, "name": "重炮震晕率", "name_tw": "重砲震暈率", "name_en": "Cannon Stun"},
-	{"id": "lightning_dmg", "tower": "lightning", "base": 0.1, "step": 0.07, "name": "雷霆伤害", "name_tw": "雷霆傷害", "name_en": "Lightning DMG"},
+	{"id": "lightning_dmg", "tower": "lightning", "base": 0.14, "step": 0.09, "name": "雷霆伤害", "name_tw": "雷霆傷害", "name_en": "Lightning DMG"},
 	{"id": "lightning_chain", "tower": "lightning", "base": 1.0, "step": 1.0, "flat": true, "name": "闪电链弹跳", "name_tw": "閃電鏈彈跳", "name_en": "Chain Bounces"},
 	{"id": "aura_buff", "tower": "aura", "base": 0.06, "step": 0.045, "name": "战鼓增幅强度", "name_tw": "戰鼓增幅強度", "name_en": "Aura Buff"},
 	{"id": "aura_range", "tower": "aura", "base": 0.07, "step": 0.045, "name": "战鼓光环范围", "name_tw": "戰鼓光環範圍", "name_en": "Aura Radius"},
@@ -189,11 +189,11 @@ func open_chest(is_gold: bool, count: int = 1) -> Array[Dictionary]:
 					pity_gold_10 = 0
 		else:
 			var ps: float = randf()
-			if ps < 0.56:
+			if ps < 0.48:
 				r = 0
-			elif ps < 0.86:
+			elif ps < 0.82:
 				r = 1
-			elif ps < 0.975:
+			elif ps < 0.965:
 				r = 2
 			else:
 				r = 3

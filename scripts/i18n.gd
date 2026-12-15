@@ -308,7 +308,7 @@ const DICT: Dictionary = {
 	"patrol_mins_fmt": {"zh_cn": "%d / 720 分钟", "zh_tw": "%d / 720 分鐘", "en": "%d / 720 min"},
 	"hero_ult_tip_ready_fmt": {"zh_cn": "%s · 绝技就绪 [3]（点击或按3立即释放）", "zh_tw": "%s · 絕技就緒 [3]（點擊或按3立即釋放）", "en": "%s · Ultimate Ready [3] (Click or press 3)"},
 	"hero_ult_tip_cd_fmt": {"zh_cn": "%s · 绝技冷却中 %.1fs", "zh_tw": "%s · 絕技冷卻中 %.1fs", "en": "%s · Ultimate cooling down %.1fs"},
-	"skill_blizzard_tip": {"zh_cn": "❄ 暴风雪 [1]：轻点自动施放 · 拖动瞄准", "zh_tw": "❄ 暴風雪 [1]：輕點自動施放 · 拖動瞄準", "en": "❄ Blizzard [1]: Tap to auto-cast · Drag to aim"},
+	"skill_blizzard_tip": {"zh_cn": "❄ 暴风雪 [1]：范围冰冻并打断首领咏唱 · 轻点自动/拖动瞄准", "zh_tw": "❄ 暴風雪 [1]：範圍冰凍並打斷首領詠唱 · 輕點自動/拖動瞄準", "en": "❄ Blizzard [1]: AoE freeze & Boss cast interrupt · Tap/Drag"},
 	"skill_thunder_tip": {"zh_cn": "⚡ 雷霆一击 [2]：打断首领咏唱或破除冰封", "zh_tw": "⚡ 雷霆一擊 [2]：打斷首領詠唱或破除冰封", "en": "⚡ Thunder [2]: Interrupt boss cast or thaw frozen pads"},
 	"fusion_need_lv5_fmt": {"zh_cn": "▸ 邻近 %s Lv.%d/5：升至满级可合体 [%s]", "zh_tw": "▸ 鄰近 %s Lv.%d/5：升至滿級可合體 [%s]", "en": "▸ Nearby %s Lv.%d/5: upgrade to Lv.5 for [%s]"},
 	"fusion_too_far_fmt": {"zh_cn": "▸ 场上已有 Lv.5 %s，但超出 275 距离（无法合体）", "zh_tw": "▸ 場上已有 Lv.5 %s，但超出 275 距離（無法合體）", "en": "▸ Lv.5 %s on field is beyond 275 range"},
@@ -423,11 +423,11 @@ const DICT: Dictionary = {
 	"trait_armored_fmt": {"zh_cn": "🛡 重甲 %d", "zh_tw": "🛡 重甲 %d", "en": "🛡 Armor %d"},
 	"trait_regen_fmt": {"zh_cn": "✚ 自愈 %.0f/s", "zh_tw": "✚ 自癒 %.0f/s", "en": "✚ Regen %.0f/s"},
 	"trait_evasion_fmt": {"zh_cn": "◈ 闪避 %d%%", "zh_tw": "◈ 閃避 %d%%", "en": "◈ Evade %d%%"},
-	"counter_boss_interrupt": {"zh_cn": "⚡ 雷霆打断施法", "zh_tw": "⚡ 雷霆打斷施法", "en": "⚡ Interrupt Cast"},
+	"counter_boss_interrupt": {"zh_cn": "⚡❄ 雷霆/暴风雪打断施法", "zh_tw": "⚡❄ 雷霆/暴風雪打斷施法", "en": "⚡❄ Thunder/Blizzard Interrupt"},
 	"lobby_reward_mult_tip_fmt": {"zh_cn": "综合收益倍率：灵魂 ×%.2f · 星尘/钥匙 ×%.2f", "zh_tw": "綜合收益倍率：靈魂 ×%.2f · 星塵/鑰匙 ×%.2f", "en": "Combined Reward Multiplier: Souls ×%.2f · Dust/Keys ×%.2f"},
 	"shortfall_souls_fmt": {"zh_cn": "还差 %d◈ 灵魂", "zh_tw": "還差 %d◈ 靈魂", "en": "Need %d◈ more Souls"},
 	"shortfall_gold_fmt": {"zh_cn": "还差 %dG 金币", "zh_tw": "還差 %dG 金幣", "en": "Need %dG more Gold"},
-	"hero_star_delta_tip_fmt": {"zh_cn": "下一星：全塔伤害 +8%% · 英雄攻/血 +22%% · 射程 +6%%", "zh_tw": "下一星：全塔傷害 +8%% · 英雄攻/血 +22%% · 射程 +6%%", "en": "Next Star: +8%% Tower DMG · +22%% Hero Power · +6%% Range"},
+	"hero_star_delta_tip_fmt": {"zh_cn": "下一星：全塔伤害 +8% · 英雄攻/血 +22% · 射程 +6%", "zh_tw": "下一星：全塔傷害 +8% · 英雄攻/血 +22% · 射程 +6%", "en": "Next Star: +8% Tower DMG · +22% Hero Power · +6% Range"},
 	"talent_cumul_fmt": {"zh_cn": "当前: %s  →  下级: %s", "zh_tw": "當前: %s  →  下級: %s", "en": "Now: %s  →  Next: %s"},
 	"talent_cumul_max_fmt": {"zh_cn": "当前满级总计: %s", "zh_tw": "當前滿級總計: %s", "en": "Max Total: %s"},
 	"cap_tag_archer": {"zh_cn": "▲对空 · ", "zh_tw": "▲對空 · ", "en": "▲Air · "},
@@ -447,7 +447,11 @@ const DICT: Dictionary = {
 	"relic_mythic_none_fmt": {"zh_cn": "⚠ 当前无神话塔（已满级塔：%d）", "zh_tw": "⚠ 當前無神話塔（已滿級塔：%d）", "en": "⚠ 0 Mythics built (%d Lv.5 ready)"},
 	"relic_ledger_syn_fmt": {"zh_cn": "✦ 当前金币 %dG · 利息上限 +%dG", "zh_tw": "✦ 當前金幣 %dG · 利息上限 +%dG", "en": "✦ %dG banked · +%dG interest cap"},
 	"relic_tome_syn_fmt": {"zh_cn": "✦ 强化英雄 Lv.%d 与 2 个主动技能", "zh_tw": "✦ 強化英雄 Lv.%d 與 2 個主動技能", "en": "✦ Buffs Lv.%d Hero & 2 Active Skills"},
-	"relic_starforge_syn_fmt": {"zh_cn": "❂ 当前工匠锤 %d⚒ · 立即再获锤子", "zh_tw": "❂ 當前工匠錘 %d⚒ · 立即再獲錘子", "en": "❂ %d⚒ held · Grants bonus hammers"}
+	"relic_starforge_syn_fmt": {"zh_cn": "❂ 当前工匠锤 %d⚒ · 立即再获锤子", "zh_tw": "❂ 當前工匠錘 %d⚒ · 立即再獲錘子", "en": "❂ %d⚒ held · Grants bonus hammers"},
+	"pause_btn_tip": {"zh_cn": "暂停与战术菜单 [Esc]", "zh_tw": "暫停與戰術選單 [Esc]", "en": "Pause & Tactical Menu [Esc]"},
+	"gem_reforge_tip": {"zh_cn": "重铸词条：保留稀有度并自动避开已达上限的满额属性", "zh_tw": "重鑄詞條：保留稀有度並自動避開已達上限的滿額屬性", "en": "Reforge affix: keeps rarity and avoids already-capped stats"},
+	"gem_reforge_locked_tip": {"zh_cn": "已锁定宝石无法重铸（点击锁图标解锁）", "zh_tw": "已鎖定寶石無法重鑄（點擊鎖圖示解鎖）", "en": "Locked gem cannot be reforged (click lock to unlock)"},
+	"shortfall_dust_fmt": {"zh_cn": "还差 %d★ 星尘", "zh_tw": "還差 %d★ 星塵", "en": "Need %d★ more Stardust"}
 }
 
 func _ready() -> void:

@@ -221,7 +221,7 @@ const MYTHIC_TOWERS: Dictionary = {
 		"desc_en": "Archer+Lightning: 4-arrow volley × 4-chain storm arcs"
 	},
 	"cryo_fortress": {
-		"p1": "cannon", "p2": "frost", "cost": 900,
+		"p1": "cannon", "p2": "frost", "cost": 880,
 		"name": "极寒冰爆要塞", "name_tw": "極寒冰爆要塞", "name_en": "Absolute Zero Fortress",
 		"dmg": 415.0, "rate": 0.72, "range": 290.0,
 		"color": Color(0.45, 0.84, 0.98),
@@ -310,8 +310,8 @@ const RELICS: Array[Dictionary] = [
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
 	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全神塔终伤 +24% 且穿透 +3", "desc_tw": "可疊加：全神塔終傷 +24% 且穿透 +3", "desc_en": "Stackable: +24% Final DMG & +3 Pierce"},
-	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~3⚒ 神铸锤 + 520G+，突破费 -8%", "desc_tw": "可疊加：即刻獲贈 2~3⚒ 神鑄錘 + 520G+，突破費 -8%", "desc_en": "Stackable: +2~3⚒ Hammers, +520G+ & -8% Star Cost"},
-	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +18% 且暴击伤害 +35%", "desc_tw": "可疊加：全軍攻速 +18% 且暴擊傷害 +35%", "desc_en": "Stackable: +18% Attack SPD & +35% Crit DMG"}
+	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~3⚒ 神铸锤 + 520G+，突破费 -8%，星铸塔伤害 +4%", "desc_tw": "可疊加：即刻獲贈 2~3⚒ 神鑄錘 + 520G+，突破費 -8%，星鑄塔傷害 +4%", "desc_en": "Stackable: +2~3⚒ Hammers, +520G+, -8% Star Cost & +4% Starred DMG"},
+	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +18%、暴击伤害 +35% 且技能冷却加快 +8%", "desc_tw": "可疊加：全軍攻速 +18%、暴擊傷害 +35% 且技能冷卻加快 +8%", "desc_en": "Stackable: +18% Attack SPD, +35% Crit DMG & +8% CD Haste"}
 ]
 
 const MUTATORS: Array[Dictionary] = [

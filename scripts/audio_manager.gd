@@ -264,6 +264,31 @@ func play_holy_redemption_sfx() -> void:
 	play_sfx("shield_break", -3.5, 0.92)
 	vibrate(65)
 
+func play_hero_dash_sfx(hero_id: String) -> void:
+	var p_hi: float = 1.14 if hero_id == "blademaster" else (1.22 if hero_id == "archmage" else 1.06)
+	play_sfx("hero_move", -3.8, p_hi)
+	play_sfx("shoot_archer" if hero_id != "archmage" else "shoot_frost", -7.5, p_hi * 1.08)
+	vibrate(14)
+
+func play_soul_overdrive_sfx() -> void:
+	play_sfx("bond", -2.2, 1.10)
+	play_sfx("aura", -3.8, 1.18)
+	vibrate(35)
+
+func play_special_boss_summon_sfx(is_xp: bool) -> void:
+	if is_xp:
+		play_sfx("aura", -2.2, 1.16)
+		play_sfx("bond", -5.0, 1.24)
+	else:
+		play_sfx("bounty", -2.4, 1.05)
+		play_sfx("coin", -4.8, 1.18)
+	vibrate(22)
+
+func play_anomaly_shift_sfx(anomaly_id: String) -> void:
+	var pitch: float = 0.88 if anomaly_id == "blood" else (1.16 if anomaly_id == "rift" else 1.02)
+	play_sfx("horn", -3.6, pitch)
+	play_sfx("aura", -4.8, pitch * 1.12)
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
 		_request_quit()

@@ -48,6 +48,8 @@ func place_tile(tile: Texture2D, view: Rect2, viewport_size: Vector2, span: floa
 	_paint.set_shader_parameter("tension", _tension)
 	_paint.set_shader_parameter("anomaly_tint", Vector3(_anomaly_tint.r, _anomaly_tint.g, _anomaly_tint.b))
 	_paint.set_shader_parameter("anomaly_strength", _anomaly_strength)
+	var a_kind: int = 1 if _anomaly_id == "blood" else (2 if _anomaly_id == "rift" else (3 if _anomaly_id == "soul" else 0))
+	_paint.set_shader_parameter("anomaly_kind", a_kind)
 	return true
 
 func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "") -> void:
@@ -193,8 +195,9 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				var h_tail: Vector2 = hp + Vector2(sway_dx, 26.0 + float(hi % 2) * 10.0)
 				surface.draw_line(hp, h_tail, Color(0.24, 0.12, 0.10, 0.16 * hf), 3.2, true)
 				surface.draw_line(hp, h_tail, Color(1.0, 0.54, 0.16, 0.18 * hf), 1.2, true)
-	if _anomaly_strength > 0.1 and quality == 2 and _anomaly_id != "":
-		for mi in 6:
+	if _anomaly_strength > 0.1 and quality >= 1 and _anomaly_id != "":
+		var mote_n: int = 6 if quality == 2 else 3
+		for mi in mote_n:
 			var mc: float = fposmod(elapsed * (0.18 + 0.025 * float(mi % 3)) + float(mi) * 0.173, 1.0)
 			var mx: float = view.position.x + fposmod(float(mi * 353) + sin(elapsed * 1.5 + float(mi) * 1.7) * 26.0, span_w)
 			var my: float = view.position.y + span_h - fposmod(float(mi * 191) + mc * span_h * 0.95, span_h)
@@ -203,18 +206,26 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				continue
 			var mf: float = smoothstep(0.0, 0.20, minf(mc, 1.0 - mc)) * _anomaly_strength
 			if _anomaly_id == "blood":
-				surface.draw_circle(mp, 3.0, Color(0.92, 0.16, 0.24, 0.52 * mf))
-				surface.draw_circle(mp + Vector2(0.0, 4.5), 1.8, Color(0.68, 0.08, 0.14, 0.36 * mf))
+				surface.draw_circle(mp, 4.0, Color(0.18, 0.04, 0.06, 0.50 * mf))
+				surface.draw_circle(mp, 3.0, Color(0.92, 0.16, 0.24, 0.58 * mf))
+				surface.draw_circle(mp + Vector2(0.0, 4.5), 1.8, Color(0.68, 0.08, 0.14, 0.42 * mf))
 			elif _anomaly_id == "rift":
-				var dr: float = 4.2
+				var dr_o: float = 5.2
+				_snow_glint[0] = mp + Vector2(0.0, -dr_o)
+				_snow_glint[1] = mp + Vector2(dr_o * 0.72, 0.0)
+				_snow_glint[2] = mp + Vector2(0.0, dr_o)
+				_snow_glint[3] = mp + Vector2(-dr_o * 0.72, 0.0)
+				surface.draw_colored_polygon(_snow_glint, Color(0.06, 0.16, 0.26, 0.52 * mf))
+				var dr: float = 4.0
 				_snow_glint[0] = mp + Vector2(0.0, -dr)
 				_snow_glint[1] = mp + Vector2(dr * 0.72, 0.0)
 				_snow_glint[2] = mp + Vector2(0.0, dr)
 				_snow_glint[3] = mp + Vector2(-dr * 0.72, 0.0)
-				surface.draw_colored_polygon(_snow_glint, Color(0.36, 0.88, 1.0, 0.54 * mf))
+				surface.draw_colored_polygon(_snow_glint, Color(0.36, 0.88, 1.0, 0.60 * mf))
 			else:
-				surface.draw_circle(mp, 4.4, Color(0.72, 0.34, 1.0, 0.22 * mf))
-				surface.draw_circle(mp, 2.2, Color(0.94, 0.74, 1.0, 0.62 * mf))
+				surface.draw_circle(mp, 4.8, Color(0.14, 0.04, 0.22, 0.44 * mf))
+				surface.draw_circle(mp, 3.6, Color(0.72, 0.34, 1.0, 0.30 * mf))
+				surface.draw_circle(mp, 2.2, Color(0.94, 0.74, 1.0, 0.68 * mf))
 
 # A single generated texture pass on the battle canvas after world effects.
 # The HUD and localized labels are separate CanvasItems above this pass.

@@ -11,6 +11,7 @@ uniform bool high_detail;
 uniform float tension : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 anomaly_tint = vec3(0.0);
 uniform float anomaly_strength : hint_range(0.0, 1.0) = 0.0;
+uniform int anomaly_kind = 0;
 varying vec3 tint;
 varying vec2 place;
 
@@ -127,7 +128,20 @@ void fragment() {
 
 	if (anomaly_strength > 0.01) {
 		float a_wave = 0.5 + 0.5 * sin(dot(place, vec2(0.015, 0.019)) - elapsed * 1.15);
-		ink = mix(ink, ink + anomaly_tint * (0.09 + 0.07 * a_wave), anomaly_strength * 0.65);
+		float a_pat = a_wave;
+		if (high_detail) {
+			if (anomaly_kind == 1) {
+				float vein = abs(sin(dot(place, vec2(0.022, -0.017)) + elapsed * 0.85) * cos(dot(place, vec2(-0.013, 0.024)) - elapsed * 0.62));
+				a_pat = mix(a_wave, smoothstep(0.08, 0.42, 1.0 - vein), 0.58);
+			} else if (anomaly_kind == 2) {
+				float seam = abs(sin(dot(place, vec2(0.032, 0.026)) - elapsed * 1.45));
+				a_pat = mix(a_wave, pow(smoothstep(0.62, 0.98, 1.0 - seam), 1.6), 0.62);
+			} else if (anomaly_kind == 3) {
+				float eddy = 0.5 + 0.5 * sin(dot(place, vec2(0.018, 0.014)) + sin(dot(place, vec2(-0.012, 0.021)) + elapsed * 0.9) * 1.8 - elapsed * 1.05);
+				a_pat = mix(a_wave, eddy, 0.60);
+			}
+		}
+		ink = mix(ink, ink + anomaly_tint * (0.08 + 0.09 * a_pat), anomaly_strength * 0.68);
 	}
 	if (high_detail) {
 		float key_slope = clamp(dot(UV - vec2(0.5), vec2(-0.55, -0.75)), -0.5, 0.5);

@@ -93,12 +93,12 @@ class SpellOrbWidget extends Control:
 			var label_w := font.get_string_size(badge_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
 			var pill_w := clampf(maxf(sz.x * 0.64, label_w), 34.0, sz.x - 2.0)
 			var pill_r: Rect2 = Rect2(center.x - pill_w * 0.5, sz.y - 16.0, pill_w, 16.0)
-			draw_rect(pill_r, Color(0.97, 0.93, 0.82, 0.96) if not dimmed else Color(0.32, 0.28, 0.22, 0.92))
-			draw_rect(pill_r, Color(0.76, 0.56, 0.24, 0.96), false, 1.4)
-			if not dimmed:
-				draw_string(font, Vector2(pill_r.position.x + 2.0, pill_r.position.y + 12.0), badge_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 4.0, 10, Color(0.14, 0.44, 0.18))
-			else:
-				draw_string(font, Vector2(pill_r.position.x + 2.0, pill_r.position.y + 12.0), badge_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 4.0, 10, Color(0.88, 0.84, 0.76))
+			var pill_bg: Color = Color(0.32, 0.28, 0.22, 0.92) if dimmed else (Color(1.0, 0.84, 0.34, 0.98) if urgent_interrupt else (Color(0.74, 0.95, 1.0, 0.98) if urgent_seal else Color(0.97, 0.93, 0.82, 0.96)))
+			var pill_rim: Color = Color(0.92, 0.24, 0.10, 0.98) if (not dimmed and urgent_interrupt) else (Color(0.22, 0.68, 0.92, 0.98) if (not dimmed and urgent_seal) else Color(0.76, 0.56, 0.24, 0.96))
+			var pill_txt_c: Color = Color(0.88, 0.84, 0.76) if dimmed else (Color(0.46, 0.10, 0.04) if urgent_interrupt else (Color(0.06, 0.28, 0.44) if urgent_seal else Color(0.14, 0.44, 0.18)))
+			draw_rect(pill_r, pill_bg)
+			draw_rect(pill_r, pill_rim, false, 1.4)
+			draw_string(font, Vector2(pill_r.position.x + 2.0, pill_r.position.y + 12.0), badge_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 4.0, 10, pill_txt_c)
 
 		if hotkey_tag != "" and not OS.has_feature("mobile") and font != null:
 			var hk_r: Rect2 = Rect2(2.0, 2.0, 14.0, 14.0)
@@ -2101,6 +2101,8 @@ func _rebuild_battle_hud() -> void:
 	# Dynamic Combo / Aura / Overload / Endless Anomaly Pill (below top ribbon)
 	hud_status_pill = PanelContainer.new()
 	hud_status_pill.position = Vector2(float(sl), float(st_top + 60))
+	hud_status_pill.set_meta("st_top", st_top)
+	hud_status_pill.set_meta("sl", sl)
 	hud_status_pill.add_theme_stylebox_override("panel", _make_ivory_pill_style(12, 5, false))
 	hud_status_pill.mouse_filter = Control.MOUSE_FILTER_PASS
 	hud_status_pill.visible = false
@@ -2237,6 +2239,7 @@ func _rebuild_battle_hud() -> void:
 	tr_hb.add_child(hud_speed_btn)
 
 	var menu_b: Button = _make_ivory_round_btn("⚙", 48.0, 20)
+	menu_b.tooltip_text = I18n.t("pause_btn_tip")
 	menu_b.pressed.connect(_open_pause_modal)
 	tr_hb.add_child(menu_b)
 
@@ -3119,12 +3122,12 @@ func _refresh_spell_orb(orb: SpellOrbWidget, skill_id: String) -> void:
 			if int(sp_p.get("ice_seal_hp", 0)) > 0:
 				has_sealed_pad = true
 				break
-		if orb.cd_rem <= 0.0:
-			var ab_th: Dictionary = arena.get_active_boss()
-			if not ab_th.is_empty() and not bool(ab_th.get("bounty_boss", false)) and not bool(ab_th.get("xp_boss", false)):
-				var b_ccd: float = float(ab_th.get("cast_cd", 99.0))
-				if b_ccd > 0.0 and b_ccd < 2.0:
-					has_boss_windup = true
+	if (skill_id == "thunder" or skill_id == "blizzard") and orb.cd_rem <= 0.0:
+		var ab_th: Dictionary = arena.get_active_boss()
+		if not ab_th.is_empty() and not bool(ab_th.get("bounty_boss", false)) and not bool(ab_th.get("xp_boss", false)):
+			var b_ccd: float = float(ab_th.get("cast_cd", 99.0))
+			if b_ccd > 0.0 and b_ccd < 2.5:
+				has_boss_windup = true
 	orb.urgent_seal = has_sealed_pad
 	orb.urgent_interrupt = has_boss_windup
 	orb.badge_txt = "" if orb.cd_rem > 0.0 else I18n.t("skill_empty" if orb.dimmed else "skill_ready")
@@ -3336,6 +3339,11 @@ func _refresh_live_counters() -> void:
 		hud_boss_wrap.scale = Vector2.ONE
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = false
+	var hud_vp_w: float = get_viewport_rect().size.x
+	if hud_status_pill != null and is_instance_valid(hud_status_pill):
+		var sp_st: int = int(hud_status_pill.get_meta("st_top", 8))
+		var sp_sl: int = int(hud_status_pill.get_meta("sl", 8))
+		hud_status_pill.position = Vector2(float(sp_sl), float(sp_st + (100 if (hud_boss_wrap.visible and hud_vp_w < 1060.0) else 60)))
 	if dps_panel != null and is_instance_valid(dps_panel):
 		var dps_st: int = int(dps_panel.get_meta("st_top", 8))
 		var dps_sb: int = int(dps_panel.get_meta("sb_bot", 8))
@@ -4285,7 +4293,11 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var ucost: int = arena.get_upgrade_cost(pad_idx)
 			var up_lbl: String = I18n.tf("upgrade_to_fmt", [lv + 1, ucost]) + (" (+%d DPS)" % dps_delta if dps_delta > 0 else "")
 			var up_b: Button = _make_btn(up_lbl, Vector2(240.0, 58.0), Color(0.22, 0.58, 0.28), 15)
+			up_b.clip_text = true
+			up_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			up_b.disabled = arena.gold < ucost
+			if up_b.disabled:
+				up_b.tooltip_text = I18n.tf("shortfall_gold_fmt", [ucost - arena.gold])
 			up_b.pressed.connect(func () -> void:
 				if arena.upgrade_tower(pad_idx, false, false):
 					_open_pad_dialog(pad_idx, false)
@@ -4416,7 +4428,11 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var sb_txt: String = ("%s +1 (⚒%d)" % [I18n.t("star_break"), hcost] if use_h else "%s +1 (%dG)" % [I18n.t("star_break"), scost]) + (" +%d" % dps_delta if dps_delta > 0 else "")
 			var sb_btn: Button = _make_btn(sb_txt, Vector2(128.0, 50.0), Color(0.22, 0.56, 0.30) if use_h else Color(0.62, 0.42, 0.12), 13)
 			sb_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sb_btn.clip_text = true
+			sb_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			sb_btn.disabled = (not use_h) and arena.gold < scost
+			if sb_btn.disabled:
+				sb_btn.tooltip_text = I18n.tf("shortfall_gold_fmt", [scost - arena.gold])
 			sb_btn.pressed.connect(func () -> void:
 				if arena.star_break_tower(pad_idx, use_h):
 					_open_pad_dialog(pad_idx, false)
@@ -4429,6 +4445,8 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 				var b_txt: String = I18n.tf("star_batch_hammer_fmt", [b_steps, int(batch_plan["hammer_cost"])]) if use_h else I18n.tf("star_batch_gold_fmt", [b_steps, int(batch_plan["gold_cost"])])
 				var sb_batch: Button = _make_btn(b_txt, Vector2(110.0, 50.0), Color(0.16, 0.46, 0.24) if use_h else Color(0.52, 0.32, 0.08), 13)
 				sb_batch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				sb_batch.clip_text = true
+				sb_batch.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 				sb_batch.pressed.connect(func () -> void:
 					if arena.star_break_batch(pad_idx, 5, use_h) > 0:
 						_open_pad_dialog(pad_idx, false)
@@ -6054,7 +6072,10 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 					prev_col = Color(1.0, 0.62, 0.24)
 			var prev_l: Label = Label.new()
 			prev_l.text = prev_txt
+			prev_l.tooltip_text = prev_txt
+			prev_l.mouse_filter = Control.MOUSE_FILTER_PASS
 			prev_l.clip_text = true
+			prev_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			_style_outlined_label(prev_l, 11, prev_col, 2)
 			sel_info_vb.add_child(prev_l)
 
@@ -6101,6 +6122,12 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 		if compact_gw:
 			rf_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rf_b.disabled = is_lck or GameData.stardust < rf_cost
+		if is_lck:
+			rf_b.tooltip_text = I18n.t("gem_reforge_locked_tip")
+		elif GameData.stardust < rf_cost:
+			rf_b.tooltip_text = I18n.tf("shortfall_dust_fmt", [rf_cost - GameData.stardust])
+		else:
+			rf_b.tooltip_text = I18n.t("gem_reforge_tip")
 		rf_b.pressed.connect(func () -> void:
 			if GemSystem.reforge_gem(_selected_gem_uid):
 				AudioManager.play_sfx("upgrade")
@@ -6673,7 +6700,7 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 
 		var db: Button = _make_btn(
 			I18n.t("deploy_hero" if dep else "select_hero"),
-			Vector2(76.0, 38.0) if compact_sh else Vector2(118.0, 48.0),
+			Vector2(76.0, 48.0) if compact_sh else Vector2(118.0, 48.0),
 			Color(0.22, 0.56, 0.28) if dep else Color(0.22, 0.46, 0.72),
 			11 if compact_sh else 14
 		)
@@ -6693,7 +6720,7 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		var up_cost: int = 60 * star
 		var can_star_up: bool = star < 5 and GameData.souls >= up_cost
 		var sb_txt: String = I18n.t("hero_max_star") if star >= 5 else (("%s%s (%d◈)" % ["▲ " if can_star_up else "", I18n.t("star_up_hero"), up_cost]))
-		var sb: Button = _make_btn(sb_txt, Vector2(86.0, 38.0) if compact_sh else Vector2(132.0, 48.0), Color(0.24, 0.56, 0.24) if can_star_up else Color(0.62, 0.42, 0.12), 11 if compact_sh else 14)
+		var sb: Button = _make_btn(sb_txt, Vector2(86.0, 48.0) if compact_sh else Vector2(132.0, 48.0), Color(0.24, 0.56, 0.24) if can_star_up else Color(0.62, 0.42, 0.12), 11 if compact_sh else 14)
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if compact_sh:
 			sb.clip_text = true
@@ -6846,7 +6873,7 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 			max_hb.add_child(_make_wax_seal_stamp(false, I18n.t("talent_maxed"), 34.0 if compact_t else 42.0, 13 if compact_t else 16, INK_GREEN))
 			rvb.add_child(max_hb)
 		else:
-			var tb_btn: Button = _make_btn(I18n.tf("talent_research_fmt", [cost]), Vector2(140.0 if compact_t else 200.0, 40.0 if compact_t else 48.0), Color(0.22, 0.56, 0.28), 13 if compact_t else 15)
+			var tb_btn: Button = _make_btn(I18n.tf("talent_research_fmt", [cost]), Vector2(140.0 if compact_t else 200.0, 48.0), Color(0.22, 0.56, 0.28), 13 if compact_t else 15)
 			tb_btn.disabled = GameData.souls < cost
 			if tb_btn.disabled:
 				tb_btn.tooltip_text = I18n.tf("shortfall_souls_fmt", [cost - GameData.souls])
