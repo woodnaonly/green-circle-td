@@ -250,6 +250,8 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			if not reach.has_point(mp):
 				continue
 			var mf: float = smoothstep(0.0, 0.20, minf(mc, 1.0 - mc)) * _anomaly_strength
+			if quality == 2:
+				surface.draw_circle(mp + Vector2(4.0, 10.0), 3.0, Color(0.08, 0.05, 0.07, 0.14 * mf))
 			if _anomaly_id == "blood":
 				surface.draw_circle(mp, 4.0, Color(0.18, 0.04, 0.06, 0.50 * mf))
 				surface.draw_circle(mp, 3.0, Color(0.92, 0.16, 0.24, 0.58 * mf))
@@ -283,11 +285,19 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				continue
 			var ofade: float = smoothstep(0.0, 0.18, minf(oc, 1.0 - oc)) * _overdrive_focus
 			var orad: float = 3.8 if (oi % 2 == 0) else 2.8
+			var od_c: Color = Color(1.0, 0.90, 0.42, 0.76 * ofade) if (oi % 2 == 0) else Color(0.36, 0.92, 1.0, 0.74 * ofade)
+			if quality == 2:
+				surface.draw_line(op, op + Vector2(0.0, 8.5 + 3.5 * _overdrive_urgent), Color(od_c.r, od_c.g, od_c.b, 0.32 * ofade), 1.3, true)
+			var orad_o: float = orad + 1.2
+			_snow_glint[0] = op + Vector2(0.0, -orad_o)
+			_snow_glint[1] = op + Vector2(orad_o * 0.72, 0.0)
+			_snow_glint[2] = op + Vector2(0.0, orad_o)
+			_snow_glint[3] = op + Vector2(-orad_o * 0.72, 0.0)
+			surface.draw_colored_polygon(_snow_glint, Color(0.10, 0.08, 0.14, 0.62 * ofade))
 			_snow_glint[0] = op + Vector2(0.0, -orad)
 			_snow_glint[1] = op + Vector2(orad * 0.72, 0.0)
 			_snow_glint[2] = op + Vector2(0.0, orad)
 			_snow_glint[3] = op + Vector2(-orad * 0.72, 0.0)
-			var od_c: Color = Color(1.0, 0.90, 0.42, 0.72 * ofade) if (oi % 2 == 0) else Color(0.36, 0.92, 1.0, 0.68 * ofade)
 			surface.draw_colored_polygon(_snow_glint, od_c)
 
 # A single generated texture pass on the battle canvas after world effects.

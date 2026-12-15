@@ -310,6 +310,10 @@ func play_ice_seal_shatter_sfx() -> void:
 	play_sfx("frost", -4.5, 1.32)
 	vibrate(25)
 
+func play_ice_seal_thaw_sfx() -> void:
+	play_sfx("frost", -6.4, 1.36)
+	play_sfx("pickup", -9.2, 1.28)
+
 var _last_ward_sfx_ms: int = -1000
 var _last_serpent_shot_ms: int = -1000
 var _last_bond_sfx_ms: int = -1000
@@ -466,6 +470,19 @@ func play_soul_overdrive_sfx() -> void:
 	play_sfx("bond", -2.2, 1.10)
 	play_sfx("aura", -3.8, 1.18)
 	vibrate(35)
+
+func play_overdrive_urgent_sfx() -> void:
+	play_sfx("bond", -7.2, 1.38)
+	play_sfx("aura", -9.6, 1.28)
+	vibrate(14)
+
+func play_active_skill_ready_sfx(skill_id: String) -> void:
+	if skill_id == "blizzard":
+		play_sfx("frost", -8.2, 1.34)
+		play_sfx("bond", -10.5, 1.30)
+	else:
+		play_sfx("lightning", -8.4, 1.28)
+		play_sfx("bond", -10.2, 1.36)
 
 func play_special_boss_summon_sfx(is_xp: bool) -> void:
 	if is_xp:

@@ -190,6 +190,8 @@ void fragment() {
 		vec3 od_col = mix(vec3(0.28, 0.86, 0.96), vec3(1.0, 0.86, 0.36), 0.45 + 0.35 * sin(elapsed * 1.8 + place.x * 0.008));
 		od_col = mix(od_col, vec3(1.0, 0.66, 0.22), overdrive_urgent * 0.45);
 		ink += od_col * (0.045 + 0.075 * ley) * od_edge * overdrive_focus * od_pulse;
+		float od_center = (1.0 - od_edge) * (0.012 + 0.018 * ley) * (1.0 + 0.45 * overdrive_urgent);
+		ink += od_col * od_center * overdrive_focus * od_pulse;
 	}
 	COLOR = vec4(ink, 1.0);
 }

@@ -458,6 +458,7 @@ var hud_boss_btn: Button
 var hud_boss_cast_badge: Label
 var hud_boss_cast_bar: ColorRect
 var _boss_interrupt_flash_until: int = 0
+var _last_boss_tip_k: String = ""
 var _boss_wrap_normal_sb: StyleBoxFlat
 var _boss_wrap_warn_sb: StyleBoxFlat
 var _boss_badge_warn_sb: StyleBoxFlat
@@ -1437,6 +1438,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var lang_b: Button = _make_ivory_round_btn(I18n.t("lang_btn"), 48.0, 12)
 	lang_b.custom_minimum_size = Vector2(76.0, 48.0)
+	lang_b.tooltip_text = I18n.t("pause_lang_tip")
 	lang_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		I18n.cycle_lang()
@@ -1448,6 +1450,7 @@ func _rebuild_lobby_ui() -> void:
 	# 3. LEFT / RIGHT EDGE SCROLL ARROWS + BOTTOM PAGE DOT TRACK (1 · 2 · 3 · …)
 	# =========================================================================
 	var left_arrow: Button = _make_ivory_round_btn("◀", 48.0, 18)
+	left_arrow.tooltip_text = I18n.t("lobby_prev_ch_tip")
 	left_arrow.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	left_arrow.offset_left = float(sl)
 	left_arrow.offset_right = float(sl + 48)
@@ -1467,6 +1470,7 @@ func _rebuild_lobby_ui() -> void:
 	lobby_layer.add_child(left_arrow)
 
 	var right_arrow: Button = _make_ivory_round_btn("▶", 48.0, 18)
+	right_arrow.tooltip_text = I18n.t("lobby_next_ch_tip")
 	right_arrow.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	right_arrow.offset_left = -float(sr + 48)
 	right_arrow.offset_right = -float(sr)
@@ -1848,6 +1852,9 @@ func _rebuild_lobby_ui() -> void:
 	if boss_ico != null:
 		var b_pan: PanelContainer = PanelContainer.new()
 		b_pan.custom_minimum_size = Vector2(42.0, 42.0) if compact_h else Vector2(54.0, 54.0)
+		b_pan.mouse_filter = Control.MOUSE_FILTER_PASS
+		var lb_id: String = ["infernal", "frost_wyrm", "lich_lord"][clampi(selected_chapter, 0, 2)]
+		b_pan.tooltip_text = "%s\n%s" % [I18n.pick(sel_meta, "boss_label"), I18n.t("codex_hint_" + lb_id)]
 		b_pan.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.94, 0.88, 0.74, 0.96), Color(0.76, 0.42, 0.22, 0.85), 12 if compact_h else 14, 2, 3 if compact_h else 4, 3 if compact_h else 4, 2))
 		b_pan.add_child(_make_icon_rect(boss_ico, Vector2(34.0, 34.0) if compact_h else Vector2(44.0, 44.0)))
 		boss_box.add_child(b_pan)
@@ -3196,7 +3203,10 @@ func _refresh_scout() -> void:
 	var boss_id_sc: String = str(forecast.get("boss_id", ""))
 	if boss_id_sc != "" and GameData.ENEMIES.has(boss_id_sc):
 		scout_panel.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.99, 0.90, 0.80, 0.95), Color(0.84, 0.28, 0.18), 16, 2, 8, 2, 4))
-		scout_panel.tooltip_text = I18n.tf("scout_boss_tip_fmt", [I18n.pick(GameData.ENEMIES[boss_id_sc], "name"), I18n.t("codex_hint_" + boss_id_sc)])
+		var sc_b_tip: String = I18n.tf("scout_boss_tip_fmt", [I18n.pick(GameData.ENEMIES[boss_id_sc], "name"), I18n.t("codex_hint_" + boss_id_sc)])
+		if bool(forecast.get("dual_affix", false)):
+			sc_b_tip += "\n" + I18n.t("boss_dual_affix_tag")
+		scout_panel.tooltip_text = sc_b_tip
 	else:
 		scout_panel.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.98, 0.94, 0.85, 0.93), GOLD_TRIM, 16, 2, 8, 2, 4))
 		var roster_parts: PackedStringArray = PackedStringArray()
@@ -3463,6 +3473,11 @@ func _refresh_live_counters() -> void:
 			hud_boss_btn.text = "%s%s %d%% (%s)" % [sh_tag, I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"]))]
 		else:
 			hud_boss_btn.text = "%s%s  %d%% (%s / %s)" % [sh_tag, I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"])), _fmt_compact_num(float(boss["max_hp"]))]
+		var b_arm_live: int = int(round(maxf(0.0, float(boss.get("armor", 0.0)) - float(boss.get("armor_shred", 0.0)))))
+		var b_tip_k: String = "%s|%d|%d|%s" % [str(boss["id"]), b_arm_live, sh_taps, I18n.lang]
+		if b_tip_k != _last_boss_tip_k:
+			_last_boss_tip_k = b_tip_k
+			hud_boss_btn.tooltip_text = "%s · %s\n%s\n%s" % [I18n.pick(bmeta, "name"), I18n.tf("boss_bar_live_stat_fmt", [b_arm_live, sh_taps]), I18n.t("codex_hint_" + str(boss["id"])), I18n.t("boss_bar_tip")]
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = casting_soon or interrupt_flash
 			if interrupt_flash:
@@ -4460,7 +4475,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var br_id_p: String = str(bd["id"])
 			var trait_map: Dictionary = {
 				"sniper": [["+35%RNG·+10%SPD", "+35%程·+10%速", "+35%程·+10%速", Color(0.18, 0.44, 0.72)], ["×2.45 Boss·+12Pen", "×2.45首领·+12穿", "×2.45首領·+12穿", Color(0.66, 0.24, 0.16)]],
-				"multishot": [["×3 Volley·+6Pen", "×3齐射·+6穿", "×3齊射·+6穿", Color(0.18, 0.54, 0.28)], ["×1.55 Solo", "×1.55单焦", "×1.55單焦", Color(0.56, 0.36, 0.10)]],
+				"multishot": [["×3 Volley·+8Pen", "×3齐射·+8穿", "×3齊射·+8穿", Color(0.18, 0.54, 0.28)], ["×1.65 Solo", "×1.65单焦", "×1.65單焦", Color(0.56, 0.36, 0.10)]],
 				"ice_lance": [["×3.15/3.80 Shatter", "×3.15/3.80碎冰", "×3.15/3.80碎冰", Color(0.14, 0.48, 0.76)], ["+24%SPD·+10Pen", "+24%速·+10穿", "+24%速·+10穿", Color(0.46, 0.22, 0.68)]],
 				"blizzard_spire": [["+16%SPD·+6Pen", "+16%速·+6穿", "+16%速·+6穿", Color(0.14, 0.48, 0.76)], ["×1.55/1.85 Chill", "×1.55/1.85冰伤", "×1.55/1.85冰傷", Color(0.18, 0.54, 0.44)]],
 				"venom_lord": [["+18%SPD·+9Pen", "+18%速·+9穿", "+18%速·+9穿", Color(0.32, 0.56, 0.14)], ["×2.25 Boss·-18Arm", "×2.25首领·-18甲", "×2.25首領·-18甲", Color(0.66, 0.18, 0.24)]],
@@ -5540,17 +5555,25 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	var s_bond: int = int(summary.get("bond_count", 0))
 	var s_rel: int = int(summary.get("relic_count", 0))
 	var s_anom: String = str(summary.get("active_anomaly", ""))
-	if s_myth > 0 or s_bond > 0 or s_rel > 0 or s_anom != "":
+	var s_top_star: int = int(summary.get("top_star_lv", 0))
+	var s_top_id: String = str(summary.get("top_star_id", ""))
+	var s_top_m: bool = bool(summary.get("top_star_mythic", false))
+	if s_myth > 0 or s_bond > 0 or s_rel > 0 or s_anom != "" or s_top_star > 0:
 		var ctx_parts: PackedStringArray = PackedStringArray()
 		ctx_parts.append(I18n.tf("settle_build_summary_fmt", [s_myth, s_bond, s_rel]))
+		if s_top_star > 0 and s_top_id != "":
+			var ts_nm: String = I18n.pick(GameData.MYTHIC_TOWERS[s_top_id], "name") if (s_top_m and GameData.MYTHIC_TOWERS.has(s_top_id)) else (I18n.pick(GameData.TOWERS[s_top_id], "name") if GameData.TOWERS.has(s_top_id) else s_top_id)
+			ctx_parts.append(I18n.tf("settle_top_star_fmt", [s_top_star, ts_nm]))
 		if s_anom in ["blood", "rift", "soul"]:
 			var anom_lbl: String = I18n.t("anom_" + s_anom + "_short").replace(" ▸", "").strip_edges()
 			ctx_parts.append(I18n.tf("settle_anom_fmt", [anom_lbl]))
 		var ctx_pill: PanelContainer = PanelContainer.new()
+		ctx_pill.mouse_filter = Control.MOUSE_FILTER_PASS
 		ctx_pill.add_theme_stylebox_override("panel", _make_style(Color(0.20, 0.14, 0.09, 0.86), Color(0.66, 0.48, 0.24, 0.85), 8, 1, 10, 4))
 		set_body.add_child(ctx_pill)
 		var ctx_l: Label = Label.new()
 		ctx_l.text = "  ·  ".join(ctx_parts)
+		ctx_pill.tooltip_text = ctx_l.text
 		ctx_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ctx_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_style_outlined_label(ctx_l, 11, Color(0.92, 0.88, 0.78), 2)
@@ -5586,15 +5609,17 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 			mvp_name = I18n.pick(GameData.MYTHIC_TOWERS[mvp_id], "name")
 		elif GameData.TOWERS.has(mvp_id):
 			mvp_name = I18n.pick(GameData.TOWERS[mvp_id], "name")
+		var mvp_star: int = int(mvp_e.get("star_lv", 0))
+		var mvp_disp: String = ("%s ★%d" % [mvp_name, mvp_star]) if mvp_star > 0 else mvp_name
 		var mvp_dmg: float = float(mvp_e.get("dmg", 0.0))
 		var mvp_spent: int = int(mvp_e.get("spent", 0))
 		var mvp_pill: PanelContainer = PanelContainer.new()
 		mvp_pill.add_theme_stylebox_override("panel", _make_style(Color(0.32, 0.20, 0.06, 0.92), GOLD_TRIM, 7, 1, 8, 2))
 		var mvp_l: Label = Label.new()
 		if mvp_spent > 0:
-			mvp_l.text = I18n.tf("settle_mvp_eff_fmt", [mvp_name, _fmt_compact_num(mvp_dmg / float(mvp_spent))])
+			mvp_l.text = I18n.tf("settle_mvp_eff_fmt", [mvp_disp, _fmt_compact_num(mvp_dmg / float(mvp_spent))])
 		else:
-			mvp_l.text = "♛ MVP %s · %d%%" % [mvp_name, int(round(clampf(mvp_dmg / total_dmg, 0.0, 1.0) * 100.0))]
+			mvp_l.text = I18n.tf("settle_mvp_share_fmt", [mvp_disp, int(round(clampf(mvp_dmg / total_dmg, 0.0, 1.0) * 100.0))])
 		mvp_l.clip_text = true
 		mvp_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		mvp_pill.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -5656,8 +5681,10 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 			sw_r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			leg_hb.add_child(sw_r)
 			var leg_l: Label = Label.new()
+			var d_slv: int = int(de.get("star_lv", 0))
+			var e_disp: String = ("%s ★%d" % [ename, d_slv]) if d_slv > 0 else ename
 			var k_suf: String = (" · " + I18n.tf("settle_kills_fmt", [dk])) if dk > 0 else ""
-			leg_l.text = "%s %d%% (%s%s)" % [ename, int(round(share * 100.0)), dval_s, k_suf]
+			leg_l.text = "%s %d%% (%s%s)" % [e_disp, int(round(share * 100.0)), dval_s, k_suf]
 			leg_l.add_theme_font_size_override("font_size", 11)
 			leg_l.add_theme_color_override("font_color", INK_DARK)
 			leg_hb.add_child(leg_l)
@@ -6663,34 +6690,57 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 
 			var tw_ico1: Texture2D = _get_tex(str(GameData.TOWERS[t1]["sprite"]))
 			if tw_ico1 != null:
-				tw_row1.add_child(_make_icon_rect(tw_ico1, Vector2(32.0, 36.0)))
+				tw_row1.add_child(_make_icon_rect(tw_ico1, Vector2(22.0, 24.0) if compact_g else Vector2(32.0, 36.0)))
 
 			var tnl1: Label = Label.new()
 			tnl1.text = I18n.pick(GameData.TOWERS[t1], "name")
-			tnl1.add_theme_font_size_override("font_size", 17)
+			tnl1.add_theme_font_size_override("font_size", 13 if compact_g else 17)
 			tnl1.add_theme_color_override("font_color", INK_DARK)
 			tw_row1.add_child(tnl1)
 
 			var af_box1: PanelContainer = PanelContainer.new()
-			af_box1.add_theme_stylebox_override("panel", _make_style(Color(0.86, 0.77, 0.58, 0.62), Color(0.60, 0.42, 0.18), 8, 1, 12, 8))
+			af_box1.add_theme_stylebox_override("panel", _make_style(Color(0.86, 0.77, 0.58, 0.62), Color(0.60, 0.42, 0.18), 8, 1, 8 if compact_g else 12, 4 if compact_g else 8))
 			pvb.add_child(af_box1)
 
 			var afl1: Label = Label.new()
 			afl1.text = GemSystem.format_gem_desc(g1)
 			afl1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			afl1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			afl1.add_theme_font_size_override("font_size", 16)
+			afl1.add_theme_font_size_override("font_size", 12 if compact_g else 16)
 			afl1.add_theme_color_override("font_color", r_text_cols[r1])
 			af_box1.add_child(afl1)
 	else:
-		# 10-Pull 5x2 Grid of Vertical Parchment Gem Pedestal Cards
+		# 10-Pull Rarity Tally Summary Pill + 5x2 Grid of Vertical Parchment Gem Pedestal Cards
+		var r_counts: Array[int] = [0, 0, 0, 0, 0]
+		for g_cnt in items:
+			r_counts[clampi(int(g_cnt.get("rarity", 0)), 0, 4)] += 1
+		var tally_parts: PackedStringArray = PackedStringArray()
+		for ri_t in range(4, -1, -1):
+			if r_counts[ri_t] > 0:
+				tally_parts.append("%s ×%d" % [GemSystem.get_rarity_name(ri_t), r_counts[ri_t]])
+		var g10_vb: VBoxContainer = VBoxContainer.new()
+		g10_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g10_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		g10_vb.add_theme_constant_override("separation", 5 if compact_g else 8)
+		gacha_sc.add_child(g10_vb)
+		if not tally_parts.is_empty():
+			var tally_pill: PanelContainer = PanelContainer.new()
+			tally_pill.add_theme_stylebox_override("panel", _make_style(Color(0.24, 0.14, 0.07, 0.90), GOLD_TRIM, 8, 1, 10, 3))
+			g10_vb.add_child(tally_pill)
+			var tally_l: Label = Label.new()
+			tally_l.text = I18n.tf("gacha_rarity_tally_fmt", ["  ·  ".join(tally_parts)])
+			tally_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tally_l.clip_text = true
+			tally_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			_style_outlined_label(tally_l, 11 if compact_g else 13, GOLD_TEXT, 2)
+			tally_pill.add_child(tally_l)
 		var grid: GridContainer = GridContainer.new()
 		grid.columns = 5
 		grid.add_theme_constant_override("h_separation", 6 if compact_g else 10)
 		grid.add_theme_constant_override("v_separation", 6 if compact_g else 10)
 		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		gacha_sc.add_child(grid)
+		g10_vb.add_child(grid)
 
 		for g in items:
 			var r: int = clampi(int(g.get("rarity", 0)), 0, 4)
@@ -6700,6 +6750,8 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 			var ped_card: PanelContainer = PanelContainer.new()
 			ped_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			ped_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			ped_card.mouse_filter = Control.MOUSE_FILTER_PASS
+			ped_card.tooltip_text = "[%s] %s\n%s" % [GemSystem.get_rarity_name(r), I18n.pick(GameData.TOWERS[t_id], "name"), GemSystem.format_gem_desc(g)]
 			ped_card.add_theme_stylebox_override("panel", _make_parchment_style(r >= 2, 10, 8))
 			grid.add_child(ped_card)
 
@@ -6750,6 +6802,7 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 			var tnl: Label = Label.new()
 			tnl.text = I18n.pick(GameData.TOWERS[t_id], "name")
 			tnl.clip_text = true
+			tnl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			tnl.add_theme_font_size_override("font_size", 10 if compact_g else 12)
 			tnl.add_theme_color_override("font_color", INK_DARK)
 			tw_hb.add_child(tnl)
@@ -6772,10 +6825,17 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 
 	var g_btn_h: float = 48.0 if compact_g else 52.0
 	var ok_b: Button = _make_btn(I18n.t("gacha_collect"), Vector2(180.0 if compact_g else 210.0, g_btn_h), Color(0.22, 0.58, 0.28), 14 if compact_g else 16)
+	ok_b.clip_text = true
+	ok_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ok_b.tooltip_text = I18n.t("gacha_collect")
 	ok_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		if not items.is_empty():
-			_selected_gem_uid = int(items[0].get("uid", _selected_gem_uid))
+			var best_g: Dictionary = items[0]
+			for gi_b in items:
+				if int(gi_b.get("rarity", 0)) > int(best_g.get("rarity", 0)):
+					best_g = gi_b
+			_selected_gem_uid = int(best_g.get("uid", _selected_gem_uid))
 		_open_gem_workshop_modal(false)
 	)
 	bot_hb.add_child(ok_b)
@@ -6783,6 +6843,9 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 	if items.size() == 1:
 		if is_gold_pull and GameData.gold_keys >= 1:
 			var ag1_b: Button = _make_btn(I18n.t("gacha_again_1"), Vector2(170.0 if compact_g else 190.0, g_btn_h), Color(0.62, 0.42, 0.12), 13 if compact_g else 15, _get_tex("res://assets/ui/chest_gold.png"))
+			ag1_b.clip_text = true
+			ag1_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			ag1_b.tooltip_text = I18n.tf("gw_chest_keys_tip_fmt", [I18n.t("gacha_again_1"), GameData.gold_keys, 1])
 			ag1_b.pressed.connect(func () -> void:
 				if GameData.gold_keys > 0:
 					GameData.gold_keys -= 1
@@ -6793,6 +6856,9 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 			bot_hb.add_child(ag1_b)
 		elif (not is_gold_pull) and GameData.silver_keys >= 1:
 			var ags_b: Button = _make_btn(I18n.t("gacha_again_1"), Vector2(170.0 if compact_g else 190.0, g_btn_h), Color(0.22, 0.46, 0.72), 13 if compact_g else 15, _get_tex("res://assets/ui/chest_silver.png"))
+			ags_b.clip_text = true
+			ags_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			ags_b.tooltip_text = I18n.tf("gw_chest_keys_tip_fmt", [I18n.t("gacha_again_1"), GameData.silver_keys, 1])
 			ags_b.pressed.connect(func () -> void:
 				if GameData.silver_keys > 0:
 					GameData.silver_keys -= 1
@@ -6804,6 +6870,9 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 
 	if GameData.gold_keys >= 10:
 		var ag10_b: Button = _make_btn(I18n.t("gacha_again_10"), Vector2(190.0 if compact_g else 220.0, g_btn_h), Color(0.68, 0.22, 0.18), 14 if compact_g else 16, _get_tex("res://assets/ui/chest_gold.png"))
+		ag10_b.clip_text = true
+		ag10_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		ag10_b.tooltip_text = I18n.tf("gw_chest_keys_tip_fmt", [I18n.t("gacha_again_10"), GameData.gold_keys, 10])
 		ag10_b.pressed.connect(func () -> void:
 			if GameData.gold_keys >= 10:
 				GameData.gold_keys -= 10
@@ -7945,6 +8014,8 @@ func _open_patrol_modal() -> void:
 	cap_title.text = I18n.t("patrol_banner_caption")
 	cap_title.clip_text = true
 	cap_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	cap_title.mouse_filter = Control.MOUSE_FILTER_PASS
+	cap_title.tooltip_text = cap_title.text
 	_style_outlined_label(cap_title, 15 if is_short_p else 19, GOLD_TEXT, 4)
 	cap_vb.add_child(cap_title)
 
@@ -8085,6 +8156,10 @@ func _open_patrol_modal() -> void:
 	for cs in crate_specs:
 		var cc: PanelContainer = PanelContainer.new()
 		cc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cc.mouse_filter = Control.MOUSE_FILTER_PASS
+		cc.tooltip_text = "%s: %s" % [str(cs[1]), str(cs[2])]
+		if sec_p < 300:
+			cc.modulate.a = 0.62
 		cc.add_theme_stylebox_override("panel", _make_parchment_style(false, 12, 10))
 		crates_hb.add_child(cc)
 
@@ -8294,6 +8369,20 @@ func _open_carnival_modal(animate: bool = true) -> void:
 # =============================================================================
 func _open_mutator_modal(animate: bool = true) -> void:
 	var vb: VBoxContainer = _create_modal_card(I18n.t("mutator_btn"), Vector2(940.0, 480.0), true, animate)
+	if not GameData.active_mutators.is_empty():
+		var m_hdr: HBoxContainer = vb.get_meta("header_row")
+		if m_hdr != null:
+			var clr_b: Button = _make_btn(I18n.t("mutator_clear_all"), Vector2(124.0, 48.0), Color(0.46, 0.28, 0.16), 13)
+			clr_b.clip_text = true
+			clr_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			clr_b.tooltip_text = I18n.t("mutator_clear_all_tip")
+			clr_b.pressed.connect(func () -> void:
+				AudioManager.play_sfx("click")
+				GameData.active_mutators.clear()
+				GameData.save_data()
+				_open_mutator_modal(false)
+			)
+			m_hdr.add_child(clr_b)
 	_add_close_header_btn(vb)
 
 	# Top Summary Plaque
@@ -8357,6 +8446,8 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		var sc_card: PanelContainer = PanelContainer.new()
 		sc_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc_card.mouse_filter = Control.MOUSE_FILTER_PASS
+		sc_card.tooltip_text = "%s\n%s: %s\n%s: %s" % [I18n.pick(m, "name"), I18n.t("mutator_risk_hdr"), I18n.t("mut_risk_" + mid), I18n.t("mutator_reward_hdr"), I18n.t("mut_rew_" + mid)]
 		var m_px: int = 10 if compact_m else 16
 		var m_py: int = 8 if compact_m else 12
 		if on:
@@ -8385,6 +8476,8 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		var nl: Label = Label.new()
 		nl.text = I18n.pick(m, "name")
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nl.clip_text = true
+		nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if on:
 			_style_outlined_label(nl, 15 if compact_m else 19, GOLD_TEXT, 3)
 		else:
@@ -8445,6 +8538,10 @@ func _open_mutator_modal(animate: bool = true) -> void:
 			Color(0.22, 0.46, 0.72) if on else Color(0.68, 0.22, 0.18),
 			13 if compact_m else 15
 		)
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mb.clip_text = true
+		mb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		mb.tooltip_text = mb.text
 		var mid_cap: String = mid
 		mb.pressed.connect(func () -> void:
 			AudioManager.play_sfx("bond" if not GameData.active_mutators.has(mid_cap) else "click")

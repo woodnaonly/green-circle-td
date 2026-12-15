@@ -118,7 +118,7 @@ const TOWERS: Dictionary = {
 		"turret": "res://assets/sprites/towers/turret_archer.png",
 		"branches": [
 			{"id": "sniper", "name": "鹰眼狙击", "name_tw": "鷹眼狙擊", "name_en": "Deadeye Sniper", "desc": "射程+35%、攻速+10%，必中无视闪避，高暴击+12穿透，首领/精英2.45倍", "desc_tw": "射程+35%、攻速+10%，必中無視閃避，高暴擊+12穿透，首領/精英2.45倍", "desc_en": "+35% Range, +10% SPD, True-Sight, +12 Pierce & 1.95x/2.45x Boss"},
-			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "攻速+16%、+6穿透，齐射3支箭矢（单目标1.55倍聚焦）", "desc_tw": "攻速+16%、+6穿透，齊射3支箭矢（單目標1.55倍聚焦）", "desc_en": "+16% SPD, +6 Pierce, 3-arrow volley (1.55x solo focus)"}
+			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "攻速+20%、+8穿透，齐射3支箭矢（单目标1.65倍聚焦）", "desc_tw": "攻速+20%、+8穿透，齊射3支箭矢（單目標1.65倍聚焦）", "desc_en": "+20% SPD, +8 Pierce, 3-arrow volley (1.65x solo focus)"}
 		]
 	},
 	"frost": {
@@ -128,7 +128,7 @@ const TOWERS: Dictionary = {
 		"color": Color(0.35, 0.78, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
 		"branches": [
-			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "攻速+16%、+6穿透，冰环50%减速+破甲，对减速/冰冻1.55/1.85倍（小群聚焦）", "desc_tw": "攻速+16%、+6穿透，冰環50%減速+破甲，對減速/冰凍1.55/1.85倍（小群聚焦）", "desc_en": "+16% SPD, +6 Pierce, 50% slow+shred, 1.55x/1.85x vs slow/frozen (pack focus)"},
+			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "攻速+16%、+6穿透，冰环50%减速+破甲，对减速/冰冻1.55/1.85倍（小群聚焦）", "desc_tw": "攻速+16%、+6穿透，冰環50%減速+破甲，對減速/冰凍1.55/1.85倍（小群聚焦）", "desc_en": "+16% SPD, +6 Pierce, 50% slow+shred, 1.55x/1.85x chill (pack focus)"},
 			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "攻速+24%、+10穿透，对减速/冰冻3.15/3.80倍碎冰伤害并破甲", "desc_tw": "攻速+24%、+10穿透，對減速/冰凍3.15/3.80倍碎冰傷害並破甲", "desc_en": "+24% SPD, +10 Pierce, 3.15x/3.80x shatter DMG + shred vs slow/frozen"}
 		]
 	},
@@ -151,7 +151,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_cannon.png",
 		"turret": "res://assets/sprites/towers/turret_cannon.png",
 		"branches": [
-			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "可对空、攻速+12%、+6穿透，超大溅射破甲并分裂高伤子炸弹", "desc_tw": "可對空、攻速+12%、+6穿透，超大濺射破甲並分裂高傷子炸彈", "desc_en": "Anti-air, +12% SPD, +6 Pierce, wide shred splash + heavy cluster bombs"},
+			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "可对空、攻速+12%、+6穿透，超大溅射破甲并分裂高伤子炸弹", "desc_tw": "可對空、攻速+12%、+6穿透，超大濺射破甲並分裂高傷子炸彈", "desc_en": "Anti-air, +12% SPD, +6 Pierce, wide shred splash & cluster bombs"},
 			{"id": "siege_breaker", "name": "震地巨炮", "name_tw": "震地巨砲", "name_en": "Earthshaker", "desc": "攻速+15%、+11穿透，2.35倍/首领3.10倍震地破甲并28%震晕", "desc_tw": "攻速+15%、+11穿透，2.35倍/首領3.10倍震地破甲並28%震暈", "desc_en": "+15% SPD, +11 Pierce, 2.35x/3.10x Boss crush, shred & 28% Stun"}
 		]
 	},
@@ -244,7 +244,7 @@ const MYTHIC_TOWERS: Dictionary = {
 
 const BONDS: Array[Dictionary] = [
 	{"id": "frost_shatter", "req": ["frost", "cannon"], "name": "碎冰重击", "name_tw": "碎冰重擊", "name_en": "Cryo Shatter", "desc": "重炮+25%/寒冰与冰龙+15%对减速敌军伤害", "desc_tw": "重砲+25%/寒冰與冰龍+15%對減速敵軍傷害", "desc_en": "+25% Cannon & +15% Frost/Wyrm DMG vs slowed"},
-	{"id": "storm_hunt", "req": ["archer", "lightning"], "name": "风雷狩猎", "name_tw": "風雷狩獵", "name_en": "Storm Hunt", "desc": "神箭与雷霆攻速+16%", "desc_tw": "神箭與雷霆攻速+16%", "desc_en": "+16% Archer & Lightning SPD"},
+	{"id": "storm_hunt", "req": ["archer", "lightning"], "name": "风雷狩猎", "name_tw": "風雷狩獵", "name_en": "Storm Hunt", "desc": "神箭与雷霆攻速+20%", "desc_tw": "神箭與雷霆攻速+20%", "desc_en": "+20% Archer & Lightning SPD"},
 	{"id": "toxic_rot", "req": ["poison", "frost"], "name": "寒毒蚀心", "name_tw": "寒毒蝕心", "name_en": "Venom Chill", "desc": "中毒移速-12%、毒伤+22%，冰毒同中易伤+12%", "desc_tw": "中毒移速-12%、毒傷+22%，冰毒同中易傷+12%", "desc_en": "Poisoned -12% spd, +22% DoT & +12% DMG if chilled"},
 	{"id": "war_volley", "req": ["archer", "aura"], "name": "精灵战歌", "name_tw": "精靈戰歌", "name_en": "Elven Warcry", "desc": "全军暴击率+10%且暴击伤害+20%", "desc_tw": "全軍暴擊率+10%且暴擊傷害+20%", "desc_en": "+10% Global Crit & +20% Crit DMG"},
 	{"id": "siege_thunder", "req": ["cannon", "lightning"], "name": "雷火轰鸣", "name_tw": "雷火轟鳴", "name_en": "Thunder Siege", "desc": "溅射与闪电链伤害+18%", "desc_tw": "濺射與閃電鏈傷害+18%", "desc_en": "+18% Splash & Chain DMG"},
@@ -299,7 +299,7 @@ const ENEMIES: Dictionary = {
 
 const RELICS: Array[Dictionary] = [
 	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +26%", "desc_tw": "全塔傷害 +26%", "desc_en": "All Towers +26% DMG"},
-	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +20%", "desc_tw": "全塔攻速 +20%", "desc_en": "All Towers +20% Attack Speed"},
+	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +24%", "desc_tw": "全塔攻速 +24%", "desc_en": "All Towers +24% Attack Speed"},
 	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14%，暴击率 +12% 且暴击伤害 +30%", "desc_tw": "全塔射程 +14%，暴擊率 +12% 且暴擊傷害 +30%", "desc_en": "+14% Range, +12% Crit Chance & +30% Crit DMG"},
 	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G 且利息档位 +25%", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G 且利息檔位 +25%", "desc_en": "+20% Kill Gold, +25G Interest Cap & +25% Interest Tiers"},
 	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英最终增伤 ×1.20，穿透 +3", "desc_tw": "對首領與精英最終增傷 ×1.20，穿透 +3", "desc_en": "×1.20 Boss/Elite DMG & +3 Armor Pierce"},
@@ -310,7 +310,7 @@ const RELICS: Array[Dictionary] = [
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
 	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全塔终伤 ×1.20（英雄 ×1.18 / 技能 ×1.16，累乘）、穿透 +3 且负甲下限 -1.5（最低 -16）", "desc_tw": "可疊加：全塔終傷 ×1.20（英雄 ×1.18 / 技能 ×1.16，累乘）、穿透 +3 且負甲下限 -1.5（最低 -16）", "desc_en": "Stackable: ×1.20 Tower DMG (×1.18 Hero / ×1.16 Skills, multiplicative), +3 Pierce & -1.5 Armor Floor (to -16)"},
-	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 +9%~21%(随星级)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 +9%~21%(隨星級)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & +9%~21% Starred DMG"},
+	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 ×1.09~1.18(累乘)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 ×1.09~1.18(累乘)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & ×1.09~1.18 Starred DMG (mult)"},
 	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +22%、暴击率 +6%、暴击伤害 +35% 且技能冷却加快 +8%", "desc_tw": "可疊加：全軍攻速 +22%、暴擊率 +6%、暴擊傷害 +35% 且技能冷卻加快 +8%", "desc_en": "Stackable: +22% Attack SPD, +6% Crit, +35% Crit DMG & +8% CD Haste"}
 ]
 

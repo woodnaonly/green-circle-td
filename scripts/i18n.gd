@@ -522,7 +522,15 @@ const DICT: Dictionary = {
 	"gw_auto_equip_tip": {"zh_cn": "自动为当前方案装配战力最高的宝石", "zh_tw": "自動為當前方案裝配戰力最高的寶石", "en": "Auto-equip highest-power gems for the active preset"},
 	"gw_merge_ready_tip_fmt": {"zh_cn": "可合成 %d 次：3颗同塔同品未锁未装备宝石合成更高1品", "zh_tw": "可合成 %d 次：3顆同塔同品未鎖未裝備寶石合成更高1品", "en": "%d merge(s) ready: fuse 3 unlocked unequipped same-tower gems up 1 tier"},
 	"gw_merge_none_tip": {"zh_cn": "需3颗同塔同品且未锁未装备的宝石方可合成", "zh_tw": "需3顆同塔同品且未鎖未裝備的寶石方可合成", "en": "Need 3 unlocked, unequipped gems of the same tower & rarity to merge"},
-	"gw_chest_keys_tip_fmt": {"zh_cn": "%s（当前持有 %d / 需 %d 钥匙）", "zh_tw": "%s（當前持有 %d / 需 %d 鑰匙）", "en": "%s (Have %d / Need %d keys)"}
+	"gw_chest_keys_tip_fmt": {"zh_cn": "%s（当前持有 %d / 需 %d 钥匙）", "zh_tw": "%s（當前持有 %d / 需 %d 鑰匙）", "en": "%s (Have %d / Need %d keys)"},
+	"settle_top_star_fmt": {"zh_cn": "★%d %s", "zh_tw": "★%d %s", "en": "★%d %s"},
+	"settle_mvp_share_fmt": {"zh_cn": "♛ 最佳 %s · %d%%", "zh_tw": "♛ 最佳 %s · %d%%", "en": "♛ MVP %s · %d%%"},
+	"boss_bar_live_stat_fmt": {"zh_cn": "护甲 %d · 护盾 %d", "zh_tw": "護甲 %d · 護盾 %d", "en": "Armor %d · Shield %d"},
+	"gacha_rarity_tally_fmt": {"zh_cn": "✦ 本次斩获：%s", "zh_tw": "✦ 本次斬獲：%s", "en": "✦ Pull Summary: %s"},
+	"mutator_clear_all": {"zh_cn": "✕ 全部清空", "zh_tw": "✕ 全部清空", "en": "✕ Clear All"},
+	"mutator_clear_all_tip": {"zh_cn": "一键解除所有已签发的难度契约", "zh_tw": "一鍵解除所有已簽發的難度契約", "en": "Unseal all active difficulty contracts"},
+	"lobby_prev_ch_tip": {"zh_cn": "查看上一章地图", "zh_tw": "查看上一章地圖", "en": "View previous chapter"},
+	"lobby_next_ch_tip": {"zh_cn": "查看下一章地图", "zh_tw": "查看下一章地圖", "en": "View next chapter"}
 }
 
 func _ready() -> void:
