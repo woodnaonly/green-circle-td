@@ -535,7 +535,11 @@ const DICT: Dictionary = {
 	"fusion_ready_tip_fmt": {"zh_cn": "融合就绪：花费 %dG 蜕变为「%s」", "zh_tw": "融合就緒：花費 %dG 蛻變為「%s」", "en": "Fusion Ready: Spend %dG to evolve into %s"},
 	"star_progress_tip": {"zh_cn": "当前星破进度：星级越高，攻击/攻速/专属星破加成越强", "zh_tw": "當前星破進度：星級越高，攻擊/攻速/專屬星破加成越強", "en": "Star-Break progress: higher stars amplify ATK, SPD, and mythic passives"},
 	"lobby_play_ready_tip_fmt": {"zh_cn": "出征「%s」（%s）", "zh_tw": "出征「%s」（%s）", "en": "Deploy to %s (%s)"},
-	"lobby_endless_ready_tip": {"zh_cn": "进入无尽回环模式：挑战无限波次与星尘高分", "zh_tw": "進入無盡回環模式：挑戰無限波次與星塵高分", "en": "Enter Endless Loop: push infinite waves for Stardust & high scores"}
+	"lobby_endless_ready_tip": {"zh_cn": "进入无尽回环模式：挑战无限波次与星尘高分", "zh_tw": "進入無盡回環模式：挑戰無限波次與星塵高分", "en": "Enter Endless Loop: push infinite waves for Stardust & high scores"},
+	"overdrive_cd_cut_short": {"zh_cn": "-5s冷", "zh_tw": "-5s冷", "en": "-CD"},
+	"overdrive_ext_short": {"zh_cn": "+12秒", "zh_tw": "+12秒", "en": "+12s"},
+	"page_prev_tip": {"zh_cn": "上一页", "zh_tw": "上一頁", "en": "Previous Page"},
+	"page_next_tip": {"zh_cn": "下一页", "zh_tw": "下一頁", "en": "Next Page"}
 }
 
 func _ready() -> void:

@@ -163,7 +163,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_lightning.png",
 		"branches": [
 			{"id": "chain_storm", "name": "狂雷闪电链", "name_tw": "狂雷閃電鏈", "name_en": "Tempest Chain", "desc": "攻速+20%、+10穿透，弹跳6目标并感电+20%（单目标90%回响）", "desc_tw": "攻速+20%、+10穿透，彈跳6目標並感電+20%（單目標90%迴響）", "desc_en": "+20% SPD, +10 Pierce, 6 chains +20% shock (90% solo echo)"},
-			{"id": "thunder_orb", "name": "天罚雷神", "name_tw": "天罰雷神", "name_en": "Wrath Conduit", "desc": "高频+10穿透天雷，1.58倍轰击首领/精英/飞行（单目标1.5倍聚焦）", "desc_tw": "高頻+10穿透天雷，1.58倍轟擊首領/精英/飛行（單目標1.5倍聚焦）", "desc_en": "Rapid +10 Pierce smite (1.58x vs Boss/Elite/Air, 1.5x solo focus)"}
+			{"id": "thunder_orb", "name": "天罚雷神", "name_tw": "天罰雷神", "name_en": "Wrath Conduit", "desc": "高频+10穿透天雷，1.80倍轰击首领/精英/飞行（单目标1.65倍聚焦）", "desc_tw": "高頻+10穿透天雷，1.80倍轟擊首領/精英/飛行（單目標1.65倍聚焦）", "desc_en": "Rapid +10 Pierce smite (1.80x vs Boss/Elite/Air, 1.65x solo)"}
 		]
 	},
 	"aura": {

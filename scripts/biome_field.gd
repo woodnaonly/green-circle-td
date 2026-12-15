@@ -17,6 +17,8 @@ var _boss_focus := 0.0
 var _overdrive_focus := 0.0
 var _overdrive_urgent := 0.0
 var _wave_warmth := 0.0
+var _skill_flash := 0.0
+var _skill_tint := Color(0.45, 0.88, 1.0)
 var _tension_vignette: Array[GradientTexture2D] = []
 var _anomaly_strength := 0.0
 var _anomaly_tint := Color(0.0, 0.0, 0.0)
@@ -54,6 +56,8 @@ func place_tile(tile: Texture2D, view: Rect2, viewport_size: Vector2, span: floa
 	_paint.set_shader_parameter("overdrive_focus", _overdrive_focus * (0.60 if quality == 1 else 1.0))
 	_paint.set_shader_parameter("overdrive_urgent", _overdrive_urgent)
 	_paint.set_shader_parameter("wave_warmth", _wave_warmth * (0.60 if quality == 1 else 1.0))
+	_paint.set_shader_parameter("skill_flash", _skill_flash * (0.65 if quality == 1 else 1.0))
+	_paint.set_shader_parameter("skill_tint", Vector3(_skill_tint.r, _skill_tint.g, _skill_tint.b))
 	_paint.set_shader_parameter("anomaly_tint", Vector3(_anomaly_tint.r, _anomaly_tint.g, _anomaly_tint.b))
 	_paint.set_shader_parameter("anomaly_strength", _anomaly_strength)
 	var a_kind: int = 1 if _anomaly_id == "blood" else (2 if _anomaly_id == "rift" else (3 if _anomaly_id == "soul" else 0))
@@ -66,6 +70,7 @@ func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "", 
 	_overdrive_focus = move_toward(_overdrive_focus, 1.0 if overdrive_rem > 0.0 else 0.0, dt * 1.65)
 	_overdrive_urgent = move_toward(_overdrive_urgent, 1.0 if (overdrive_rem > 0.0 and overdrive_rem <= 3.5) else 0.0, dt * 3.0)
 	_wave_warmth = move_toward(_wave_warmth, 0.0, dt * 0.58)
+	_skill_flash = move_toward(_skill_flash, 0.0, dt * 2.4)
 	var target_a := 1.0 if anomaly_id != "" else 0.0
 	_anomaly_strength = move_toward(_anomaly_strength, target_a, dt * 0.65)
 	if anomaly_id != "":
@@ -75,6 +80,10 @@ func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "", 
 
 func pulse_wave_warmth(strength: float = 0.72) -> void:
 	_wave_warmth = maxf(_wave_warmth, clampf(strength, 0.0, 1.0))
+
+func pulse_skill_flash(col: Color, strength: float = 0.70) -> void:
+	_skill_tint = col
+	_skill_flash = maxf(_skill_flash, clampf(strength, 0.0, 1.0))
 
 # Draw sparse folded leaves in the existing world transform, before roads,
 # pedestals or actors. A fixed sequence means no use of the battle RNG.
@@ -134,6 +143,23 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 			var b_gain: float = 1.0 + 0.35 * _boss_focus
 			surface.draw_line(bp0 + Vector2(4.0, 9.0), bp0 + b_dir + Vector2(4.0, 9.0), Color(0.14, 0.10, 0.04, 0.09 * bf * b_gain), 2.2, true)
 			surface.draw_line(bp0, bp0 + b_dir, Color(1.0, 0.96, 0.82, minf(0.28, 0.18 * bf * b_gain)), 1.6, true)
+		for di in 4:
+			var d_tw := 0.5 + 0.5 * sin(elapsed * (1.8 + float(di) * 0.31) + float(di) * 2.1)
+			var d_fade := pow(d_tw, 3.0)
+			if d_fade < 0.08:
+				continue
+			var d_pos := Vector2(
+				view.position.x + fposmod(float(di * 389 + 73) - view.position.x, span_w),
+				view.position.y + fposmod(float(di * 241 + 59) - view.position.y, span_h)
+			)
+			if not reach.has_point(d_pos):
+				continue
+			var dr: float = 2.6 + 1.4 * d_fade
+			_snow_glint[0] = d_pos + Vector2(0.0, -dr)
+			_snow_glint[1] = d_pos + Vector2(dr * 0.72, 0.0)
+			_snow_glint[2] = d_pos + Vector2(0.0, dr)
+			_snow_glint[3] = d_pos + Vector2(-dr * 0.72, 0.0)
+			surface.draw_colored_polygon(_snow_glint, Color(1.0, 0.98, 0.78, 0.44 * d_fade))
 
 func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) -> void:
 	if quality <= 0:

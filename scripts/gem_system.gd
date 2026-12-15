@@ -67,6 +67,8 @@ const RARITY_COLORS: Array[Color] = [
 	Color(1.0, 0.28, 0.34)
 ]
 
+const RARITY_CP: Array[int] = [95, 190, 340, 560, 880]
+
 const AFFIX_POOL: Array[Dictionary] = [
 	{"id": "dmg_pct", "tower": "all", "base": 0.06, "step": 0.045, "name": "全塔攻击", "name_tw": "全塔攻擊", "name_en": "All Tower DMG"},
 	{"id": "spd_pct", "tower": "all", "base": 0.05, "step": 0.035, "name": "全塔攻速", "name_tw": "全塔攻速", "name_en": "All Tower SPD"},
@@ -156,6 +158,19 @@ func roll_gem(rarity: int = -1, forced_tower: String = "", emit_sig: bool = true
 	if candidates.is_empty():
 		candidates = AFFIX_POOL.duplicate()
 	var picked: Dictionary = candidates[randi() % candidates.size()]
+	if avoid_capped:
+		var roll_crit_sum: float = float(cap_st.get("crit_rate", {}).get("raw", 0.0))
+		var total_w: float = 0.0
+		for c_af in candidates:
+			total_w += maxf(0.25, _affix_weight(str(c_af["id"]), roll_crit_sum))
+		var roll_w: float = randf() * maxf(0.001, total_w)
+		var acc_w: float = 0.0
+		picked = candidates[candidates.size() - 1]
+		for c_af in candidates:
+			acc_w += maxf(0.25, _affix_weight(str(c_af["id"]), roll_crit_sum))
+			if roll_w <= acc_w:
+				picked = c_af
+				break
 	var val: float = float(picked["base"]) + float(picked["step"]) * float(r)
 	var gem: Dictionary = {
 		"uid": next_uid,
@@ -328,7 +343,7 @@ func auto_equip_best() -> int:
 					if str(ap_e["id"]) == af_id:
 						max_v = maxf(0.01, float(ap_e["base"]) + float(ap_e["step"]) * 4.0)
 						break
-				var base_score: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult + clampf(cval / max_v, 0.0, 1.5) * 10.0
+				var base_score: float = float(RARITY_CP[clampi(int(cand.get("rarity", 0)), 0, 4)]) * w_mult + clampf(cval / max_v, 0.0, 1.5) * 10.0
 				var score: float = base_score * (0.25 + 0.75 * eff_ratio) if eff_ratio >= 0.5 else base_score * 0.40 * eff_ratio
 				if score > best_score:
 					best_score = score
@@ -618,7 +633,7 @@ func replace_overflow_gem(affix_id: String = "") -> Dictionary:
 				if cur_raw + cval > float(BONUS_CAPS[caf]) + 0.0005:
 					continue
 			var w_mult: float = _affix_weight(caf, float(cap_st.get("crit_rate", {}).get("raw", 0.0)))
-			var sc: float = float(int(cand.get("rarity", 0)) + 1) * 100.0 * w_mult
+			var sc: float = float(RARITY_CP[clampi(int(cand.get("rarity", 0)), 0, 4)]) * w_mult
 			if sc > best_score:
 				best_score = sc
 				best_uid = cuid
@@ -632,7 +647,6 @@ func get_gem_combat_power() -> int:
 	var cp: float = 0.0
 	var pd: Dictionary = presets.get(active_preset, {})
 	var max_s: int = max_slots_per_tower()
-	var rarity_cp: Array[int] = [95, 190, 340, 560, 880]
 	var capped_cp: Dictionary = {}
 	var capped_raw: Dictionary = {}
 	var crit_rate_sum: float = 0.0
@@ -653,7 +667,7 @@ func get_gem_combat_power() -> int:
 			if not g.is_empty():
 				var r: int = clampi(int(g.get("rarity", 0)), 0, 4)
 				var af_id: String = str(g.get("affix", ""))
-				var base_cp: float = float(rarity_cp[r]) * _affix_weight(af_id, crit_rate_sum)
+				var base_cp: float = float(RARITY_CP[r]) * _affix_weight(af_id, crit_rate_sum)
 				var cval: float = maxf(0.0001, float(g.get("val", 0.0)))
 				if BONUS_CAPS.has(af_id):
 					capped_cp[af_id] = float(capped_cp.get(af_id, 0.0)) + base_cp

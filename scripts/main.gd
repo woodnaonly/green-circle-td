@@ -12,6 +12,8 @@ class SpellOrbWidget extends Control:
 	var charge_ratio: float = -1.0
 	var hotkey_tag: String = ""
 	var hovered: bool = false
+	var pressed_fx: bool = false
+	var aiming: bool = false
 	var urgent_seal: bool = false
 	var urgent_interrupt: bool = false
 
@@ -23,13 +25,14 @@ class SpellOrbWidget extends Control:
 		)
 		mouse_exited.connect(func () -> void:
 			hovered = false
+			pressed_fx = false
 			queue_redraw()
 		)
 
 	func _draw() -> void:
 		var sz: Vector2 = size
 		var center: Vector2 = sz * 0.5
-		var rad: float = minf(sz.x, sz.y) * 0.45
+		var rad: float = minf(sz.x, sz.y) * 0.45 - (1.5 if pressed_fx else 0.0)
 		# Breathing cyan overdrive / warm golden ready halo
 		var halo_p: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.007)
 		if active_rem > 0.0:
@@ -52,8 +55,10 @@ class SpellOrbWidget extends Control:
 		# Subtle grounded drop shadow + antique gold bezel ring
 		draw_circle(center + Vector2(0.0, 2.0), rad + 1.5, Color(0.18, 0.12, 0.05, 0.28))
 		draw_circle(center, rad + 1.5, Color(0.76, 0.56, 0.24, 0.95))
-		if hovered and not dimmed:
-			draw_arc(center, rad + 2.4, 0.0, TAU, 32, Color(1.0, 0.95, 0.72, 0.82), 2.0)
+		if aiming:
+			draw_arc(center, rad + 3.0, 0.0, TAU, 32, Color(1.0, 0.92, 0.36, 0.95), 2.6)
+		elif (hovered or pressed_fx) and not dimmed:
+			draw_arc(center, rad + 2.4, 0.0, TAU, 32, Color(1.0, 0.95, 0.72, 0.92 if pressed_fx else 0.82), 2.2 if pressed_fx else 2.0)
 		draw_circle(center, rad - 1.0, Color(0.98, 0.94, 0.84, 0.95))
 		if orb_tex != null:
 			var mod: Color = Color(0.58, 0.56, 0.54, 0.92) if dimmed else Color.WHITE
@@ -2653,10 +2658,13 @@ func _rebuild_battle_hud() -> void:
 	hud_overdrive_orb.gui_input.connect(func (ev: InputEvent) -> void:
 		if ev is InputEventMouseButton:
 			var mb: InputEventMouseButton = ev as InputEventMouseButton
-			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-				if not arena.trigger_soul_overdrive():
-					AudioManager.play_sfx("click", -8.0)
-					_show_toast(I18n.tf("overdrive_need_souls_fmt", [arena.run_souls, 3]), CORAL_RED)
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				hud_overdrive_orb.pressed_fx = mb.pressed
+				hud_overdrive_orb.queue_redraw()
+				if mb.pressed:
+					if not arena.trigger_soul_overdrive():
+						AudioManager.play_sfx("click", -8.0)
+						_show_toast(I18n.tf("overdrive_need_souls_fmt", [arena.run_souls, 3]), CORAL_RED)
 	)
 	dock_wrap.add_child(hud_overdrive_orb)
 
@@ -3281,6 +3289,7 @@ func _refresh_spell_orb(orb: SpellOrbWidget, skill_id: String) -> void:
 				has_boss_windup = true
 	orb.urgent_seal = has_sealed_pad
 	orb.urgent_interrupt = has_boss_windup
+	orb.aiming = (_dragging_skill == skill_id)
 	orb.badge_txt = "" if orb.cd_rem > 0.0 else I18n.t("skill_empty" if orb.dimmed else "skill_ready")
 	orb.queue_redraw()
 
@@ -3617,7 +3626,7 @@ func _refresh_live_counters() -> void:
 		hud_overdrive_orb.dimmed = (arena.run_souls < 3 and od_t <= 0.0)
 		if od_t > 0.0:
 			var od_sec_i: int = int(ceil(od_t))
-			hud_overdrive_orb.badge_txt = (("-CD·%ds" if od_t >= 23.0 else "+12s·%ds") % od_sec_i) if arena.run_souls >= 3 else "%ds" % od_sec_i
+			hud_overdrive_orb.badge_txt = (I18n.tf("overdrive_cd_cut_short" if od_t >= 23.0 else "overdrive_ext_short", [od_sec_i])) if arena.run_souls >= 3 else I18n.tf("overdrive_active_tag", [od_sec_i])
 			hud_overdrive_orb.tooltip_text = I18n.tf("overdrive_rem_fmt", [od_sec_i])
 		elif arena.run_souls < 3:
 			hud_overdrive_orb.badge_txt = "%d/3◈" % arena.run_souls
@@ -3830,6 +3839,8 @@ func _rebuild_dps_bars() -> void:
 
 	var tot_l: Label = Label.new()
 	tot_l.text = "⚔ %s" % _fmt_compact_num(total)
+	tot_l.mouse_filter = Control.MOUSE_FILTER_PASS
+	tot_l.tooltip_text = "%s: %s" % [I18n.t("dps_title"), _fmt_compact_num(total)]
 	tot_l.add_theme_font_size_override("font_size", 12)
 	tot_l.add_theme_color_override("font_color", INK_RED)
 	hdr_hb.add_child(tot_l)
@@ -3919,6 +3930,7 @@ func _rebuild_dps_bars() -> void:
 
 		var pb: ProgressBar = ProgressBar.new()
 		pb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pb.max_value = 100.0
 		pb.value = rel_pct
 		pb.show_percentage = false
@@ -3926,18 +3938,36 @@ func _rebuild_dps_bars() -> void:
 		pb.add_theme_stylebox_override("fill", _make_style(bar_col.darkened(0.22), bar_col.lightened(0.18), 5, 1, 0, 0))
 		row.add_child(pb)
 
+		var txt_hb: HBoxContainer = HBoxContainer.new()
+		txt_hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		txt_hb.offset_left = 6.0
+		txt_hb.offset_right = -6.0
+		txt_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		txt_hb.add_theme_constant_override("separation", 4)
+		row.add_child(txt_hb)
+
+		var name_txt: String = "%s%s" % ["♛ " if is_mvp else "", nm]
+		var val_txt: String = "%s (%d%%)" % [_fmt_compact_num(val), int(round(pct))]
 		var l: Label = Label.new()
-		l.set_anchors_preset(Control.PRESET_FULL_RECT)
-		l.offset_left = 6.0
-		l.offset_right = -6.0
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.clip_text = true
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		l.text = "%s%s  %s (%d%%)" % ["♛ " if is_mvp else "", nm, _fmt_compact_num(val), int(round(pct))]
-		row.mouse_filter = Control.MOUSE_FILTER_PASS
-		row.tooltip_text = l.text
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.text = name_txt
 		_style_outlined_label(l, 11, GOLD_TEXT if is_mvp else Color.WHITE, 3)
-		row.add_child(l)
+		txt_hb.add_child(l)
+
+		var vl: Label = Label.new()
+		vl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vl.text = val_txt
+		_style_outlined_label(vl, 11, GOLD_TEXT if is_mvp else Color.WHITE, 3)
+		txt_hb.add_child(vl)
+
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.tooltip_text = "%s  %s" % [name_txt, val_txt]
 
 func _on_pad_selected(pad_idx: int) -> void:
 	if pad_idx < 0 or pad_idx >= arena.pads.size():
@@ -4497,7 +4527,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 				"siege_breaker": [["+15%SPD·+11Pen", "+15%速·+11穿", "+15%速·+11穿", Color(0.68, 0.28, 0.12)], ["×3.10 Boss·Stun", "×3.10首领·眩晕", "×3.10首領·眩暈", Color(0.58, 0.40, 0.10)]],
 				"cluster_bomb": [["+12%SPD·+6Pen", "+12%速·+6穿", "+12%速·+6穿", Color(0.68, 0.28, 0.12)], ["Hits Air·Splash", "对空集束·破甲", "對空集束·破甲", Color(0.18, 0.46, 0.72)]],
 				"chain_storm": [["6 Chains·+20%SPD", "6连锁·+20%速", "6連鎖·+20%速", Color(0.24, 0.42, 0.78)], ["+10Pen·90% Echo", "+10穿·90%回响", "+10穿·90%迴響", Color(0.58, 0.40, 0.10)]],
-				"thunder_orb": [["+22% SPD·+10Pen", "+22%速·+10穿", "+22%速·+10穿", Color(0.24, 0.42, 0.78)], ["×1.58 Boss/Air", "×1.58首领/空", "×1.58首領/空", Color(0.66, 0.22, 0.18)]],
+				"thunder_orb": [["+22% SPD·+10Pen", "+22%速·+10穿", "+22%速·+10穿", Color(0.24, 0.42, 0.78)], ["×1.80 Boss/Air", "×1.80首领/空", "×1.80首領/空", Color(0.66, 0.22, 0.18)]],
 				"war_drum": [["+38% DMG", "+38%伤害", "+38%傷害", Color(0.72, 0.24, 0.16)], ["+30% SPD·+6%Crit", "+30%速·+6%暴", "+30%速·+6%暴", Color(0.62, 0.40, 0.10)]],
 				"gold_totem": [["+24%Gold·Crit", "+24%赏金·暴击", "+24%賞金·暴擊", Color(0.62, 0.42, 0.08)], ["+22%DMG·+18%SPD", "+22%伤/+18%速", "+22%傷/+18%速", Color(0.18, 0.54, 0.28)]]
 			}
@@ -5079,7 +5109,8 @@ func _open_relic_modal(options: Array) -> void:
 		_relic_modal_ids.append(rid)
 		var btn_txt: String = I18n.t("relic_pact_btn" if is_ab else "relic_inscribe_btn") + ("" if OS.has_feature("mobile") else " [%d]" % (opt_i + 1))
 		var btn_col: Color = Color(0.72, 0.20, 0.18) if is_ab else Color(0.22, 0.58, 0.28)
-		var rb: Button = _make_btn(btn_txt, Vector2(160.0, 48.0 if compact_rel else 50.0), btn_col, 12 if compact_rel else 15)
+		var rb: Button = _make_btn(btn_txt, Vector2(0.0 if compact_rel else 160.0, 48.0 if compact_rel else 50.0), btn_col, 12 if compact_rel else 15)
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rb.clip_text = true
 		rb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		rb.tooltip_text = btn_txt
@@ -5899,7 +5930,10 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 		_style_outlined_label(cap_l, 12, Color(1.0, 0.88, 0.48), 2)
 		cap_hb.add_child(cap_l)
 		if over_affix_k != "":
-			var fix_cap_b: Button = _make_btn(I18n.t("gem_cap_fix_btn"), Vector2(104.0, 48.0), Color(0.76, 0.44, 0.10), 12)
+			var fix_cap_b: Button = _make_btn(I18n.t("gem_cap_fix_btn"), Vector2(88.0 if compact_gw else 104.0, 48.0), Color(0.76, 0.44, 0.10), 11 if compact_gw else 12)
+			fix_cap_b.clip_text = true
+			fix_cap_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			fix_cap_b.tooltip_text = fix_cap_b.text
 			fix_cap_b.pressed.connect(func () -> void:
 				var rep: Dictionary = GemSystem.replace_overflow_gem(over_affix_k)
 				if bool(rep.get("replaced", false)):
@@ -6194,8 +6228,11 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 	for ft in filters:
 		var fnm: String = I18n.t("all_filter") if ft == "all" else I18n.t("short_" + ft)
 		var is_af: bool = (_gem_filter_tower == ft)
-		var fb: Button = _make_btn(fnm, Vector2(36.0 if compact_gw else 60.0, gw_btn_h), Color(0.22, 0.56, 0.28) if is_af else Color(0.36, 0.24, 0.14), gw_btn_fs)
+		var fb: Button = _make_btn(fnm, Vector2(0.0 if compact_gw else 60.0, gw_btn_h), Color(0.22, 0.56, 0.28) if is_af else Color(0.36, 0.24, 0.14), gw_btn_fs)
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fb.clip_text = true
+		fb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		fb.tooltip_text = fnm
 		var ft_cap: String = ft
 		fb.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
@@ -6207,6 +6244,7 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 
 	var prev_b: Button = _make_btn("◀", Vector2(34.0 if compact_gw else 48.0, gw_btn_h), Color(0.46, 0.30, 0.16), 12 if compact_gw else 14, null, true)
 	prev_b.disabled = _gem_page <= 0
+	prev_b.tooltip_text = I18n.t("page_prev_tip")
 	prev_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -4.0)
 		_gem_page = maxi(0, _gem_page - 1)
@@ -6226,6 +6264,7 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 
 	var next_b: Button = _make_btn("▶", Vector2(34.0 if compact_gw else 48.0, gw_btn_h), Color(0.46, 0.30, 0.16), 12 if compact_gw else 14, null, true)
 	next_b.disabled = _gem_page >= total_pages - 1
+	next_b.tooltip_text = I18n.t("page_next_tip")
 	next_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -4.0)
 		_gem_page = mini(total_pages - 1, _gem_page + 1)
@@ -6533,7 +6572,10 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 		var anv_h: float = 48.0
 		var anv_fs: int = 11 if compact_gw else 12
 		if is_eq:
-			var ueq_b: Button = _make_btn(I18n.t("unequip_btn"), Vector2(64.0 if compact_gw else 80.0, anv_h), Color(0.42, 0.28, 0.16), anv_fs)
+			var ueq_b: Button = _make_btn(I18n.t("unequip_btn"), Vector2(0.0 if compact_gw else 80.0, anv_h), Color(0.42, 0.28, 0.16), anv_fs)
+			ueq_b.clip_text = true
+			ueq_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			ueq_b.tooltip_text = ueq_b.text
 			if compact_gw:
 				ueq_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			ueq_b.pressed.connect(func () -> void:
@@ -6547,7 +6589,10 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 			)
 			anvil_actions_hb.add_child(ueq_b)
 		else:
-			var eq_b: Button = _make_btn(I18n.t("gem_equip_btn"), Vector2(64.0 if compact_gw else 82.0, anv_h), Color(0.20, 0.56, 0.28), anv_fs)
+			var eq_b: Button = _make_btn(I18n.t("gem_equip_btn"), Vector2(0.0 if compact_gw else 82.0, anv_h), Color(0.20, 0.56, 0.28), anv_fs)
+			eq_b.clip_text = true
+			eq_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			eq_b.tooltip_text = eq_b.text
 			if compact_gw:
 				eq_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			eq_b.pressed.connect(func () -> void:
@@ -6557,7 +6602,10 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 			)
 			anvil_actions_hb.add_child(eq_b)
 
-		var lb: Button = _make_btn(I18n.t("unlock_btn" if is_lck else "lock_btn"), Vector2(66.0 if compact_gw else 90.0, anv_h), Color(0.62, 0.42, 0.12), anv_fs)
+		var lb: Button = _make_btn(I18n.t("unlock_btn" if is_lck else "lock_btn"), Vector2(0.0 if compact_gw else 90.0, anv_h), Color(0.62, 0.42, 0.12), anv_fs)
+		lb.clip_text = true
+		lb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		lb.tooltip_text = lb.text
 		if compact_gw:
 			lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lb.pressed.connect(func () -> void:
@@ -6568,8 +6616,11 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 		anvil_actions_hb.add_child(lb)
 
 		var rf_g: Dictionary = GemSystem.get_gem_by_uid(_selected_gem_uid)
-		var rf_cost: int = GemSystem.get_reforge_cost(int(rf_g.get("rarity", 0)))
-		var rf_b: Button = _make_btn("%s (%d★)" % [I18n.t("reforge_gem"), rf_cost], Vector2(96.0 if compact_gw else 134.0, anv_h), Color(0.22, 0.46, 0.74), anv_fs)
+		var rf_rarity: int = int(rf_g.get("rarity", 0))
+		var rf_cost: int = GemSystem.get_reforge_cost(rf_rarity)
+		var rf_b: Button = _make_btn("%s (%d★)" % [I18n.t("reforge_gem"), rf_cost], Vector2(0.0 if compact_gw else 134.0, anv_h), Color(0.22, 0.46, 0.74), anv_fs)
+		rf_b.clip_text = true
+		rf_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if compact_gw:
 			rf_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rf_b.disabled = is_lck or GameData.stardust < rf_cost
@@ -6581,13 +6632,16 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 			rf_b.tooltip_text = I18n.t("gem_reforge_tip")
 		rf_b.pressed.connect(func () -> void:
 			if GemSystem.reforge_gem(_selected_gem_uid):
-				AudioManager.play_sfx("upgrade")
+				AudioManager.play_gem_reforge_sfx(rf_rarity)
 				_open_gem_workshop_modal(false)
 		)
 		anvil_actions_hb.add_child(rf_b)
 		if not is_lck and not is_eq:
-			var sv_dust: int = GemSystem.get_salvage_value(int(rf_g.get("rarity", 0)))
-			var salv_btn: Button = _make_btn(I18n.tf("gem_salvage_fmt", [sv_dust]), Vector2(78.0 if compact_gw else 104.0, anv_h), Color(0.56, 0.22, 0.16), anv_fs)
+			var sv_dust: int = GemSystem.get_salvage_value(rf_rarity)
+			var salv_btn: Button = _make_btn(I18n.tf("gem_salvage_fmt", [sv_dust]), Vector2(0.0 if compact_gw else 104.0, anv_h), Color(0.56, 0.22, 0.16), anv_fs)
+			salv_btn.clip_text = true
+			salv_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			salv_btn.tooltip_text = salv_btn.text
 			if compact_gw:
 				salv_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			salv_btn.pressed.connect(func () -> void:
@@ -7075,11 +7129,14 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 			seal_hb.add_theme_constant_override("separation", 4)
 			side_vb.add_child(seal_hb)
 			if seal_tex != null:
-				seal_hb.add_child(_make_icon_rect(seal_tex, Vector2(38.0, 38.0)))
+				seal_hb.add_child(_make_icon_rect(seal_tex, Vector2(24.0, 24.0) if compact_sh else Vector2(38.0, 38.0)))
 			var dep_l: Label = Label.new()
 			dep_l.text = I18n.t("deploy_stamp")
-			dep_l.add_theme_font_size_override("font_size", 13)
+			dep_l.add_theme_font_size_override("font_size", 11 if compact_sh else 13)
 			dep_l.add_theme_color_override("font_color", INK_GREEN)
+			if compact_sh:
+				dep_l.clip_text = true
+				dep_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			seal_hb.add_child(dep_l)
 
 		var anim_ped: PanelContainer = PanelContainer.new()
@@ -7218,7 +7275,7 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 
 		var db: Button = _make_btn(
 			I18n.t("deploy_hero" if dep else "select_hero"),
-			Vector2(76.0, 48.0) if compact_sh else Vector2(118.0, 48.0),
+			Vector2(0.0, 48.0) if compact_sh else Vector2(118.0, 48.0),
 			Color(0.22, 0.56, 0.28) if dep else Color(0.22, 0.46, 0.72),
 			11 if compact_sh else 14
 		)
@@ -7239,7 +7296,7 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		var up_cost: int = 60 * star
 		var can_star_up: bool = star < 5 and GameData.souls >= up_cost
 		var sb_txt: String = I18n.t("hero_max_star") if star >= 5 else (("%s%s (%d◈)" % ["▲ " if can_star_up else "", I18n.t("star_up_hero"), up_cost]))
-		var sb: Button = _make_btn(sb_txt, Vector2(86.0, 48.0) if compact_sh else Vector2(132.0, 48.0), Color(0.24, 0.56, 0.24) if can_star_up else Color(0.62, 0.42, 0.12), 11 if compact_sh else 14)
+		var sb: Button = _make_btn(sb_txt, Vector2(0.0, 48.0) if compact_sh else Vector2(132.0, 48.0), Color(0.24, 0.56, 0.24) if can_star_up else Color(0.62, 0.42, 0.12), 11 if compact_sh else 14)
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if compact_sh:
 			sb.clip_text = true

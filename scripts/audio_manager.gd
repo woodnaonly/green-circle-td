@@ -314,6 +314,22 @@ func play_ice_seal_thaw_sfx() -> void:
 	play_sfx("frost", -6.4, 1.36)
 	play_sfx("pickup", -9.2, 1.28)
 
+var _last_ice_lock_ms: int = -1000
+
+func play_ice_seal_lock_sfx() -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - _last_ice_lock_ms < 200:
+		return
+	_last_ice_lock_ms = now_ms
+	play_sfx("frost", -4.0, 0.76)
+	play_sfx("shield_break", -7.4, 0.72)
+	vibrate(18)
+
+func play_gem_reforge_sfx(rarity: int = 0) -> void:
+	play_sfx("build", -4.8, 1.16)
+	play_sfx("bond", -5.8, clampf(1.06 + float(rarity) * 0.05, 1.06, 1.30))
+	vibrate(18)
+
 var _last_ward_sfx_ms: int = -1000
 var _last_serpent_shot_ms: int = -1000
 var _last_bond_sfx_ms: int = -1000
@@ -482,7 +498,8 @@ func play_overdrive_end_sfx() -> void:
 	vibrate(10)
 
 func play_blood_frenzy_sfx() -> void:
-	play_sfx("boss_skill", -5.8, 1.24)
+	play_sfx("horn", -6.0, 1.18)
+	play_sfx("cannon", -9.2, 0.74)
 	play_sfx("aura", -8.4, 0.86)
 	vibrate(22)
 

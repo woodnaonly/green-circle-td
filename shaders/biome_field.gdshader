@@ -13,6 +13,8 @@ uniform float boss_focus : hint_range(0.0, 1.0) = 0.0;
 uniform float overdrive_focus : hint_range(0.0, 1.0) = 0.0;
 uniform float overdrive_urgent : hint_range(0.0, 1.0) = 0.0;
 uniform float wave_warmth : hint_range(0.0, 1.0) = 0.0;
+uniform float skill_flash : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 skill_tint = vec3(0.45, 0.88, 1.0);
 uniform vec3 anomaly_tint = vec3(0.0);
 uniform float anomaly_strength : hint_range(0.0, 1.0) = 0.0;
 uniform int anomaly_kind = 0;
@@ -199,6 +201,10 @@ void fragment() {
 		vec3 w_col = (chapter == 1) ? vec3(0.11, 0.16, 0.19) : ((chapter == 2) ? vec3(0.19, 0.12, 0.05) : vec3(0.16, 0.14, 0.06));
 		float w_shimmer = 0.86 + 0.14 * sin(dot(place, vec2(0.011, -0.009)) + elapsed * 2.2);
 		ink += w_col * (0.28 + 0.72 * w_rad) * w_shimmer * wave_warmth * 0.44;
+	}
+	if (skill_flash > 0.005) {
+		float s_rad = 1.0 - smoothstep(0.12, 0.82, length(UV - vec2(0.5)));
+		ink += skill_tint * (0.18 + 0.52 * s_rad) * skill_flash * 0.24;
 	}
 	COLOR = vec4(ink, 1.0);
 }
