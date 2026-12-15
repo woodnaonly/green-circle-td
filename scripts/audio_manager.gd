@@ -255,9 +255,13 @@ func play_boss_arrive_sfx(boss_id: String, dual_affix: bool = false) -> void:
 		"abom_boss":
 			play_sfx("poison", -4.5, 0.70)
 			play_sfx("boss_warn", -4.6, 0.84)
-		"pit_lord", "demon_lord":
+		"infernal":
 			play_sfx("cannon", -4.6, 0.66)
 			play_sfx("boss_warn", -4.2, 0.82)
+		"lich_lord":
+			play_sfx("frost", -4.0, 0.78)
+			play_sfx("shield_break", -6.2, 0.74)
+			play_sfx("boss_warn", -4.4, 0.86)
 		_:
 			play_sfx("boss_warn", -4.5, 0.90)
 	if dual_affix:
@@ -267,15 +271,15 @@ func play_boss_arrive_sfx(boss_id: String, dual_affix: bool = false) -> void:
 func play_active_skill_sfx(skill_id: String, hit_count: int = 0, had_shatter: bool = false) -> void:
 	match skill_id:
 		"blizzard":
-			play_sfx("frost", -3.6, 0.90 if hit_count >= 4 else 1.02)
-			play_sfx("aura", -7.8, 1.18)
+			play_sfx("blizzard", -2.6, 0.94 if hit_count >= 4 else 1.02)
+			play_sfx("aura", -8.2, 1.18)
 		"thunder":
-			play_sfx("lightning", -3.4, 1.08)
-			play_sfx("cannon", -6.8, 0.84)
+			play_sfx("thunder", -2.4, 1.04)
+			play_sfx("cannon", -7.2, 0.82)
 			if had_shatter:
 				play_sfx("shield_break", -5.2, 1.16)
 		_:
-			play_sfx("skill", -4.0, 1.0)
+			play_sfx("aura", -4.0, 1.0)
 	vibrate(24 if skill_id == "thunder" else 18)
 
 func play_boss_defeat_sfx() -> void:
@@ -291,7 +295,17 @@ func play_ice_seal_shatter_sfx() -> void:
 var _last_ward_sfx_ms: int = -1000
 var _last_serpent_shot_ms: int = -1000
 var _last_bond_sfx_ms: int = -1000
+var _last_elite_kill_ms: int = -1000
 var _last_proc_sfx_ms: Dictionary = {}
+
+func play_elite_kill_sfx() -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - _last_elite_kill_ms < 220:
+		return
+	_last_elite_kill_ms = now_ms
+	play_sfx("bounty", -7.8, 1.22)
+	play_sfx("coin", -8.5, 1.16)
+	vibrate(12)
 
 func play_status_proc_sfx(kind: String) -> void:
 	var now_ms: int = Time.get_ticks_msec()

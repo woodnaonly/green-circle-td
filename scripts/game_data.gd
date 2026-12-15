@@ -129,7 +129,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
 		"branches": [
 			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "攻速+16%、+6穿透，冰环50%减速+破甲，对减速/冰冻1.55/1.85倍（小群聚焦）", "desc_tw": "攻速+16%、+6穿透，冰環50%減速+破甲，對減速/冰凍1.55/1.85倍（小群聚焦）", "desc_en": "+16% SPD, +6 Pierce, 50% slow+shred, 1.55x/1.85x vs slow/frozen (pack focus)"},
-			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "对减速/冰冻目标造成2.75/3.25倍碎冰伤害并破甲", "desc_tw": "對減速/冰凍目標造成2.75/3.25倍碎冰傷害並破甲", "desc_en": "2.75x/3.25x shatter DMG + armor shred vs slowed/frozen"}
+			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "攻速+24%、+10穿透，对减速/冰冻3.15/3.80倍碎冰伤害并破甲", "desc_tw": "攻速+24%、+10穿透，對減速/冰凍3.15/3.80倍碎冰傷害並破甲", "desc_en": "+24% SPD, +10 Pierce, 3.15x/3.80x shatter DMG + shred vs slow/frozen"}
 		]
 	},
 	"poison": {
@@ -140,7 +140,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_poison.png",
 		"branches": [
 			{"id": "venom_lord", "name": "腐化蚀骨", "name_tw": "腐化蝕骨", "name_en": "Corrosive Venom", "desc": "叠毒破甲并施加14秒强效禁疗", "desc_tw": "疊毒破甲並施加14秒強效禁療", "desc_en": "Armor shred DoT + 14s Anti-Heal"},
-			{"id": "plague_cloud", "name": "瘟疫毒雾", "name_tw": "瘟疫毒霧", "name_en": "Plague Miasma", "desc": "溅射毒云破甲+禁疗，死亡怪物引爆传染", "desc_tw": "濺射毒雲破甲+禁療，死亡怪物引爆傳染", "desc_en": "Splash poison, armor shred & death contagion"}
+			{"id": "plague_cloud", "name": "瘟疫毒雾", "name_tw": "瘟疫毒霧", "name_en": "Plague Miasma", "desc": "攻速+14%、+5穿透，大范围毒云破甲+禁疗（小群聚焦）并死亡传染", "desc_tw": "攻速+14%、+5穿透，大範圍毒雲破甲+禁療（小群聚焦）並死亡傳染", "desc_en": "+14% SPD, +5 Pierce, wide splash DoT+shred (pack focus) & contagion"}
 		]
 	},
 	"cannon": {
@@ -151,7 +151,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_cannon.png",
 		"turret": "res://assets/sprites/towers/turret_cannon.png",
 		"branches": [
-			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "可对空超大溅射半径并分裂子炸弹", "desc_tw": "可對空超大濺射半徑並分裂子炸彈", "desc_en": "Anti-air huge AoE splash + cluster bombs"},
+			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "可对空、攻速+12%、+6穿透，超大溅射破甲并分裂高伤子炸弹", "desc_tw": "可對空、攻速+12%、+6穿透，超大濺射破甲並分裂高傷子炸彈", "desc_en": "Anti-air, +12% SPD, +6 Pierce, wide shred splash + heavy cluster bombs"},
 			{"id": "siege_breaker", "name": "震地巨炮", "name_tw": "震地巨砲", "name_en": "Earthshaker", "desc": "高额破甲重击并概率震晕目标", "desc_tw": "高額破甲重擊並機率震暈目標", "desc_en": "Heavy armor crush + stun proc"}
 		]
 	},
@@ -298,26 +298,26 @@ const ENEMIES: Dictionary = {
 }
 
 const RELICS: Array[Dictionary] = [
-	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +22%", "desc_tw": "全塔傷害 +22%", "desc_en": "All Towers +22% DMG"},
+	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +26%", "desc_tw": "全塔傷害 +26%", "desc_en": "All Towers +26% DMG"},
 	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +20%", "desc_tw": "全塔攻速 +20%", "desc_en": "All Towers +20% Attack Speed"},
-	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14%，暴击率 +12% 且暴击伤害 +20%", "desc_tw": "全塔射程 +14%，暴擊率 +12% 且暴擊傷害 +20%", "desc_en": "+14% Range, +12% Crit Chance & +20% Crit DMG"},
+	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14%，暴击率 +12% 且暴击伤害 +30%", "desc_tw": "全塔射程 +14%，暴擊率 +12% 且暴擊傷害 +30%", "desc_en": "+14% Range, +12% Crit Chance & +30% Crit DMG"},
 	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G 且利息档位 +25%", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G 且利息檔位 +25%", "desc_en": "+20% Kill Gold, +25G Interest Cap & +25% Interest Tiers"},
-	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英最终增伤 ×1.25，穿透 +4", "desc_tw": "對首領與精英最終增傷 ×1.25，穿透 +4", "desc_en": "×1.25 Boss/Elite DMG & +4 Armor Pierce"},
+	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英最终增伤 ×1.20，穿透 +3", "desc_tw": "對首領與精英最終增傷 ×1.20，穿透 +3", "desc_en": "×1.20 Boss/Elite DMG & +3 Armor Pierce"},
 	{"id": "frost_heart", "name": "凛冬冰晶核", "name_tw": "凜冬冰晶核", "name_en": "Winter Core", "desc": "减速效果增强且对被控敌人最终增伤 ×1.20", "desc_tw": "減速效果增強且對被控敵人最終增傷 ×1.20", "desc_en": "Stronger Slow & ×1.20 DMG vs Slowed"},
 	{"id": "arcane_tome", "name": "达拉然秘典", "name_tw": "達拉然秘典", "name_en": "Dalaran Tome", "desc": "主动技伤 +55%、全塔伤 +10%、冷却 -20%（含冲刺），首领灵魂 +1", "desc_tw": "主動技傷 +55%、全塔傷 +10%、冷卻 -20%（含衝刺），首領靈魂 +1", "desc_en": "+55% Skill DMG, +10% Tower DMG, -20% CD & +1 Boss Soul"},
 	{"id": "mythic_crown", "name": "诸神合体冠冕", "name_tw": "諸神合體冠冕", "name_en": "Mythic Fusion Crown", "desc": "神话合体神塔伤害 +30% 且合体费 -15%", "desc_tw": "神話合體神塔傷害 +30% 且合體費 -15%", "desc_en": "+30% Mythic DMG & -15% Fusion Cost"}
 ]
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
-	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全神塔终伤 +24% 且穿透 +3", "desc_tw": "可疊加：全神塔終傷 +24% 且穿透 +3", "desc_en": "Stackable: +24% Final DMG & +3 Pierce"},
+	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：每层全塔终伤 ×1.20、穿透 +3 且负甲下限 -1.5（最低 -16）", "desc_tw": "可疊加：每層全塔終傷 ×1.20、穿透 +3 且負甲下限 -1.5（最低 -16）", "desc_en": "Stackable: ×1.20 Final DMG, +3 Pierce & -1.5 Armor Floor (to -16)"},
 	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 +9%~21%(随星级)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 +9%~21%(隨星級)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & +9%~21% Starred DMG"},
 	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +22%、暴击率 +6%、暴击伤害 +35% 且技能冷却加快 +8%", "desc_tw": "可疊加：全軍攻速 +22%、暴擊率 +6%、暴擊傷害 +35% 且技能冷卻加快 +8%", "desc_en": "Stackable: +22% Attack SPD, +6% Crit, +35% Crit DMG & +8% CD Haste"}
 ]
 
 const MUTATORS: Array[Dictionary] = [
-	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -8，击杀赏金 +18% · 灵魂 +35% · 星尘/钥匙 +15% · 无尽每10波+1⚒", "desc_tw": "怪物上限 -8，擊殺賞金 +18% · 靈魂 +35% · 星塵/鑰匙 +15% · 無盡每10波+1⚒", "desc_en": "-8 Cap; +18% Bounty, +35% Souls, +15% Dust/Keys & +1⚒/10 Endless W"},
-	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +3~5（随波次递增），结算灵魂 +35% · 星尘/钥匙 +35% · 无尽每10波+1🗝", "desc_tw": "敵軍護甲 +3~5（隨波次遞增），結算靈魂 +35% · 星塵/鑰匙 +35% · 無盡每10波+1🗝", "desc_en": "+3~5 Enemy Armor (scales with wave), +35% Souls, +35% Dust/Keys & +1🗝/10 Endless W"},
-	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20% 且出怪加快，结算灵魂 +40% · 星尘/钥匙 +20% · 无尽首领灵魂 +1", "desc_tw": "敵軍移速 +20% 且出怪加快，結算靈魂 +40% · 星塵/鑰匙 +20% · 無盡首領靈魂 +1", "desc_en": "+20% Enemy Speed & faster spawns; +40% Souls, +20% Dust/Keys & +1 Endless Boss Soul"}
+	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -8，击杀赏金 +18% · 灵魂 +35% · 星尘/钥匙 +25% · 无尽每10波+1⚒", "desc_tw": "怪物上限 -8，擊殺賞金 +18% · 靈魂 +35% · 星塵/鑰匙 +25% · 無盡每10波+1⚒", "desc_en": "-8 Cap; +18% Bounty, +35% Souls, +25% Dust/Keys & +1⚒/10 Endless W"},
+	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +3~5（随波次递增），结算灵魂 +35% · 星尘/钥匙 +25% · 无尽每10波+1🗝", "desc_tw": "敵軍護甲 +3~5（隨波次遞增），結算靈魂 +35% · 星塵/鑰匙 +25% · 無盡每10波+1🗝", "desc_en": "+3~5 Enemy Armor (scales with wave), +35% Souls, +25% Dust/Keys & +1🗝/10 Endless W"},
+	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20% 且出怪加快，结算灵魂 +40% · 星尘/钥匙 +35% · 无尽首领灵魂 +1", "desc_tw": "敵軍移速 +20% 且出怪加快，結算靈魂 +40% · 星塵/鑰匙 +35% · 無盡首領靈魂 +1", "desc_en": "+20% Enemy Speed & faster spawns; +40% Souls, +35% Dust/Keys & +1 Endless Boss Soul"}
 ]
 
 const TALENTS: Array[Dictionary] = [

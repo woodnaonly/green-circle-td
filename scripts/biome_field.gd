@@ -205,20 +205,24 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			surface.draw_circle(p, r * 1.9, Color(1.0, 0.45, 0.12, (0.24 if e_near else 0.15) * fade))
 			surface.draw_circle(p, r, Color(1.0, 0.86, 0.42, (0.84 if e_near else 0.56) * fade))
 		if quality == 2:
-			for ai in 5:
-				var ac: float = fposmod(elapsed * (0.11 + 0.02 * float(ai)) + float(ai) * 0.21, 1.0)
-				var ax: float = view.position.x + fposmod(float(ai * 271) + ac * span_w * 0.85, span_w)
-				var ay: float = view.position.y + fposmod(float(ai * 157) + ac * span_h * 0.65 + sin(elapsed * 1.1 + float(ai) * 2.1) * 14.0, span_h)
+			for ai in 6:
+				var a_near: bool = (ai % 2 == 0)
+				var a_pk: float = 1.14 if a_near else 0.86
+				var ac: float = fposmod(elapsed * (0.11 + 0.02 * float(ai % 4)) + float(ai) * 0.21, 1.0)
+				var ax: float = view.position.x + fposmod(float(ai * 271) - view.position.x * a_pk + ac * span_w * 0.85, span_w)
+				var ay: float = view.position.y + fposmod(float(ai * 157) - view.position.y * a_pk + ac * span_h * 0.65 + sin(elapsed * 1.1 + float(ai) * 2.1) * 14.0, span_h)
 				var ap: Vector2 = Vector2(ax, ay)
 				if not reach.has_point(ap):
 					continue
 				var af: float = smoothstep(0.0, 0.22, minf(ac, 1.0 - ac))
-				var ar: float = 3.2 + float(ai % 2) * 1.2
+				var ar: float = (3.6 if a_near else 2.6) + float(ai % 2) * 0.8
+				if a_near:
+					surface.draw_circle(ap + Vector2(5.0, 11.0), ar * 0.95, Color(0.08, 0.03, 0.04, 0.14 * af))
 				_snow_glint[0] = ap + Vector2(0.0, -ar * 0.85)
 				_snow_glint[1] = ap + Vector2(ar * 1.1, 0.0)
 				_snow_glint[2] = ap + Vector2(0.0, ar * 0.75)
 				_snow_glint[3] = ap + Vector2(-ar * 0.9, 0.0)
-				surface.draw_colored_polygon(_snow_glint, Color(0.16, 0.11, 0.14, 0.42 * af))
+				surface.draw_colored_polygon(_snow_glint, Color(0.16, 0.11, 0.14, (0.46 if a_near else 0.34) * af))
 				surface.draw_circle(ap + Vector2(ar * 0.5, -0.5), 1.0, Color(1.0, 0.56, 0.18, 0.45 * af))
 			for hi in 4:
 				var hc: float = fposmod(elapsed * (0.09 + 0.018 * float(hi)) + float(hi) * 0.25, 1.0)

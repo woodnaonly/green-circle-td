@@ -480,7 +480,23 @@ const DICT: Dictionary = {
 	"pause_exit_retry_tip_fmt": {"zh_cn": "撤退将回退至第 %d 波起始存档点", "zh_tw": "撤退將回退至第 %d 波起始存檔點", "en": "Retreating restores the Wave %d checkpoint"},
 	"pause_exit_vault_tip": {"zh_cn": "立即放弃本次金库挑战并返回大厅", "zh_tw": "立即放棄本次金庫挑戰並返回大廳", "en": "Abandon this Vault run and return to Lobby"},
 	"settle_defeat_cp_fmt": {"zh_cn": "⚔ 战力 %d / 推荐 %d", "zh_tw": "⚔ 戰力 %d / 推薦 %d", "en": "⚔ CP %d / Rec. %d"},
-	"settle_defeat_tip": {"zh_cn": "前往圣殿升星、点天赋或合成宝石以提升战力", "zh_tw": "前往聖殿升星、點天賦或合成寶石以提升戰力", "en": "Visit Shrine & Gem Forge to boost CP before retrying"}
+	"settle_defeat_tip": {"zh_cn": "前往圣殿升星、点天赋或合成宝石以提升战力", "zh_tw": "前往聖殿升星、點天賦或合成寶石以提升戰力", "en": "Visit Shrine & Gem Forge to boost CP before retrying"},
+	"lobby_dock_forge_tip": {"zh_cn": "宝石工坊：镶嵌、合成与重铸防御塔宝石", "zh_tw": "寶石工坊：鑲嵌、合成與重鑄防禦塔寶石", "en": "Gem Forge: socket, merge & reforge tower gems"},
+	"lobby_dock_shrine_tip": {"zh_cn": "英雄圣殿：英雄升星、天赋加点、图鉴与荣誉奖励", "zh_tw": "英雄聖殿：英雄升星、天賦加點、圖鑑與榮譽獎勵", "en": "Hero Shrine: hero stars, talents, codex & honor rewards"},
+	"lobby_dock_patrol_tip": {"zh_cn": "离线巡逻：随时间累积灵魂、星尘、钥匙与宝石", "zh_tw": "離線巡邏：隨時間累積靈魂、星塵、鑰匙與寶石", "en": "Idle Patrol: accumulate Souls, Stardust, Keys & Gems over time"},
+	"lobby_dock_signin_tip": {"zh_cn": "七日嘉年华：每日领取灵魂、星尘、金钥匙与高阶宝石", "zh_tw": "七日嘉年華：每日領取靈魂、星塵、金鑰匙與高階寶石", "en": "7-Day Sign-In: claim daily Souls, Stardust, Gold Keys & high-tier Gems"},
+	"lobby_loot_gem_tip": {"zh_cn": "章节掉落：防御塔宝石", "zh_tw": "章節掉落：防禦塔寶石", "en": "Chapter Drop: Tower Gems"},
+	"lobby_loot_key_tip": {"zh_cn": "章节掉落：宝箱钥匙", "zh_tw": "章節掉落：寶箱鑰匙", "en": "Chapter Drop: Treasure Keys"},
+	"lobby_loot_soul_tip": {"zh_cn": "章节掉落：灵魂与星尘", "zh_tw": "章節掉落：靈魂與星塵", "en": "Chapter Drop: Souls & Stardust"},
+	"lobby_endless_locked_tip": {"zh_cn": "通关本章第 30 波后解锁直达无尽模式", "zh_tw": "通關本章第 30 波後解鎖直達無盡模式", "en": "Clear Wave 30 of this chapter to unlock Direct Endless"},
+	"hud_wave_tip_fmt": {"zh_cn": "%s · 升华 %d · 词缀 %d（每 5 波出现首领）", "zh_tw": "%s · 昇華 %d · 詞綴 %d（每 5 波出現首領）", "en": "%s · Asc %d · Mutators %d (Boss every 5 waves)"},
+	"hud_cap_tip_fmt": {"zh_cn": "场上怪物：%d/%d（%d%%）· 达上限将触发圣盾或战败", "zh_tw": "場上怪物：%d/%d（%d%%）· 達上限將觸發聖盾或戰敗", "en": "Field Monsters: %d/%d (%d%%) · Hitting cap triggers Holy Grace or Defeat"},
+	"hud_soul_hammer_tip_fmt": {"zh_cn": "灵魂 %d（超载 3◈ / 寒印 1◈）· 锻造锤 %d（满级塔星界突破）", "zh_tw": "靈魂 %d（超載 3◈ / 寒印 1◈）· 鍛造錘 %d（滿級塔星界突破）", "en": "Souls %d (Overdrive 3◈ / Frost Ward 1◈) · Hammers %d (Max-tier Star Break)"},
+	"dps_toggle_top3_tip": {"zh_cn": "仅显示输出前三来源", "zh_tw": "僅顯示輸出前三來源", "en": "Show top 3 damage sources only"},
+	"dps_toggle_all_tip": {"zh_cn": "展开全部输出统计", "zh_tw": "展開全部輸出統計", "en": "Show all damage sources"},
+	"patrol_bar_tip_fmt": {"zh_cn": "巡逻累积：%d / 720 分钟（%d%%）· 满 12 小时达上限", "zh_tw": "巡邏累積：%d / 720 分鐘（%d%%）· 滿 12 小時達上限", "en": "Patrol stored: %d / 720 min (%d%%) · Caps at 12 hours"},
+	"patrol_next_milestone_fmt": {"zh_cn": "再巡逻 %d 分钟解锁：%s", "zh_tw": "再巡邏 %d 分鐘解鎖：%s", "en": "Next milestone in %d min: %s"},
+	"gw_preset_swapped_fmt": {"zh_cn": "已切换至方案 %s · 宝石战力 %d（%s）", "zh_tw": "已切換至方案 %s · 寶石戰力 %d（%s）", "en": "Switched to Preset %s · Gem CP %d (%s)"}
 }
 
 func _ready() -> void:

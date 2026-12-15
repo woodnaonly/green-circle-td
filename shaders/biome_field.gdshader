@@ -38,11 +38,11 @@ void fragment() {
 		float molten = smoothstep(0.075, 0.50, ink.r - ink.b);
 		float flow = 0.5 + 0.5 * sin(dot(place, vec2(0.029, -0.041)) - elapsed * 1.60 + 0.46 * ripple);
 		float pulse = 0.5 + 0.5 * sin(1.13 * elapsed + place.x * 0.006);
-		float lava_boost = 1.0 + 0.45 * tension;
+		float lava_boost = 1.0 + 0.45 * tension + 0.32 * boss_focus;
 		ink *= mix(1.0, mix(0.95, 1.03, flow), 1.0 - molten);
 		ink += vec3(1.0, 0.53, 0.09) * molten * (0.043 + 0.084 * pulse + 0.138 * flow * flow) * lava_boost;
 		float core = smoothstep(0.32, 0.56, ink.r - ink.b);
-		float core_beat = 0.5 + 0.5 * sin(elapsed * 2.35 + place.y * 0.011 - place.x * 0.008);
+		float core_beat = 0.5 + 0.5 * sin(elapsed * (2.35 + 0.55 * boss_focus) + place.y * 0.011 - place.x * 0.008);
 		ink += vec3(1.0, 0.88, 0.45) * (molten * flow * flow * 0.09 + core * core_beat * 0.12) * lava_boost;
 		if (high_detail) {
 			float ash_veil = smoothstep(0.22, 0.88, sin(dot(place, vec2(0.0072, 0.0054)) - elapsed * 0.28) * 0.6 + sin(dot(place, vec2(-0.0051, 0.0086)) + elapsed * 0.19) * 0.4);
