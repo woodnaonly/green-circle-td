@@ -3291,7 +3291,7 @@ func _refresh_live_counters() -> void:
 		hud_boss_btn.icon = _foe_portrait(str(boss["id"]))
 		var cast_cd: float = float(boss.get("cast_cd", 999.0))
 		var is_wave_boss: bool = (not bool(boss.get("bounty_boss", false)) and not bool(boss.get("xp_boss", false)))
-		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.0 and is_wave_boss)
+		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.5 and is_wave_boss)
 		var interrupt_flash: bool = Time.get_ticks_msec() < _boss_interrupt_flash_until
 		var badge_on: bool = casting_soon or interrupt_flash
 		hud_boss_btn.offset_right = -116.0 if badge_on else 0.0
@@ -5235,6 +5235,26 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		_style_outlined_label(mod_l, 12, GOLD_TEXT, 2)
 		mod_pill.add_child(mod_l)
 
+	# Run-Context Summary Pill (Mythics / Bonds / Relics / Anomaly)
+	var s_myth: int = int(summary.get("mythic_count", 0))
+	var s_bond: int = int(summary.get("bond_count", 0))
+	var s_rel: int = int(summary.get("relic_count", 0))
+	var s_anom: String = str(summary.get("active_anomaly", ""))
+	if s_myth > 0 or s_bond > 0 or s_rel > 0 or s_anom != "":
+		var ctx_parts: PackedStringArray = PackedStringArray()
+		ctx_parts.append(I18n.tf("settle_build_summary_fmt", [s_myth, s_bond, s_rel]))
+		if s_anom != "" and GameData.ANOMALIES.has(s_anom):
+			ctx_parts.append(I18n.tf("settle_anom_fmt", [I18n.pick(GameData.ANOMALIES[s_anom], "name")]))
+		var ctx_pill: PanelContainer = PanelContainer.new()
+		ctx_pill.add_theme_stylebox_override("panel", _make_style(Color(0.20, 0.14, 0.09, 0.86), Color(0.66, 0.48, 0.24, 0.85), 8, 1, 10, 4))
+		set_body.add_child(ctx_pill)
+		var ctx_l: Label = Label.new()
+		ctx_l.text = "  ·  ".join(ctx_parts)
+		ctx_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ctx_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_style_outlined_label(ctx_l, 11, Color(0.92, 0.88, 0.78), 2)
+		ctx_pill.add_child(ctx_l)
+
 	# Damage Contribution Breakdown Bar
 	var total_dmg: float = float(summary.get("total_dmg", 0.0))
 	var dmg_list: Array = summary.get("damage_breakdown", [])
@@ -6955,10 +6975,20 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 		top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tvb.add_child(top_bar)
 
+		var glyph_s: String = "♛" if is_boss else ""
+		if seen:
+			if bool(em.get("flying", false)):
+				glyph_s += "▲"
+			if int(em.get("shield", 0)) > 0 or int(em.get("shield_taps", 0)) > 0:
+				glyph_s += "🛡"
+			if float(em.get("regen", 0.0)) > 0.0:
+				glyph_s += "✚"
+			if float(em.get("evade", 0.0)) > 0.0:
+				glyph_s += "◈"
 		var cr_lbl: Label = Label.new()
-		cr_lbl.text = "♛" if is_boss else ""
-		cr_lbl.add_theme_font_size_override("font_size", 13)
-		cr_lbl.add_theme_color_override("font_color", INK_RED)
+		cr_lbl.text = glyph_s
+		cr_lbl.add_theme_font_size_override("font_size", 11 if glyph_s.length() > 1 else 13)
+		cr_lbl.add_theme_color_override("font_color", INK_RED if is_boss else INK_MID)
 		top_bar.add_child(cr_lbl)
 
 		var t_sp: Control = Control.new()
@@ -7105,15 +7135,21 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	st_grid.add_theme_constant_override("v_separation", 6)
 	d_body.add_child(st_grid)
 
+	var sel_arm_i: int = int(sel_em["armor"])
+	var arm_mit_pct: int = int(round(100.0 * float(sel_arm_i) / (float(sel_arm_i) + 16.0))) if sel_arm_i > 0 else 0
+	var arm_val_txt: String = (("%d (-%d%%)" % [sel_arm_i, arm_mit_pct]) if sel_arm_i > 0 else "0") if sel_seen else "???"
+	var arm_tip_txt: String = I18n.tf("codex_armor_tip_fmt", [sel_arm_i, arm_mit_pct]) if (sel_seen and sel_arm_i > 0) else ""
 	var c_stats: Array = [
-		[I18n.t("codex_hp"), str(int(sel_em["hp"])) if sel_seen else "???", INK_RED],
-		[I18n.t("codex_spd"), str(int(sel_em["spd"])) if sel_seen else "???", INK_BLUE],
-		[I18n.t("codex_arm"), str(int(sel_em["armor"])) if sel_seen else "???", INK_DARK],
-		[I18n.t("codex_gold"), ("%dG" % int(sel_em["gold"])) if sel_seen else "???", Color(0.66, 0.36, 0.04)]
+		[I18n.t("codex_hp"), str(int(sel_em["hp"])) if sel_seen else "???", INK_RED, ""],
+		[I18n.t("codex_spd"), str(int(sel_em["spd"])) if sel_seen else "???", INK_BLUE, ""],
+		[I18n.t("codex_arm"), arm_val_txt, INK_DARK, arm_tip_txt],
+		[I18n.t("codex_gold"), ("%dG" % int(sel_em["gold"])) if sel_seen else "???", Color(0.66, 0.36, 0.04), ""]
 	]
 	for cs in c_stats:
 		var sp_box: PanelContainer = PanelContainer.new()
 		sp_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if str(cs[3]) != "":
+			sp_box.tooltip_text = str(cs[3])
 		sp_box.add_theme_stylebox_override("panel", _make_style(Color(0.85, 0.75, 0.56, 0.58), Color(0.58, 0.40, 0.18, 0.72), 6, 1, 10, 5))
 		st_grid.add_child(sp_box)
 
@@ -7452,6 +7488,8 @@ func _open_patrol_modal() -> void:
 	var prog_mul_p: float = 1.0 + float(ch_prog_p) * 0.18
 	var est_souls: int = 0 if sec_p < 300 else maxi(2, int(round(mins_f * 0.45 * prog_mul_p)))
 	var est_dust: int = 0 if sec_p < 300 else maxi(5, int(round(mins_f * 1.1 * prog_mul_p)))
+	var est_silver: int = 0 if sec_p < 300 else mini(4, int(mins_f / 90.0))
+	var est_gem_r: String = "" if mins_f < 15.0 else ("epic" if mins_f >= 240.0 else ("rare" if mins_f >= 60.0 else "common"))
 
 	var mid_hb: HBoxContainer = HBoxContainer.new()
 	mid_hb.add_theme_constant_override("separation", 12)
@@ -7516,6 +7554,18 @@ func _open_patrol_modal() -> void:
 	rate_l.add_theme_font_size_override("font_size", 12)
 	rate_l.add_theme_color_override("font_color", INK_GREEN)
 	hg_vb.add_child(rate_l)
+	if est_silver > 0 or est_gem_r != "":
+		var bp_p: PackedStringArray = PackedStringArray()
+		if est_gem_r != "":
+			bp_p.append("❖ %s" % I18n.t("rarity_" + est_gem_r))
+		if est_silver > 0:
+			bp_p.append("🗝 +%d" % est_silver)
+		var bonus_prev_l: Label = Label.new()
+		bonus_prev_l.text = I18n.tf("patrol_bonus_ready_fmt", ["  ·  ".join(bp_p)])
+		bonus_prev_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bonus_prev_l.add_theme_font_size_override("font_size", 12)
+		bonus_prev_l.add_theme_color_override("font_color", INK_PURPLE)
+		hg_vb.add_child(bonus_prev_l)
 
 	# 2 Loot Crate Parchment Cards
 	var crates_hb: HBoxContainer = HBoxContainer.new()
@@ -7566,13 +7616,17 @@ func _open_patrol_modal() -> void:
 
 	var cb: Button = _make_btn(I18n.t("patrol_claim_btn"), Vector2(240.0, 48.0) if is_short_p else Vector2(280.0, 52.0), Color(0.22, 0.58, 0.28), 14 if is_short_p else 16)
 	cb.disabled = sec_p < 300
+	if sec_p < 300:
+		cb.tooltip_text = I18n.tf("patrol_wait_min_fmt", [maxi(1, ceili(float(300 - sec_p) / 60.0))])
 	cb.pressed.connect(func () -> void:
 		var r: Dictionary = GameData.claim_patrol_rewards()
 		if not r.is_empty():
 			AudioManager.play_sfx("coin")
 			var s_k: int = int(r.get("silver", 0))
 			var k_s: String = ("  +%d🗝" % s_k) if s_k > 0 else ""
-			_show_toast("+%d◈  +%d★%s" % [int(r["souls"]), int(r["dust"]), k_s])
+			var g_drop: Dictionary = r.get("gem", {})
+			var g_s: String = ("  +❖[%s]" % I18n.t("rarity_" + str(g_drop.get("rarity", "common")))) if not g_drop.is_empty() else ""
+			_show_toast("+%d◈  +%d★%s%s" % [int(r["souls"]), int(r["dust"]), k_s, g_s])
 			_clear_modals()
 			_rebuild_lobby_ui()
 	)
@@ -7743,8 +7797,9 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		var s_pct: int = (35 if GameData.active_mutators.has("greed_rush") else 0) + (35 if GameData.active_mutators.has("ironclad") else 0) + (40 if GameData.active_mutators.has("frenzy_loop") else 0)
 		if s_pct > 0:
 			b_parts.append(I18n.tf("mut_bonus_souls_fmt", [s_pct]))
-		if GameData.active_mutators.has("ironclad"):
-			b_parts.append(I18n.t("mut_bonus_dust_keys"))
+		var d_pct: int = (15 if GameData.active_mutators.has("greed_rush") else 0) + (35 if GameData.active_mutators.has("ironclad") else 0)
+		if d_pct > 0:
+			b_parts.append(I18n.tf("mut_bonus_dust_keys_fmt", [d_pct]))
 		var bonus_l: Label = Label.new()
 		var m_asc_m: float = 1.0 + float(GameData.selected_ascension) * 0.18
 		var m_s_m: float = 1.0 + float(s_pct) / 100.0

@@ -267,7 +267,7 @@ func play_holy_redemption_sfx() -> void:
 func play_hero_dash_sfx(hero_id: String) -> void:
 	var p_hi: float = 1.14 if hero_id == "blademaster" else (1.22 if hero_id == "archmage" else 1.06)
 	play_sfx("hero_move", -3.8, p_hi)
-	play_sfx("shoot_archer" if hero_id != "archmage" else "shoot_frost", -7.5, p_hi * 1.08)
+	play_sfx("arrow" if hero_id != "archmage" else "frost", -7.5, p_hi * 1.08)
 	vibrate(14)
 
 func play_soul_overdrive_sfx() -> void:
@@ -288,6 +288,31 @@ func play_anomaly_shift_sfx(anomaly_id: String) -> void:
 	var pitch: float = 0.88 if anomaly_id == "blood" else (1.16 if anomaly_id == "rift" else 1.02)
 	play_sfx("horn", -3.6, pitch)
 	play_sfx("aura", -4.8, pitch * 1.12)
+
+func play_boss_cast_sfx(boss_id: String) -> void:
+	if boss_id == "infernal":
+		play_sfx("cannon", -3.2, 0.78)
+		play_sfx("boss_warn", -6.5, 0.92)
+		vibrate(28)
+	elif boss_id == "abom_boss":
+		play_sfx("poison", -2.8, 0.76)
+		play_sfx("boss", -6.0, 0.88)
+		vibrate(24)
+	elif boss_id == "frost_wyrm" or boss_id == "lich_lord":
+		play_sfx("frost", -2.5, 0.86 if boss_id == "frost_wyrm" else 1.02)
+		play_sfx("shield_break", -6.2, 1.12)
+		vibrate(24)
+	else:
+		play_sfx("bounty" if boss_id == "goblin_bounty" else "aura", -4.2, 1.14)
+
+func play_tower_upgrade_sfx(new_lv: int, use_hammer: bool = false) -> void:
+	var pitch: float = clampf(0.96 + float(maxi(0, new_lv - 2)) * 0.06, 0.96, 1.20)
+	play_sfx("upgrade", -3.2, pitch)
+	if use_hammer:
+		play_sfx("build", -5.2, clampf(pitch + 0.12, 1.04, 1.32))
+	if new_lv >= 5:
+		play_sfx("bond", -4.0, 1.14)
+		vibrate(24)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():

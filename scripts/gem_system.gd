@@ -430,8 +430,12 @@ func reforge_gem(uid: int) -> bool:
 	for af in AFFIX_POOL:
 		var af_id: String = str(af["id"])
 		if (str(af["tower"]) == t_id or str(af["tower"]) == "all") and af_id != cur_af and af_id != prev_af:
-			if BONUS_CAPS.has(af_id) and float(other_raw.get(af_id, 0.0)) >= float(BONUS_CAPS[af_id]) - 0.0005:
-				continue
+			if BONUS_CAPS.has(af_id):
+				var cand_val: float = float(af["base"]) + float(af["step"]) * float(r)
+				var cap_v: float = float(BONUS_CAPS[af_id])
+				var rem_room: float = maxf(0.0, cap_v - float(other_raw.get(af_id, 0.0)))
+				if rem_room < cand_val * 0.50 - 0.0005:
+					continue
 			candidates.append(af)
 	if candidates.is_empty():
 		for af in AFFIX_POOL:
@@ -448,7 +452,7 @@ func reforge_gem(uid: int) -> bool:
 	return true
 
 func get_salvage_value(rarity: int) -> int:
-	var vals: Array[int] = [8, 22, 60, 162, 420]
+	var vals: Array[int] = [8, 24, 72, 210, 560]
 	return vals[clampi(rarity, 0, vals.size() - 1)]
 
 func salvage_gem(uid: int) -> int:
