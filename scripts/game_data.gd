@@ -183,7 +183,7 @@ const MYTHIC_TOWERS: Dictionary = {
 	"frost_dragon": {
 		"p1": "frost", "p2": "lightning", "cost": 880,
 		"name": "冰霜巨龙栖木", "name_tw": "冰霜巨龍棲木", "name_en": "Frost Wyrm Roost",
-		"dmg": 345.0, "rate": 0.58, "range": 300.0,
+		"dmg": 385.0, "rate": 0.58, "range": 300.0,
 		"color": Color(0.38, 0.88, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost_dragon.png",
 		"desc": "寒冰+雷霆合体：冰雷吐息连锁5目标并深度冻结",

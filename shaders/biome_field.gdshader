@@ -132,6 +132,10 @@ void fragment() {
 	if (high_detail) {
 		float key_slope = clamp(dot(UV - vec2(0.5), vec2(-0.55, -0.75)), -0.5, 0.5);
 		ink *= vec3(1.0 + 0.052 * key_slope, 1.0 + 0.042 * key_slope, 1.0 - 0.020 * key_slope);
+		float shaft_coord = dot(place, vec2(0.0085, -0.0062)) - elapsed * 0.14;
+		float shaft = pow(smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(shaft_coord) * cos(shaft_coord * 0.43 + 1.2)), 2.0);
+		vec3 shaft_col = (chapter == 1) ? vec3(0.042, 0.072, 0.088) : ((chapter == 2) ? vec3(0.070, 0.028, 0.012) : vec3(0.064, 0.052, 0.018));
+		ink += shaft_col * shaft * (0.65 + 0.35 * clamp(key_slope + 0.5, 0.0, 1.0));
 	}
 	COLOR = vec4(ink, 1.0);
 }

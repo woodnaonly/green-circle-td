@@ -1330,8 +1330,11 @@ func _rebuild_lobby_ui() -> void:
 		node_btn.add_theme_stylebox_override("hover", _make_style(Color(0.98, 0.94, 0.80, 0.10), Color(0.92, 0.78, 0.36, 0.45), 28, 2, 0, 0))
 		node_btn.add_theme_stylebox_override("pressed", _make_style(Color(0.28, 0.76, 0.36, 0.16), Color(0.28, 0.76, 0.36, 0.65), 28, 2, 0, 0))
 		var t_cap: int = tier
+		var u_cap: bool = unlocked
 		node_btn.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click", -4.0)
+			if not u_cap:
+				_show_toast("🔒 " + I18n.t("lobby_locked_tip"), Color(1.0, 0.78, 0.36))
 			if selected_chapter != t_cap:
 				selected_chapter = t_cap
 				_rebuild_lobby_ui()
@@ -1629,6 +1632,7 @@ func _rebuild_lobby_ui() -> void:
 	var hero_hit: Button = Button.new()
 	hero_hit.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hero_hit.flat = true
+	hero_hit.tooltip_text = I18n.tf("lobby_hero_med_tip_fmt", [I18n.pick(GameData.HEROES[GameData.selected_hero], "name"), h_stars])
 	hero_hit.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		_open_shrine_modal()
@@ -1766,6 +1770,8 @@ func _rebuild_lobby_ui() -> void:
 	elif sel_bw > 0:
 		bw_sfx = " · ♛ W%d/30" % sel_bw
 	cp_tag.text = "%s %d (%s)%s" % [I18n.t("rec_cp"), rec_cp_l, I18n.t("lobby_cp_ready" if cp_ready else "lobby_cp_warn"), bw_sfx]
+	cp_tag.clip_text = true
+	cp_tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	cp_tag.add_theme_font_size_override("font_size", 12)
 	cp_tag.add_theme_color_override("font_color", INK_GREEN if cp_ready else Color(0.76, 0.34, 0.08))
 	lvb.add_child(cp_tag)
@@ -1834,7 +1840,7 @@ func _rebuild_lobby_ui() -> void:
 	var sp_h: float = 30.0 if compact_h else 40.0
 	var vault_b: Button = _make_ivory_round_btn("🪙 %s %d/2" % [I18n.t("vault_short"), GameData.vault_tickets], sp_h, 11)
 	vault_b.custom_minimum_size = Vector2(108.0, sp_h)
-	vault_b.tooltip_text = I18n.t("lobby_vault_tip")
+	vault_b.tooltip_text = I18n.t("lobby_vault_tip") if GameData.vault_tickets > 0 else I18n.t("lobby_vault_empty_tip")
 	vault_b.disabled = GameData.vault_tickets <= 0
 	vault_b.pressed.connect(func () -> void:
 		if GameData.vault_tickets > 0:
@@ -2048,7 +2054,7 @@ func _rebuild_battle_hud() -> void:
 
 	hud_holy_lbl = Label.new()
 	hud_holy_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hud_holy_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_holy_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	_style_outlined_label(hud_holy_lbl, 14, Color(0.28, 0.78, 0.72), 2)
 	cap_row.add_child(hud_holy_lbl)
 
@@ -2118,6 +2124,7 @@ func _rebuild_battle_hud() -> void:
 	st_vb.add_child(hud_overload_lbl)
 
 	hud_combo_lbl = Label.new()
+	hud_combo_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	hud_combo_lbl.add_theme_font_size_override("font_size", 13)
 	hud_combo_lbl.add_theme_color_override("font_color", Color(0.66, 0.34, 0.04))
 	st_vb.add_child(hud_combo_lbl)
@@ -2682,18 +2689,37 @@ func _rebuild_battle_hud() -> void:
 	battle_layer.add_child(gate_row)
 
 	# Bottom-Right Compact Storybook Toggle Pills (AUTO Combat, Auto-Wave, XP Boss, Bounty)
-	var br_pills: HBoxContainer = HBoxContainer.new()
-	br_pills.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	br_pills.offset_left = -float(sr + 312)
-	br_pills.offset_right = -float(sr)
-	br_pills.offset_top = -float(sb_bot + 56)
-	br_pills.offset_bottom = -float(sb_bot + 8)
-	br_pills.alignment = BoxContainer.ALIGNMENT_END
-	br_pills.add_theme_constant_override("separation", 5)
+	var narrow_br: bool = get_viewport().get_visible_rect().size.x < 1180.0
+	var br_pills: Container
+	if narrow_br:
+		var br_grid: GridContainer = GridContainer.new()
+		br_grid.columns = 2
+		br_grid.add_theme_constant_override("h_separation", 4)
+		br_grid.add_theme_constant_override("v_separation", 4)
+		br_grid.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		br_grid.offset_left = -float(sr + 116)
+		br_grid.offset_right = -float(sr)
+		br_grid.offset_top = -float(sb_bot + 102)
+		br_grid.offset_bottom = -float(sb_bot + 2)
+		br_pills = br_grid
+	else:
+		var br_hb: HBoxContainer = HBoxContainer.new()
+		br_hb.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		br_hb.offset_left = -float(sr + 312)
+		br_hb.offset_right = -float(sr)
+		br_hb.offset_top = -float(sb_bot + 56)
+		br_hb.offset_bottom = -float(sb_bot + 8)
+		br_hb.alignment = BoxContainer.ALIGNMENT_END
+		br_hb.add_theme_constant_override("separation", 5)
+		br_pills = br_hb
 	br_pills.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	battle_layer.add_child(br_pills)
 
-	hud_auto_combat_btn = _make_btn(I18n.t("auto_combat_short_on"), Vector2(76.0, 48.0), Color(0.22, 0.62, 0.28), 12)
+	var br_fs: int = 11 if narrow_br else 12
+	hud_auto_combat_btn = _make_btn(I18n.t("auto_combat_short_on"), Vector2(56.0 if narrow_br else 76.0, 48.0), Color(0.22, 0.62, 0.28), br_fs)
+	hud_auto_combat_btn.clip_text = true
+	hud_auto_combat_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hud_auto_combat_btn.tooltip_text = I18n.t("auto_combat_btn_tip")
 	hud_auto_combat_btn.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		arena.auto_combat = not arena.auto_combat
@@ -2702,7 +2728,10 @@ func _rebuild_battle_hud() -> void:
 	)
 	br_pills.add_child(hud_auto_combat_btn)
 
-	hud_auto_btn = _make_btn(I18n.t("auto_wave_short_off"), Vector2(68.0, 48.0), Color(0.32, 0.24, 0.16), 12)
+	hud_auto_btn = _make_btn(I18n.t("auto_wave_short_off"), Vector2(56.0 if narrow_br else 68.0, 48.0), Color(0.32, 0.24, 0.16), br_fs)
+	hud_auto_btn.clip_text = true
+	hud_auto_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hud_auto_btn.tooltip_text = I18n.t("auto_wave_btn_tip")
 	hud_auto_btn.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
 		arena.auto_wave = not arena.auto_wave
@@ -2713,7 +2742,7 @@ func _rebuild_battle_hud() -> void:
 	)
 	br_pills.add_child(hud_auto_btn)
 
-	hud_xp_btn = _make_btn(I18n.t("xp_boss_short"), Vector2(72.0, 48.0), Color(0.20, 0.54, 0.78), 12)
+	hud_xp_btn = _make_btn(I18n.t("xp_boss_short"), Vector2(56.0 if narrow_br else 72.0, 48.0), Color(0.20, 0.54, 0.78), br_fs)
 	hud_xp_btn.clip_text = true
 	hud_xp_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_xp_btn.pressed.connect(func () -> void:
@@ -2721,7 +2750,7 @@ func _rebuild_battle_hud() -> void:
 	)
 	br_pills.add_child(hud_xp_btn)
 
-	hud_bounty_btn = _make_btn(I18n.t("bounty_short"), Vector2(72.0, 48.0), Color(0.68, 0.46, 0.14), 12)
+	hud_bounty_btn = _make_btn(I18n.t("bounty_short"), Vector2(56.0 if narrow_br else 72.0, 48.0), Color(0.68, 0.46, 0.14), br_fs)
 	hud_bounty_btn.clip_text = true
 	hud_bounty_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_bounty_btn.pressed.connect(func () -> void:
@@ -2949,7 +2978,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		KEY_A:
 			AudioManager.play_sfx("click", -5.0)
 			arena.auto_combat = not arena.auto_combat
-			_show_toast(I18n.t("auto_combat_on" if arena.auto_combat else "auto_combat_off"), Color(0.55, 0.96, 0.58) if arena.auto_combat else GOLD_TEXT)
+			_show_toast(I18n.t("auto_combat_toast_on" if arena.auto_combat else "auto_combat_toast_off"), Color(0.55, 0.96, 0.58) if arena.auto_combat else GOLD_TEXT)
 			_refresh_battle_hud()
 			get_viewport().set_input_as_handled()
 		KEY_P:
@@ -4671,16 +4700,28 @@ func _open_relic_modal(options: Array) -> void:
 		cvb.add_child(nl)
 		var rid_tag: String = str(rd.get("id", ""))
 		var syn_txt: String = ""
+		var syn_warn: bool = false
 		if is_ab:
 			var cur_st: int = int(arena.relics_owned.get(rid_tag, 0))
-			syn_txt = I18n.tf("relic_stack_next_fmt", [cur_st, cur_st + 1])
+			if rid_tag == "abyss_starforge":
+				syn_txt = I18n.tf("relic_starforge_syn_fmt", [arena.hammers])
+			else:
+				syn_txt = I18n.tf("relic_stack_next_fmt", [cur_st, cur_st + 1])
+		elif rid_tag == "goblin_ledger":
+			var gl_add: int = 25 + (maxi(0, arena.wave - 30) * 2 if arena.endless_mode else 0)
+			syn_txt = I18n.tf("relic_ledger_syn_fmt", [arena.gold, gl_add])
+		elif rid_tag == "arcane_tome":
+			syn_txt = I18n.tf("relic_tome_syn_fmt", [int(arena.hero.get("lv", 1))])
 		else:
 			var match_t: int = 0
+			var lv5_cnt: int = 0
 			for p_r in arena.pads:
 				var pt_r: String = str(p_r.get("tower_id", ""))
 				var pm_r: String = str(p_r.get("mythic_id", ""))
 				if pt_r == "":
 					continue
+				if pm_r == "" and int(p_r.get("level", 1)) >= 5:
+					lv5_cnt += 1
 				if rid_tag == "mythic_crown" and pm_r != "":
 					match_t += 1
 				elif rid_tag == "frost_heart" and (pt_r == "frost" or pm_r == "frost_dragon" or pm_r == "cryo_fortress"):
@@ -4689,12 +4730,15 @@ func _open_relic_modal(options: Array) -> void:
 					match_t += 1
 			if match_t > 0:
 				syn_txt = I18n.tf("relic_match_towers_fmt", [match_t])
+			elif rid_tag == "mythic_crown":
+				syn_txt = I18n.tf("relic_mythic_none_fmt", [lv5_cnt])
+				syn_warn = true
 		if syn_txt != "":
 			var syn_l: Label = Label.new()
 			syn_l.text = syn_txt
 			syn_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			syn_l.add_theme_font_size_override("font_size", 11)
-			syn_l.add_theme_color_override("font_color", Color(1.0, 0.84, 0.42) if is_ab else INK_GREEN)
+			syn_l.add_theme_color_override("font_color", Color(0.76, 0.34, 0.08) if syn_warn else (Color(1.0, 0.84, 0.42) if is_ab else INK_GREEN))
 			cvb.add_child(syn_l)
 
 		var eff_box: PanelContainer = PanelContainer.new()
@@ -5290,7 +5334,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		bg_hb.add_theme_constant_override("separation", 10)
 		bg_card.add_child(bg_hb)
 
-		var g3_tex: Texture2D = _get_gem_tex(3)
+		var g3_tex: Texture2D = _get_gem_tex(clampi(int(summary.get("bonus_gem_rarity", 3)), 1, 4))
 		if g3_tex != null:
 			bg_hb.add_child(_make_icon_rect(g3_tex, Vector2(34.0, 34.0)))
 
@@ -5306,8 +5350,9 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	vb.add_child(hb)
 
 	var set_btn_h: float = 48.0 if compact_settle else 52.0
+	var set_btn_fs: int = 15 if compact_settle else 16
 	if kind == "victory":
-		var end_b: Button = _make_btn(I18n.t("enter_endless"), Vector2(240.0, set_btn_h), Color(0.68, 0.22, 0.18), 15 if compact_settle else 16)
+		var end_b: Button = _make_btn(I18n.t("enter_endless"), Vector2(210.0, set_btn_h), Color(0.68, 0.22, 0.18), set_btn_fs)
 		end_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		end_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("horn")
@@ -5315,8 +5360,37 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 			arena.continue_endless()
 		)
 		hb.add_child(end_b)
+		var next_ch: int = arena.chapter_tier + 1
+		if next_ch < GameData.CHAPTERS.size() and GameData.is_chapter_unlocked(next_ch):
+			var nxt_b: Button = _make_btn(I18n.t("next_chapter_btn"), Vector2(200.0, set_btn_h), Color(0.22, 0.58, 0.28), set_btn_fs)
+			nxt_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nxt_b.pressed.connect(func () -> void:
+				AudioManager.play_sfx("horn")
+				selected_chapter = next_ch
+				_enter_battle(next_ch, false, false)
+			)
+			hb.add_child(nxt_b)
+	elif kind == "endless_over":
+		var re_end_b: Button = _make_btn(I18n.t("retry_endless_btn"), Vector2(220.0, set_btn_h), Color(0.68, 0.22, 0.18), set_btn_fs)
+		re_end_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		re_end_b.pressed.connect(func () -> void:
+			AudioManager.play_sfx("horn")
+			_enter_battle(arena.chapter_tier, true, false)
+		)
+		hb.add_child(re_end_b)
+	elif kind == "vault_done" and GameData.vault_tickets > 0:
+		var v_again_b: Button = _make_btn(I18n.tf("vault_again_fmt", [GameData.vault_tickets]), Vector2(220.0, set_btn_h), Color(0.72, 0.48, 0.14), set_btn_fs)
+		v_again_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v_again_b.pressed.connect(func () -> void:
+			if GameData.vault_tickets > 0:
+				GameData.vault_tickets -= 1
+				GameData.save_data()
+				AudioManager.play_sfx("coin")
+				_enter_battle(arena.chapter_tier, false, true)
+		)
+		hb.add_child(v_again_b)
 	elif is_defeat:
-		var ret_b: Button = _make_btn(I18n.t("retry_battle"), Vector2(220.0, set_btn_h), Color(0.22, 0.58, 0.28), 15 if compact_settle else 16)
+		var ret_b: Button = _make_btn(I18n.t("retry_battle"), Vector2(220.0, set_btn_h), Color(0.22, 0.58, 0.28), set_btn_fs)
 		ret_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ret_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")

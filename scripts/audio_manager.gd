@@ -229,6 +229,41 @@ func vibrate(duration_ms: int = 25) -> void:
 	if OS.has_feature("mobile") or OS.get_name() == "Android":
 		Input.vibrate_handheld(clampi(duration_ms, 10, 180))
 
+func play_hero_level_up_sfx(new_lv: int, is_milestone: bool = false) -> void:
+	var pitch: float = clampf(0.98 + float(mini(new_lv, 25)) * 0.014, 0.98, 1.34)
+	play_sfx("upgrade", -3.2, pitch)
+	play_sfx("bond", -4.8, clampf(pitch + 0.08, 1.04, 1.42))
+	if is_milestone:
+		play_sfx("gacha_legend", -4.5, 1.06)
+		vibrate(34)
+	else:
+		vibrate(18)
+
+func play_shield_chip_sfx(shattered: bool) -> void:
+	if shattered:
+		play_sfx("shield_break", -2.2, 1.12)
+		play_sfx("bounty", -6.5, 1.26)
+		vibrate(36)
+	else:
+		play_sfx("shield_break", -4.6, 1.34)
+		vibrate(14)
+
+func play_wave_horn_sfx(is_early: bool, is_boss_wave: bool = false) -> void:
+	if is_boss_wave:
+		play_sfx("horn", -2.4, 0.86)
+	elif is_early:
+		play_sfx("horn", -2.8, 1.12)
+		play_sfx("coin", -4.2, 1.22)
+		vibrate(18)
+	else:
+		play_sfx("horn", -3.0, 1.0)
+
+func play_holy_redemption_sfx() -> void:
+	play_sfx("gacha_legend", -3.2, 1.04)
+	play_sfx("bond", -2.8, 1.12)
+	play_sfx("shield_break", -3.5, 0.92)
+	vibrate(65)
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
 		_request_quit()

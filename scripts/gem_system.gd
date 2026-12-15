@@ -397,7 +397,7 @@ func merge_three_in_one() -> int:
 	return merged_total
 
 func get_reforge_cost(rarity: int) -> int:
-	var costs: Array[int] = [6, 15, 36, 65, 95]
+	var costs: Array[int] = [6, 15, 34, 58, 82]
 	return costs[clampi(rarity, 0, costs.size() - 1)]
 
 func reforge_gem(uid: int) -> bool:
@@ -412,10 +412,26 @@ func reforge_gem(uid: int) -> bool:
 	var t_id: String = str(g.get("tower", "archer"))
 	var cur_af: String = str(g.get("affix", ""))
 	var prev_af: String = str(g.get("prev_affix", ""))
+	var other_raw: Dictionary = {}
+	var pd_rf: Dictionary = presets.get(active_preset, {})
+	var max_s_rf: int = max_slots_per_tower()
+	for tid_rf in TOWER_ORDER:
+		var sl_rf: Array = pd_rf.get(tid_rf, [0, 0])
+		for si_rf in range(min(max_s_rf, sl_rf.size())):
+			var euid: int = int(sl_rf[si_rf])
+			if euid <= 0 or euid == uid:
+				continue
+			var eg: Dictionary = get_gem_by_uid(euid)
+			if not eg.is_empty():
+				var eaf: String = str(eg.get("affix", ""))
+				if BONUS_CAPS.has(eaf):
+					other_raw[eaf] = float(other_raw.get(eaf, 0.0)) + float(eg.get("val", 0.0))
 	var candidates: Array[Dictionary] = []
 	for af in AFFIX_POOL:
 		var af_id: String = str(af["id"])
 		if (str(af["tower"]) == t_id or str(af["tower"]) == "all") and af_id != cur_af and af_id != prev_af:
+			if BONUS_CAPS.has(af_id) and float(other_raw.get(af_id, 0.0)) >= float(BONUS_CAPS[af_id]) - 0.0005:
+				continue
 			candidates.append(af)
 	if candidates.is_empty():
 		for af in AFFIX_POOL:
