@@ -44,7 +44,7 @@ const SFX_PATHS: Dictionary = {
 	"hero_sh": "res://assets/audio/sfx_hero_sh.wav"
 }
 
-const COMBAT_SFX_KEYS: Dictionary = {"arrow": true, "frost": true, "poison": true, "cannon": true, "lightning": true, "mythic": true}
+const COMBAT_SFX_KEYS: Dictionary = {"arrow": true, "frost": true, "poison": true, "cannon": true, "lightning": true, "mythic": true, "aura": true}
 
 var _stream_cache: Dictionary = {}
 var _sfx_idx: int = 0
@@ -181,6 +181,28 @@ func play_mythic_ascension_sfx() -> void:
 	play_sfx("bond", -3.2, 1.18)
 	play_sfx("mythic", -1.5, 0.92)
 	vibrate(50)
+
+func play_mythic_attack_sfx(mid: String) -> void:
+	match mid:
+		"lunar_temple":
+			play_sfx("mythic", -7.5, 1.14)
+		"storm_shrine":
+			play_sfx("mythic", -8.0, 1.08)
+			play_sfx("lightning", -11.5, 1.16)
+		"frost_dragon":
+			play_sfx("mythic", -7.8, 0.94)
+			play_sfx("frost", -11.0, 0.92)
+		"plague_doom":
+			play_sfx("mythic", -7.8, 0.84)
+			play_sfx("poison", -11.0, 0.88)
+		"cryo_fortress":
+			play_sfx("mythic", -7.6, 0.88)
+			play_sfx("cannon", -11.0, 1.06)
+		"wither_altar":
+			play_sfx("mythic", -7.8, 0.98)
+			play_sfx("aura", -11.5, 0.86)
+		_:
+			play_sfx("mythic", -7.5, 1.0)
 
 func play_boss_defeat_sfx() -> void:
 	play_sfx("bounty", -2.0, 1.0)

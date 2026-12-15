@@ -1840,10 +1840,10 @@ func _rebuild_lobby_ui() -> void:
 	var sp_h: float = 30.0 if compact_h else 40.0
 	var vault_b: Button = _make_ivory_round_btn("🪙 %s %d/2" % [I18n.t("vault_short"), GameData.vault_tickets], sp_h, 11)
 	vault_b.custom_minimum_size = Vector2(108.0, sp_h)
-	vault_b.tooltip_text = I18n.t("lobby_vault_tip") if GameData.vault_tickets > 0 else I18n.t("lobby_vault_empty_tip")
-	vault_b.disabled = GameData.vault_tickets <= 0
+	vault_b.tooltip_text = ("🔒 " + I18n.t("lobby_locked_tip")) if not sel_unlocked else (I18n.t("lobby_vault_tip") if GameData.vault_tickets > 0 else I18n.t("lobby_vault_empty_tip"))
+	vault_b.disabled = (not sel_unlocked) or GameData.vault_tickets <= 0
 	vault_b.pressed.connect(func () -> void:
-		if GameData.vault_tickets > 0:
+		if sel_unlocked and GameData.vault_tickets > 0:
 			GameData.vault_tickets -= 1
 			GameData.save_data()
 			AudioManager.play_sfx("coin")
@@ -3402,12 +3402,12 @@ func _refresh_live_counters() -> void:
 	if hud_overdrive_orb != null:
 		var od_t: float = arena.soul_overdrive_timer
 		hud_overdrive_orb.active_rem = od_t
-		hud_overdrive_orb.active_max = 24.0 if od_t > 16.0 else (16.0 if od_t > 10.0 else 10.0)
+		hud_overdrive_orb.active_max = 24.0 if od_t > 12.0 else 12.0
 		hud_overdrive_orb.charge_ratio = clampf(float(arena.run_souls) / 3.0, 0.0, 1.0) if od_t <= 0.0 else -1.0
 		hud_overdrive_orb.dimmed = (arena.run_souls < 3 and od_t <= 0.0)
 		if od_t > 0.0:
 			var od_sec_i: int = int(ceil(od_t))
-			hud_overdrive_orb.badge_txt = "+10s·%ds" % od_sec_i if arena.run_souls >= 3 else "%ds" % od_sec_i
+			hud_overdrive_orb.badge_txt = (("-CD·%ds" if od_t >= 23.0 else "+12s·%ds") % od_sec_i) if arena.run_souls >= 3 else "%ds" % od_sec_i
 			hud_overdrive_orb.tooltip_text = I18n.tf("overdrive_rem_fmt", [od_sec_i])
 		elif arena.run_souls < 3:
 			hud_overdrive_orb.badge_txt = "%d/3◈" % arena.run_souls
@@ -5452,7 +5452,7 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 	var hdr: HBoxContainer = vb.get_child(0) as HBoxContainer
 	hdr.add_child(_make_res_chip("res://assets/ui/kr2_star_full.png", "★", str(GameData.stardust), GOLD_TEXT))
 	hdr.add_child(_make_res_chip("res://assets/ui/chest_silver.png", "🗝", str(GameData.silver_keys), Color(0.92, 0.95, 1.0)))
-	hdr.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "★", str(GameData.gold_keys), Color(1.0, 0.84, 0.34)))
+	hdr.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "🗝", str(GameData.gold_keys), Color(1.0, 0.84, 0.34)))
 	_add_close_header_btn(vb)
 
 	# Filter inventory & clamp page (ZERO ScrollContainer!)
@@ -6193,7 +6193,7 @@ func _open_gacha_result_modal(items: Array[Dictionary], is_gold_pull: bool = tru
 	var vb: VBoxContainer = _create_modal_card(I18n.t("gacha_reveal_title"), Vector2(980.0, 560.0), false)
 	var hdr: HBoxContainer = vb.get_child(0) as HBoxContainer
 	hdr.add_child(_make_res_chip("res://assets/ui/chest_silver.png", "🗝", str(GameData.silver_keys), Color(0.92, 0.95, 1.0)))
-	hdr.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "★", str(GameData.gold_keys), Color(1.0, 0.84, 0.34)))
+	hdr.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "🗝", str(GameData.gold_keys), Color(1.0, 0.84, 0.34)))
 
 	var r_pill_bg: Array[Color] = [
 		Color(0.34, 0.32, 0.30, 0.90),
@@ -6444,7 +6444,7 @@ func _open_shrine_modal(animate: bool = true) -> void:
 	var hdr: HBoxContainer = vb.get_child(0) as HBoxContainer
 	hdr.add_child(_make_res_chip("res://assets/sprites/loot/loot_rune.png", "◈", str(GameData.souls), Color(0.86, 0.78, 1.0)))
 	hdr.add_child(_make_res_chip("res://assets/ui/kr2_star_full.png", "★", str(GameData.stardust), GOLD_TEXT))
-	hdr.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "★", str(GameData.gold_keys), Color(1.0, 0.84, 0.34)))
+	hdr.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "🗝", str(GameData.gold_keys), Color(1.0, 0.84, 0.34)))
 	_add_close_header_btn(vb)
 
 	var ready_codex: int = 0
@@ -7284,8 +7284,7 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 	var h_prog: Label = Label.new()
 	h_prog.text = I18n.tf("honor_progress_fmt", [unl_cnt, GameData.ACHIEVEMENTS.size()])
 	h_prog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h_prog.add_theme_font_size_override("font_size", 13 if compact_h else 15)
-	h_prog.add_theme_color_override("font_color", INK_DARK)
+	_style_outlined_label(h_prog, 13 if compact_h else 15, GOLD_TEXT, 3)
 	h_hdr.add_child(h_prog)
 	if ready_ach > 0:
 		var claim_all_btn: Button = _make_btn(
@@ -7385,7 +7384,7 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 		pvb.add_child(bot_hb)
 
 		bot_hb.add_child(_make_res_chip("res://assets/sprites/loot/loot_rune.png", "◈", "+%d" % int(am["reward_souls"]), Color(0.88, 0.80, 1.0)))
-		bot_hb.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "★", "+%d" % int(am["reward_keys"]), GOLD_TEXT))
+		bot_hb.add_child(_make_res_chip("res://assets/ui/chest_gold.png", "🗝", "+%d" % int(am["reward_keys"]), GOLD_TEXT))
 
 		var b_sp: Control = Control.new()
 		b_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -7404,7 +7403,9 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 			var aid_cap: String = aid
 			ab.pressed.connect(func () -> void:
 				if GameData.claim_achievement(aid_cap):
-					AudioManager.play_sfx("coin")
+					AudioManager.play_claim_sfx(1)
+					if lobby_layer != null and lobby_layer.visible:
+						_rebuild_lobby_ui()
 					_open_shrine_modal(false)
 			)
 			bot_hb.add_child(ab)
