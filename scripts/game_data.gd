@@ -129,7 +129,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
 		"branches": [
 			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "范围冰环减速50%+破甲，对减速敌1.25倍伤害并概率冰封", "desc_tw": "範圍冰環減速50%+破甲，對減速敵1.25倍傷害並機率冰封", "desc_en": "AoE 50% slow, shred, 1.25x vs slowed & freeze proc"},
-			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "对减速/冰冻目标造成2.45/2.75倍碎冰伤害", "desc_tw": "對減速/冰凍目標造成2.45/2.75倍碎冰傷害", "desc_en": "2.45x/2.75x shatter DMG vs slowed/frozen"}
+			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "对减速/冰冻目标造成2.75/3.25倍碎冰伤害并破甲", "desc_tw": "對減速/冰凍目標造成2.75/3.25倍碎冰傷害並破甲", "desc_en": "2.75x/3.25x shatter DMG + armor shred vs slowed/frozen"}
 		]
 	},
 	"poison": {

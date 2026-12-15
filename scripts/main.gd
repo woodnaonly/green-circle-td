@@ -1868,16 +1868,18 @@ func _rebuild_lobby_ui() -> void:
 
 	# Bottom Primary CTA Row: Prominent PLAY + CONTINUE / ENDLESS
 	var cta_hb: HBoxContainer = HBoxContainer.new()
-	cta_hb.add_theme_constant_override("separation", 8)
+	cta_hb.add_theme_constant_override("separation", 6 if compact_h else 8)
 	lvb.add_child(cta_hb)
 
 	var play_btn: Button = _make_btn(
 		I18n.t("start_campaign"),
-		Vector2(146.0, 48.0),
+		Vector2(104.0 if compact_h else 146.0, 48.0),
 		Color(0.20, 0.62, 0.28) if sel_unlocked else Color(0.2, 0.2, 0.2),
-		15
+		13 if compact_h else 15
 	)
 	play_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play_btn.clip_text = true
+	play_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	play_btn.disabled = not sel_unlocked
 	var sel_cap: int = selected_chapter
 	play_btn.pressed.connect(func () -> void:
@@ -1887,9 +1889,12 @@ func _rebuild_lobby_ui() -> void:
 	cta_hb.add_child(play_btn)
 
 	if has_resume:
-		var res_btn: Button = _make_btn(I18n.t("resume_battle"), Vector2(128.0, 48.0), Color(0.76, 0.50, 0.14), 14)
+		var res_btn: Button = _make_btn(I18n.t("resume_battle"), Vector2(98.0 if compact_h else 128.0, 48.0), Color(0.76, 0.50, 0.14), 12 if compact_h else 14)
 		res_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		res_btn.clip_text = true
+		res_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		res_btn.pressed.connect(func () -> void:
+			AudioManager.play_sfx("click", -4.0)
 			var st: Dictionary = GameData.load_battle_checkpoint()
 			if not st.is_empty():
 				lobby_layer.visible = false
@@ -1910,11 +1915,13 @@ func _rebuild_lobby_ui() -> void:
 	else:
 		var end_btn: Button = _make_btn(
 			I18n.t("direct_endless") if sel_cleared else I18n.t("direct_endless_locked"),
-			Vector2(138.0, 48.0),
+			Vector2(104.0 if compact_h else 138.0, 48.0),
 			Color(0.76, 0.24, 0.18) if sel_cleared else Color(0.2, 0.2, 0.2),
-			12
+			11 if compact_h else 12
 		)
 		end_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end_btn.clip_text = true
+		end_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		end_btn.disabled = not sel_cleared
 		end_btn.pressed.connect(func () -> void:
 			AudioManager.play_sfx("horn")
@@ -2240,7 +2247,10 @@ func _rebuild_battle_hud() -> void:
 
 	var menu_b: Button = _make_ivory_round_btn("⚙", 48.0, 20)
 	menu_b.tooltip_text = I18n.t("pause_btn_tip")
-	menu_b.pressed.connect(_open_pause_modal)
+	menu_b.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click", -5.0)
+		_open_pause_modal()
+	)
 	tr_hb.add_child(menu_b)
 
 	# Top-Center Boss HP Crimson Bar (docked neatly below top ribbon when active)
@@ -2285,6 +2295,7 @@ func _rebuild_battle_hud() -> void:
 	hud_boss_btn.add_theme_color_override("font_outline_color", OUTLINE_DARK)
 	hud_boss_btn.add_theme_constant_override("outline_size", 3)
 	hud_boss_btn.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click", -6.0)
 		arena.focus_active_boss()
 	)
 	boss_inner.add_child(hud_boss_btn)
@@ -3257,13 +3268,18 @@ func _refresh_live_counters() -> void:
 		if has_ov:
 			hud_hero_overload_badge.text = "★×%d" % xp_ov_now
 	var has_combo: bool = arena.combo_count >= 15
+	var blood_frenzy_on: bool = arena._is_blood_frenzy_active()
 	var has_anom: bool = arena.active_anomaly != ""
 	if has_combo:
 		var bonus_p: int = 15 if arena.combo_count >= 50 else (10 if arena.combo_count >= 30 else 5)
-		var blood_on: bool = (arena.active_anomaly == "blood")
-		hud_combo_lbl.text = I18n.tf("combo_fmt", [arena.combo_count, bonus_p]) + (" 🩸+12%" if blood_on else "")
-		hud_combo_lbl.tooltip_text = I18n.t("bloodlust_combo_tip") if blood_on else ""
-		hud_combo_lbl.add_theme_color_override("font_color", Color(0.72, 0.14, 0.12) if blood_on else INK_RED)
+		hud_combo_lbl.text = I18n.tf("combo_fmt", [arena.combo_count, bonus_p]) + (" 🩸+12%" if blood_frenzy_on else "")
+		hud_combo_lbl.tooltip_text = I18n.t("bloodlust_combo_tip") if blood_frenzy_on else ""
+		hud_combo_lbl.add_theme_color_override("font_color", Color(0.72, 0.14, 0.12) if blood_frenzy_on else INK_RED)
+		hud_combo_lbl.visible = true
+	elif blood_frenzy_on:
+		hud_combo_lbl.text = I18n.t("bloodlust_boss_short")
+		hud_combo_lbl.tooltip_text = I18n.t("bloodlust_combo_tip")
+		hud_combo_lbl.add_theme_color_override("font_color", Color(0.72, 0.14, 0.12))
 		hud_combo_lbl.visible = true
 	else:
 		hud_combo_lbl.text = ""
@@ -3292,7 +3308,7 @@ func _refresh_live_counters() -> void:
 		if has_mythic_r:
 			hud_mythic_btn.text = I18n.t("mythic_ready_short")
 	if hud_status_pill != null:
-		hud_status_pill.visible = has_aura or has_ov or has_combo or has_anom or has_bonds or has_relics_h or has_mythic_r
+		hud_status_pill.visible = has_aura or has_ov or has_combo or blood_frenzy_on or has_anom or has_bonds or has_relics_h or has_mythic_r
 
 	var boss: Dictionary = arena.get_active_boss()
 	if not boss.is_empty():
@@ -3302,8 +3318,8 @@ func _refresh_live_counters() -> void:
 		hud_boss_prog.value = ratio
 		hud_boss_btn.icon = _foe_portrait(str(boss["id"]))
 		var cast_cd: float = float(boss.get("cast_cd", 999.0))
-		var is_wave_boss: bool = (not bool(boss.get("bounty_boss", false)) and not bool(boss.get("xp_boss", false)))
-		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.5 and is_wave_boss)
+		var can_threat_cast: bool = arena._has_threat_boss_cast(boss)
+		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.5 and can_threat_cast)
 		var interrupt_flash: bool = Time.get_ticks_msec() < _boss_interrupt_flash_until
 		var badge_on: bool = casting_soon or interrupt_flash
 		var sh_taps: int = int(boss.get("shield_taps", 0))
@@ -4246,7 +4262,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var trait_map: Dictionary = {
 				"sniper": [["+35% RNG", "+35%射程", "+35%射程", Color(0.18, 0.44, 0.72)], ["+22% Crit·Pen", "+22%暴·破甲", "+22%暴·破甲", Color(0.66, 0.24, 0.16)]],
 				"multishot": [["×3 Volley", "×3齐射", "×3齊射", Color(0.18, 0.54, 0.28)], ["Swarm", "群怪清线", "群怪清線", Color(0.56, 0.36, 0.10)]],
-				"ice_lance": [["×2.45 Shatter", "×2.45碎冰", "×2.45碎冰", Color(0.14, 0.48, 0.76)], ["+5 Pen·Burst", "+5破甲·爆发", "+5破甲·爆發", Color(0.46, 0.22, 0.68)]],
+				"ice_lance": [["×2.75 Shatter", "×2.75碎冰", "×2.75碎冰", Color(0.14, 0.48, 0.76)], ["+7 Pen·Shred", "+7穿·破甲", "+7穿·破甲", Color(0.46, 0.22, 0.68)]],
 				"blizzard_spire": [["Wide AoE", "大范围AoE", "大範圍AoE", Color(0.14, 0.48, 0.76)], ["Heavy Slow", "强力群控", "強力群控", Color(0.18, 0.54, 0.44)]],
 				"venom_lord": [["-18 Armor", "-18破甲", "-18破甲", Color(0.32, 0.56, 0.14)], ["Anti-Heal", "14s禁疗", "14s禁療", Color(0.66, 0.18, 0.24)]],
 				"plague_cloud": [["Contagion", "死后蔓延", "死後蔓延", Color(0.32, 0.56, 0.14)], ["AoE DoT", "群体毒雾", "群體毒霧", Color(0.46, 0.22, 0.68)]],
@@ -5444,7 +5460,10 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	var lob_key: String = "back_lobby" if is_defeat else "back_lobby_win"
 	var lob_b: Button = _make_btn(I18n.t(lob_key), Vector2(220.0, set_btn_h), Color(0.22, 0.46, 0.74), 15 if compact_settle else 16)
 	lob_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lob_b.pressed.connect(_show_lobby)
+	lob_b.pressed.connect(func () -> void:
+		AudioManager.play_sfx("click", -4.0)
+		_show_lobby()
+	)
 	hb.add_child(lob_b)
 
 # =============================================================================

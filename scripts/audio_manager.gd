@@ -237,6 +237,22 @@ func play_ice_seal_shatter_sfx() -> void:
 	vibrate(25)
 
 var _last_ward_sfx_ms: int = -1000
+var _last_proc_sfx_ms: Dictionary = {}
+
+func play_status_proc_sfx(kind: String) -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	var prev_ms: int = int(_last_proc_sfx_ms.get(kind, -1000))
+	if now_ms - prev_ms < 240:
+		return
+	_last_proc_sfx_ms[kind] = now_ms
+	match kind:
+		"shatter":
+			play_sfx("frost", -8.2, 1.36)
+			play_sfx("bond", -12.5, 1.40)
+		"contagion":
+			play_sfx("poison", -7.8, 0.78)
+		"evade":
+			play_sfx("hero_move", -10.5, 1.38)
 
 func play_claim_sfx(count: int = 1) -> void:
 	var pitch: float = clampf(1.0 + float(mini(maxi(count, 1), 6)) * 0.04, 1.0, 1.24)
@@ -325,6 +341,19 @@ func play_hero_dash_sfx(hero_id: String) -> void:
 	play_sfx("arrow" if hero_id != "archmage" else "frost", -7.5, p_hi * 1.08)
 	vibrate(14)
 
+func play_hero_dash_land_sfx(hero_id: String, hit_count: int = 0) -> void:
+	var boost_db: float = 0.8 if hit_count >= 3 else 0.0
+	if hero_id == "blademaster":
+		play_sfx("cannon", -4.6 + boost_db, 1.08)
+		play_sfx("thunder", -6.2 + boost_db, 1.16)
+	elif hero_id == "archmage":
+		play_sfx("frost", -4.2 + boost_db, 1.12)
+		play_sfx("lightning", -6.0 + boost_db, 1.18)
+	else:
+		play_sfx("poison", -4.4 + boost_db, 0.94)
+		play_sfx("aura", -5.8 + boost_db, 1.10)
+	vibrate(24 if hit_count > 0 else 14)
+
 func play_soul_overdrive_sfx() -> void:
 	play_sfx("bond", -2.2, 1.10)
 	play_sfx("aura", -3.8, 1.18)
@@ -360,6 +389,12 @@ func play_boss_cast_sfx(boss_id: String) -> void:
 	else:
 		play_sfx("bounty" if boss_id == "goblin_bounty" else "aura", -4.2, 1.14)
 
+func play_boss_overtime_sfx(ticks: int) -> void:
+	var p: float = clampf(0.94 + float(mini(ticks, 5) - 1) * 0.06, 0.94, 1.18)
+	play_sfx("boss_warn", -3.2, p)
+	play_sfx("horn", -5.4, clampf(p * 0.84, 0.76, 1.02))
+	vibrate(32)
+
 func play_tower_upgrade_sfx(new_lv: int, use_hammer: bool = false) -> void:
 	var pitch: float = clampf(0.96 + float(maxi(0, new_lv - 2)) * 0.06, 0.96, 1.20)
 	play_sfx("upgrade", -3.2, pitch)
@@ -386,6 +421,11 @@ func play_hero_ult_sfx(hero_id: String) -> void:
 		play_sfx("poison", -5.0, 0.96)
 		play_sfx("aura", -6.2, 1.12)
 	vibrate(35)
+
+func play_bladestorm_tick_sfx(is_crit: bool = false) -> void:
+	play_sfx("arrow", -7.2 if is_crit else -8.4, 0.82 if is_crit else 0.90)
+	if is_crit:
+		play_sfx("cannon", -11.5, 1.28)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
