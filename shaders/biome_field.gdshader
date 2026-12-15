@@ -91,6 +91,10 @@ void fragment() {
 			float au_b = sin(dot(place, vec2(-0.012, 0.007)) + elapsed * 0.23);
 			float aurora = smoothstep(0.42, 1.0, au_a * au_b) * (1.0 - frost);
 			ink += vec3(0.08, 0.19, 0.24) * aurora * (0.28 + 0.45 * tension);
+			float ic1 = sin(place.x * 0.052 + place.y * 0.038 - elapsed * 0.55);
+			float ic2 = sin(place.x * 0.041 - place.y * 0.059 + elapsed * 0.42);
+			float ice_caustic = pow(smoothstep(0.35, 1.0, ic1 * ic2), 2.0) * (1.0 - frost) * (1.0 - crevasse);
+			ink += vec3(0.10, 0.22, 0.28) * ice_caustic * 0.14;
 		}
 	} else {
 		ink = texture(TEXTURE, uv).rgb * tint;
@@ -114,7 +118,8 @@ void fragment() {
 			float dg1 = sin(place.x * 0.15 + place.y * 0.11 + elapsed * 1.25);
 			float dg2 = sin(place.x * 0.12 - place.y * 0.17 - elapsed * 0.90);
 			float dew_glint = pow(smoothstep(0.66, 1.0, dg1 * dg2), 2.0) * sun;
-			ink += vec3(0.042, 0.048, 0.012) * breeze + vec3(0.055, 0.046, 0.022) * paper_glint + vec3(0.030, 0.024, 0.012) * weave + vec3(0.96, 1.0, 0.72) * dew_glint * 0.16;
+			float mc_caustic = 0.5 + 0.5 * sin(place.x * 0.068 - elapsed * 0.78 + sin(place.y * 0.054 + elapsed * 0.46));
+			ink += vec3(0.042, 0.048, 0.012) * breeze + vec3(0.055, 0.046, 0.022) * paper_glint + vec3(0.030, 0.024, 0.012) * weave + vec3(0.96, 1.0, 0.72) * dew_glint * 0.16 + vec3(1.0, 0.94, 0.62) * mc_caustic * sun * 0.032;
 			ink *= mix(1.0, 0.935, cloud_sh * 0.68);
 		}
 		ink = mix(ink, ink * vec3(1.03, 0.94, 0.86), 0.26 * tension);

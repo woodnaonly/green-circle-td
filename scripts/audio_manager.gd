@@ -44,9 +44,13 @@ const SFX_PATHS: Dictionary = {
 	"hero_sh": "res://assets/audio/sfx_hero_sh.wav"
 }
 
+const COMBAT_SFX_KEYS: Dictionary = {"arrow": true, "frost": true, "poison": true, "cannon": true, "lightning": true, "mythic": true}
+
 var _stream_cache: Dictionary = {}
 var _sfx_idx: int = 0
+var _ui_sfx_idx: int = 0
 var _last_play_ms: Dictionary = {}
+var combat_speed_scale: float = 1.0
 var _closing := false
 
 func _ready() -> void:
@@ -114,19 +118,31 @@ func play_sfx(key: String, vol_db: float = -4.0, pitch: float = 1.0) -> void:
 		return
 	if not SFX_PATHS.has(key):
 		return
+	var is_combat: bool = COMBAT_SFX_KEYS.has(key)
+	var min_gap_ms: int = int(42.0 * clampf(combat_speed_scale, 1.0, 2.0)) if is_combat else 42
 	var now_ms: int = Time.get_ticks_msec()
 	var prev_ms: int = int(_last_play_ms.get(key, 0))
-	if now_ms - prev_ms < 42:
+	if now_ms - prev_ms < min_gap_ms:
 		return
 	_last_play_ms[key] = now_ms
 	var st: AudioStream = _load_stream(str(SFX_PATHS[key]))
 	if st == null or sfx_pool.is_empty():
 		return
-	var p: AudioStreamPlayer = sfx_pool[_sfx_idx % sfx_pool.size()]
-	_sfx_idx += 1
+	var p: AudioStreamPlayer
+	if sfx_pool.size() >= 12:
+		if is_combat:
+			p = sfx_pool[_sfx_idx % 9]
+			_sfx_idx += 1
+		else:
+			p = sfx_pool[9 + (_ui_sfx_idx % 3)]
+			_ui_sfx_idx += 1
+	else:
+		p = sfx_pool[_sfx_idx % sfx_pool.size()]
+		_sfx_idx += 1
+	var jitter: float = randf_range(-0.035, 0.035) if is_combat else 0.0
 	p.stream = st
 	p.volume_db = vol_db
-	p.pitch_scale = clampf(pitch, 0.65, 1.55)
+	p.pitch_scale = clampf(pitch + jitter, 0.65, 1.55)
 	p.play()
 
 func play_combo_sfx(combo: int) -> void:
@@ -139,10 +155,31 @@ func play_boss_interrupt_sfx() -> void:
 	vibrate(35)
 
 func play_star_break_sfx(new_star: int, is_batch: bool = false) -> void:
-	var pitch: float = clampf(0.96 + float(clampi(new_star, 1, 5)) * 0.08, 1.0, 1.38)
+	var clamped_star: int = clampi(new_star, 1, 15)
+	var pitch: float = clampf(0.94 + float(clamped_star - 1) * 0.034, 0.94, 1.42)
 	play_sfx("bond", -2.8 if is_batch else -3.5, pitch)
-	play_sfx("upgrade", -5.0, clampf(pitch + 0.08, 1.04, 1.44))
-	vibrate(32 if is_batch else 20)
+	play_sfx("upgrade", -5.0, clampf(pitch + 0.08, 1.02, 1.48))
+	if clamped_star % 5 == 0:
+		play_sfx("gacha_legend", -4.8, clampf(1.02 + 0.04 * float(clamped_star / 5), 1.02, 1.20))
+		vibrate(42)
+	else:
+		vibrate(32 if is_batch else 20)
+
+func play_mythic_ascension_sfx() -> void:
+	play_sfx("gacha_legend", -4.2, 1.06)
+	play_sfx("bond", -3.2, 1.18)
+	play_sfx("mythic", -1.5, 0.92)
+	vibrate(50)
+
+func play_boss_defeat_sfx() -> void:
+	play_sfx("bounty", -2.0, 1.0)
+	play_sfx("shield_break", -3.5, 0.82)
+	vibrate(55)
+
+func play_ice_seal_shatter_sfx() -> void:
+	play_sfx("shield_break", -3.0, 1.24)
+	play_sfx("frost", -4.5, 1.32)
+	vibrate(25)
 
 func play_claim_sfx(count: int = 1) -> void:
 	var pitch: float = clampf(1.0 + float(mini(maxi(count, 1), 6)) * 0.04, 1.0, 1.24)

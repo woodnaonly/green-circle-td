@@ -13,6 +13,7 @@ class SpellOrbWidget extends Control:
 	var hotkey_tag: String = ""
 	var hovered: bool = false
 	var urgent_seal: bool = false
+	var urgent_interrupt: bool = false
 
 	func _ready() -> void:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -41,6 +42,10 @@ class SpellOrbWidget extends Control:
 			var seal_p: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.016)
 			draw_circle(center, rad + 4.4 + seal_p * 2.4, Color(0.28, 0.88, 1.0, 0.26 + seal_p * 0.22))
 			draw_arc(center, rad + 4.4 + seal_p * 1.6, 0.0, TAU, 32, Color(0.62, 0.98, 1.0, 0.52 + seal_p * 0.36), 2.2)
+		elif urgent_interrupt and cd_rem <= 0.0 and not dimmed:
+			var int_p: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.018)
+			draw_circle(center, rad + 4.4 + int_p * 2.4, Color(1.0, 0.64, 0.14, 0.28 + int_p * 0.22))
+			draw_arc(center, rad + 4.4 + int_p * 1.6, 0.0, TAU, 32, Color(1.0, 0.88, 0.32, 0.56 + int_p * 0.34), 2.2)
 		elif pulse_ready and cd_rem <= 0.0 and not dimmed:
 			draw_circle(center, rad + 3.6 + halo_p * 1.8, Color(0.98, 0.88, 0.42, 0.20 + halo_p * 0.16))
 			draw_arc(center, rad + 3.6 + halo_p * 1.1, 0.0, TAU, 32, Color(1.0, 0.92, 0.54, 0.32 + halo_p * 0.22), 1.4)
@@ -106,6 +111,7 @@ class StorybookLeafDecor extends Control:
 	var mode: String = "ribbon" # "ribbon", "dock", "hero_ring"
 	var ult_ready: bool = false
 	var ult_ratio: float = 1.0
+	var xp_ratio: float = 0.0
 
 	func _draw_leaf(origin: Vector2, angle: float, length: float, width: float, flip: bool = false) -> void:
 		var dir: Vector2 = Vector2(cos(angle), sin(angle))
@@ -181,6 +187,8 @@ class StorybookLeafDecor extends Control:
 				draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(ult_ratio, 0.0, 1.0), 40, Color(0.32, 0.92, 0.44, 0.94), 3.0, true)
 			draw_arc(c, r + 2.2, 0.0, TAU, 48, Color(0.46, 0.30, 0.12, 0.90), 1.5, true)
 			draw_arc(c, r - 2.6, 0.0, TAU, 48, Color(0.98, 0.92, 0.72, 0.90), 1.4, true)
+			if xp_ratio > 0.01:
+				draw_arc(c, r - 2.6, -PI * 0.5, -PI * 0.5 + TAU * clampf(xp_ratio, 0.0, 1.0), 36, Color(0.36, 0.88, 1.0, 0.94), 2.4, true)
 			# Small emerald ivy leaves sprouting around lower-left & upper-right of the portrait
 			_draw_leaf(c + Vector2(-r * 0.76, r * 0.56), 2.55, 15.0, 8.0, false)
 			_draw_leaf(c + Vector2(-r * 0.86, r * 0.28), 2.95, 12.5, 6.8, true)
@@ -1633,14 +1641,15 @@ func _rebuild_lobby_ui() -> void:
 	ready_strip.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	ready_strip.offset_left = float(sl + 6)
 	ready_strip.offset_right = float(sl + (366 if narrow_lobby else 440))
-	ready_strip.offset_top = -float(sb_bot + 124)
+	ready_strip.offset_top = -float(sb_bot + 142)
 	ready_strip.offset_bottom = -float(sb_bot + 94)
 	ready_strip.add_theme_constant_override("separation", 6)
 	ready_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lobby_layer.add_child(ready_strip)
 
 	var hero_chip: PanelContainer = PanelContainer.new()
-	hero_chip.add_theme_stylebox_override("panel", _make_style(Color(0.97, 0.93, 0.82, 0.94), GOLD_TRIM, 12, 2, 10, 2))
+	hero_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hero_chip.add_theme_stylebox_override("panel", _make_style(Color(0.97, 0.93, 0.82, 0.94), GOLD_TRIM, 12, 2, 10, 4))
 	hero_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ready_strip.add_child(hero_chip)
 	var hero_chip_l: Label = Label.new()
@@ -1651,8 +1660,8 @@ func _rebuild_lobby_ui() -> void:
 	hero_chip.add_child(hero_chip_l)
 
 	var preset_ch: String = "A" if GemSystem.active_preset == 0 else "B"
-	var preset_b: Button = _make_ivory_round_btn("💎 %s" % preset_ch, 34.0, 11)
-	preset_b.custom_minimum_size = Vector2(62.0, 34.0)
+	var preset_b: Button = _make_ivory_round_btn("💎 %s" % preset_ch, 48.0, 11)
+	preset_b.custom_minimum_size = Vector2(64.0, 48.0)
 	preset_b.tooltip_text = I18n.t("lobby_preset_tip")
 	preset_b.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
@@ -1666,6 +1675,7 @@ func _rebuild_lobby_ui() -> void:
 
 	if GameData.selected_ascension > 0 or GameData.active_mutators.size() > 0:
 		var am_chip: Button = Button.new()
+		am_chip.custom_minimum_size = Vector2(0.0, 48.0)
 		am_chip.text = I18n.tf("lobby_ready_asc_mut_fmt", [GameData.selected_ascension, GameData.active_mutators.size()])
 		am_chip.focus_mode = Control.FOCUS_NONE
 		am_chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1724,8 +1734,9 @@ func _rebuild_lobby_ui() -> void:
 	if GameData.max_ascension_unlocked > 0:
 		var asc_i: int = GameData.selected_ascension
 		var asc_txt: String = I18n.t("asc_normal") if asc_i == 0 else I18n.tf("asc_tier_fmt", [asc_i, asc_i * 18])
-		var asc_b: Button = _make_btn(asc_txt, Vector2(124.0, 36.0), Color(0.68, 0.24, 0.20) if asc_i > 0 else Color(0.46, 0.34, 0.20), 11)
-		asc_b.custom_minimum_size = Vector2(124.0, 36.0)
+		var asc_h: float = 40.0 if compact_h else 48.0
+		var asc_b: Button = _make_btn(asc_txt, Vector2(124.0, asc_h), Color(0.68, 0.24, 0.20) if asc_i > 0 else Color(0.46, 0.34, 0.20), 11)
+		asc_b.custom_minimum_size = Vector2(124.0, asc_h)
 		asc_b.tooltip_text = I18n.t("lobby_asc_tip")
 		asc_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
@@ -2243,6 +2254,7 @@ func _rebuild_battle_hud() -> void:
 
 	hud_boss_btn = Button.new()
 	hud_boss_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_boss_btn.tooltip_text = I18n.t("boss_bar_tip")
 	hud_boss_btn.flat = true
 	hud_boss_btn.expand_icon = true
 	hud_boss_btn.clip_text = true
@@ -2552,6 +2564,7 @@ func _rebuild_battle_hud() -> void:
 
 	hud_quick_btn = Button.new()
 	hud_quick_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_quick_btn.tooltip_text = I18n.t("quick_up_tip")
 	hud_quick_btn.flat = true
 	hud_quick_btn.button_down.connect(func () -> void:
 		_quick_pressed = _quick_quote
@@ -2878,6 +2891,11 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 			_scroll_lobby_world_to(selected_chapter, true)
 			get_viewport().set_input_as_handled()
 			return
+		elif (ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER) and GameData.is_chapter_unlocked(selected_chapter):
+			AudioManager.play_sfx("click")
+			_enter_battle(selected_chapter, false, false)
+			get_viewport().set_input_as_handled()
+			return
 	if not battle_layer.visible or arena == null or (modal_layer != null and modal_layer.get_child_count() > 0):
 		return
 	match ke.keycode:
@@ -2910,6 +2928,24 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		KEY_TAB:
 			_cycle_battle_speed()
 			get_viewport().set_input_as_handled()
+		KEY_E:
+			if hud_quick_btn != null and not hud_quick_btn.disabled:
+				arena.quick_upgrade_cheapest(arena.quick_upgrade_offer())
+				get_viewport().set_input_as_handled()
+		KEY_D:
+			AudioManager.play_sfx("click", -5.0)
+			dps_panel_open = not dps_panel_open
+			_refresh_battle_hud()
+			get_viewport().set_input_as_handled()
+		KEY_A:
+			AudioManager.play_sfx("click", -5.0)
+			arena.auto_combat = not arena.auto_combat
+			_show_toast(I18n.t("auto_combat_on" if arena.auto_combat else "auto_combat_off"), Color(0.55, 0.96, 0.58) if arena.auto_combat else GOLD_TEXT)
+			_refresh_battle_hud()
+			get_viewport().set_input_as_handled()
+		KEY_P:
+			_open_pause_modal()
+			get_viewport().set_input_as_handled()
 
 func _cycle_battle_speed() -> void:
 	if arena == null:
@@ -2921,6 +2957,7 @@ func _cycle_battle_speed() -> void:
 		arena.game_speed = 2.0
 	else:
 		arena.game_speed = 1.0
+	AudioManager.combat_speed_scale = arena.game_speed
 	_refresh_battle_hud()
 
 func _process(_delta: float) -> void:
@@ -3034,12 +3071,20 @@ func _refresh_spell_orb(orb: SpellOrbWidget, skill_id: String) -> void:
 	orb.cd_max = float(arena.skill_max_cds[skill_id])
 	orb.dimmed = orb.cd_rem <= 0.0 and not arena.has_skill_target(skill_id)
 	var has_sealed_pad: bool = false
+	var has_boss_windup: bool = false
 	if skill_id == "thunder":
 		for sp_p in arena.pads:
 			if int(sp_p.get("ice_seal_hp", 0)) > 0:
 				has_sealed_pad = true
 				break
+		if orb.cd_rem <= 0.0:
+			var ab_th: Dictionary = arena.get_active_boss()
+			if not ab_th.is_empty() and not bool(ab_th.get("bounty_boss", false)) and not bool(ab_th.get("xp_boss", false)):
+				var b_ccd: float = float(ab_th.get("cast_cd", 99.0))
+				if b_ccd > 0.0 and b_ccd < 2.0:
+					has_boss_windup = true
 	orb.urgent_seal = has_sealed_pad
+	orb.urgent_interrupt = has_boss_windup
 	orb.badge_txt = "" if orb.cd_rem > 0.0 else I18n.t("skill_empty" if orb.dimmed else "skill_ready")
 	orb.queue_redraw()
 
@@ -3263,9 +3308,11 @@ func _refresh_live_counters() -> void:
 	if hud_hero_ult_fill != null:
 		hud_hero_ult_fill.size = Vector2(50.0 * uratio, 5.0)
 		hud_hero_ult_fill.color = Color(1.0, 0.84, 0.26, 0.98) if uratio >= 0.999 else Color(0.32, 0.90, 0.28, 0.98)
+	var h_xp_info: Dictionary = arena.get_hero_xp_progress()
 	if hud_hero_ring != null and is_instance_valid(hud_hero_ring):
 		hud_hero_ring.ult_ready = hero_ready_live
 		hud_hero_ring.ult_ratio = uratio
+		hud_hero_ring.xp_ratio = float(h_xp_info.get("ratio", 0.0))
 		hud_hero_ring.queue_redraw()
 	if hud_hero_clip != null and is_instance_valid(hud_hero_clip):
 		hud_hero_clip.modulate = Color(0.76, 0.74, 0.70, 0.95) if (ucd <= 0.0 and arena.enemies.is_empty()) else Color.WHITE
@@ -3274,7 +3321,11 @@ func _refresh_live_counters() -> void:
 	if hud_hero_btn != null:
 		var h_id_hud: String = str(arena.hero.get("id", GameData.selected_hero))
 		var h_nm_hud: String = I18n.pick(GameData.HEROES.get(h_id_hud, GameData.HEROES["blademaster"]), "name")
-		hud_hero_btn.tooltip_text = I18n.tf("hero_ult_tip_cd_fmt", [h_nm_hud, ucd]) if ucd > 0.0 else I18n.tf("hero_ult_tip_ready_fmt", [h_nm_hud])
+		var h_ult_tip: String = I18n.tf("hero_ult_tip_cd_fmt", [h_nm_hud, ucd]) if ucd > 0.0 else I18n.tf("hero_ult_tip_ready_fmt", [h_nm_hud])
+		var h_lv_cur: int = int(h_xp_info.get("lv", 1))
+		var h_lv_max: int = int(h_xp_info.get("max_lv", 15))
+		var h_xp_line: String = I18n.tf("hero_xp_max_tip_fmt", [h_lv_cur, h_lv_max]) if h_lv_cur >= h_lv_max else I18n.tf("hero_xp_tip_fmt", [h_lv_cur, h_lv_max, int(h_xp_info.get("xp", 0)), int(h_xp_info.get("need", 100))])
+		hud_hero_btn.tooltip_text = "%s\n%s" % [h_ult_tip, h_xp_line]
 		var h_wrap: Control = hud_hero_btn.get_parent() as Control
 		if h_wrap != null:
 			if hero_ready_live:
@@ -3433,7 +3484,7 @@ func _refresh_battle_hud() -> void:
 	if arena != null and not arena.vault_mode:
 		for mp_i in range(arena.pads.size()):
 			var mp_d: Dictionary = arena.pads[mp_i]
-			if str(mp_d.get("mythic", "")) == "" and int(mp_d.get("level", 0)) >= 5 and int(mp_d.get("ice_seal_hp", 0)) <= 0:
+			if str(mp_d.get("mythic_id", "")) == "" and int(mp_d.get("level", 0)) >= 5 and int(mp_d.get("ice_seal_hp", 0)) <= 0:
 				var cands_m: Array[Dictionary] = arena.get_fusion_candidates(mp_i)
 				for cm_d in cands_m:
 					if arena.gold >= int(cm_d.get("cost", 999999)):
@@ -4208,6 +4259,8 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 
 				var fb: Button = _make_btn(I18n.t("fuse_mythic"), Vector2(124.0, 50.0), Color(0.68, 0.24, 0.18), 14)
 				fb.disabled = arena.gold < fcost
+				if fb.disabled:
+					fb.tooltip_text = I18n.tf("fusion_shortfall_tip_fmt", [maxi(1, fcost - arena.gold)])
 				var pidx_cap: int = pidx
 				fb.mouse_entered.connect(func () -> void:
 					arena.fusion_highlight_pad = pidx_cap
@@ -5085,14 +5138,20 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 		var mvp_spent: int = int(mvp_e.get("spent", 0))
 		var mvp_pill: PanelContainer = PanelContainer.new()
 		mvp_pill.add_theme_stylebox_override("panel", _make_style(Color(0.32, 0.20, 0.06, 0.92), GOLD_TRIM, 7, 1, 8, 2))
-		dhdr.add_child(mvp_pill)
 		var mvp_l: Label = Label.new()
 		if mvp_spent > 0:
 			mvp_l.text = I18n.tf("settle_mvp_eff_fmt", [mvp_name, _fmt_compact_num(mvp_dmg / float(mvp_spent))])
 		else:
 			mvp_l.text = "♛ MVP %s · %d%%" % [mvp_name, int(round(clampf(mvp_dmg / total_dmg, 0.0, 1.0) * 100.0))]
+		mvp_l.clip_text = true
+		mvp_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_style_outlined_label(mvp_l, 11, GOLD_TEXT, 2)
 		mvp_pill.add_child(mvp_l)
+		if compact_settle:
+			mvp_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			dvb_s.add_child(mvp_pill)
+		else:
+			dhdr.add_child(mvp_pill)
 		var dtot_s: String = _fmt_compact_num(total_dmg)
 		var dtr: Label = Label.new()
 		dtr.text = "⚔ %s" % dtot_s
@@ -6838,13 +6897,15 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 		var skl_s: Label = Label.new()
 		skl_s.text = str(cs[0])
 		skl_s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		skl_s.add_theme_font_size_override("font_size", 12)
+		skl_s.clip_text = true
+		skl_s.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		skl_s.add_theme_font_size_override("font_size", 11 if compact_cx else 12)
 		skl_s.add_theme_color_override("font_color", INK_MID)
 		shb_s.add_child(skl_s)
 
 		var svl_s: Label = Label.new()
 		svl_s.text = str(cs[1])
-		svl_s.add_theme_font_size_override("font_size", 14)
+		svl_s.add_theme_font_size_override("font_size", 12 if compact_cx else 14)
 		svl_s.add_theme_color_override("font_color", cs[2])
 		shb_s.add_child(svl_s)
 
@@ -7453,7 +7514,7 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		var b_parts: PackedStringArray = PackedStringArray()
 		if GameData.active_mutators.has("greed_rush"):
 			b_parts.append(I18n.t("mut_bonus_bounty"))
-		var s_pct: int = (30 if GameData.active_mutators.has("greed_rush") else 0) + (35 if GameData.active_mutators.has("ironclad") else 0) + (40 if GameData.active_mutators.has("frenzy_loop") else 0)
+		var s_pct: int = (35 if GameData.active_mutators.has("greed_rush") else 0) + (35 if GameData.active_mutators.has("ironclad") else 0) + (40 if GameData.active_mutators.has("frenzy_loop") else 0)
 		if s_pct > 0:
 			b_parts.append(I18n.tf("mut_bonus_souls_fmt", [s_pct]))
 		if GameData.active_mutators.has("ironclad"):

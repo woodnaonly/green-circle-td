@@ -315,7 +315,7 @@ const ABYSS_BLESSINGS: Array[Dictionary] = [
 ]
 
 const MUTATORS: Array[Dictionary] = [
-	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -8，但击杀赏金 +18% 且灵魂收益 +30%", "desc_tw": "怪物上限 -8，但擊殺賞金 +18% 且靈魂收益 +30%", "desc_en": "-8 Monster Cap, +18% Bounty & +30% Souls"},
+	{"id": "greed_rush", "name": "贪婪狂潮", "name_tw": "貪婪狂潮", "name_en": "Greed Rush", "desc": "怪物上限 -8，击杀赏金 +18% · 灵魂 +35% · 星尘/钥匙 +15% · 无尽每10波+1⚒", "desc_tw": "怪物上限 -8，擊殺賞金 +18% · 靈魂 +35% · 星塵/鑰匙 +15% · 無盡每10波+1⚒", "desc_en": "-8 Cap; +18% Bounty, +35% Souls, +15% Dust/Keys & +1⚒/10 Endless W"},
 	{"id": "ironclad", "name": "钢铁洪流", "name_tw": "鋼鐵洪流", "name_en": "Ironclad Legion", "desc": "敌军护甲 +5，结算灵魂 +35% 且星尘与钥匙 +35%", "desc_tw": "敵軍護甲 +5，結算靈魂 +35% 且星塵與鑰匙 +35%", "desc_en": "+5 Enemy Armor, +35% Souls & +35% Stardust/Keys"},
 	{"id": "frenzy_loop", "name": "疾速回环", "name_tw": "疾速回環", "name_en": "Frenzy Loop", "desc": "敌军移速 +20% 且出怪加快，结算灵魂 +40% 且无尽首领灵魂 +1", "desc_tw": "敵軍移速 +20% 且出怪加快，結算靈魂 +40% 且無盡首領靈魂 +1", "desc_en": "+20% Enemy Speed & faster spawns, +40% Souls & +1 Endless Boss Soul"}
 ]

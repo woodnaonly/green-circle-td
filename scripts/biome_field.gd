@@ -66,12 +66,14 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 	var span_w: float = maxf(640.0, view.size.x)
 	var span_h: float = maxf(360.0, view.size.y)
 	for i in (17 if quality == 2 else 8):
+		var near_p: bool = (i % 2 == 0)
+		var p_k: float = 1.14 if near_p else 0.86
 		var seed_angle := float(i) * 2.39996
-		var cycle := fposmod(elapsed * (0.097 + 0.009 * (i % 4)) + i * 0.618, 1.0)
+		var cycle := fposmod(elapsed * (0.097 + 0.009 * (i % 4)) * (1.12 if near_p else 0.88) + i * 0.618, 1.0)
 		var sway := sin(seed_angle + cycle * TAU * 1.6)
 		var center := Vector2(
-			view.position.x + fposmod(float(i * 439) + 72.0 * cycle + 23.0 * sway, span_w),
-			view.position.y + fposmod(float(i * 169) + cycle * span_h * 0.72 + 6.0 * sway, span_h)
+			view.position.x + fposmod(float(i * 439) - view.position.x * p_k + 72.0 * cycle + 23.0 * sway, span_w),
+			view.position.y + fposmod(float(i * 169) - view.position.y * p_k + cycle * span_h * 0.72 + 6.0 * sway, span_h)
 		)
 		if not reach.has_point(center):
 			continue
@@ -86,18 +88,21 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 		_leaf_quad[3] = center - tip + rib
 		surface.draw_polygon(_leaf_quad, _leaf_col, _leaf_uv, LEAF)
 	if quality == 2:
-		for m in 6:
+		for m in 8:
+			var m_near: bool = (m % 2 == 0)
+			var m_pk: float = 1.14 if m_near else 0.86
 			var m_seed := float(m) * 2.39996 + 1.1
-			var m_cyc := fposmod(elapsed * (0.062 + 0.008 * float(m % 3)) + float(m) * 0.37, 1.0)
+			var m_cyc := fposmod(elapsed * (0.062 + 0.008 * float(m % 3)) * (1.16 if m_near else 0.84) + float(m) * 0.37, 1.0)
 			var m_pos := Vector2(
-				view.position.x + fposmod(float(m * 313) + 34.0 * m_cyc + 16.0 * sin(m_seed + m_cyc * TAU), span_w),
-				view.position.y + fposmod(float(m * 211) + (1.0 - m_cyc) * span_h * 0.68, span_h)
+				view.position.x + fposmod(float(m * 313) - view.position.x * m_pk + 34.0 * m_cyc + 16.0 * sin(m_seed + m_cyc * TAU), span_w),
+				view.position.y + fposmod(float(m * 211) - view.position.y * m_pk + (1.0 - m_cyc) * span_h * 0.68, span_h)
 			)
 			if not reach.has_point(m_pos):
 				continue
 			var m_fade := smoothstep(0.0, 0.22, minf(m_cyc, 1.0 - m_cyc))
-			surface.draw_circle(m_pos, 3.6, Color(1.0, 0.92, 0.52, 0.14 * m_fade))
-			surface.draw_circle(m_pos, 1.4, Color(1.0, 0.97, 0.78, 0.62 * m_fade))
+			var mr: float = 1.6 if m_near else 1.1
+			surface.draw_circle(m_pos, mr * 2.5, Color(1.0, 0.92, 0.52, (0.16 if m_near else 0.10) * m_fade))
+			surface.draw_circle(m_pos, mr, Color(1.0, 0.97, 0.78, (0.68 if m_near else 0.44) * m_fade))
 
 func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) -> void:
 	if quality <= 0:
@@ -114,8 +119,9 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			var spd_mul: float = 1.24 if near_plane else 0.78
 			var cycle := fposmod(elapsed * (0.085 + 0.011 * (i % 4)) * spd_mul + i * 0.618, 1.0)
 			var drift := sin(seed_a + cycle * TAU * 1.2)
-			var p := Vector2(view.position.x + fposmod(float(i * 421) + cycle * (112.0 if near_plane else 72.0) + drift * (24.0 if near_plane else 15.0), span_w),
-				view.position.y + fposmod(float(i * 193) + cycle * span_h, span_h))
+			var s_pk: float = 1.14 if near_plane else 0.86
+			var p := Vector2(view.position.x + fposmod(float(i * 421) - view.position.x * s_pk + cycle * (112.0 if near_plane else 72.0) + drift * (24.0 if near_plane else 15.0), span_w),
+				view.position.y + fposmod(float(i * 193) - view.position.y * s_pk + cycle * span_h, span_h))
 			if not reach.has_point(p):
 				continue
 			var fade := smoothstep(0.0, 0.18, minf(cycle, 1.0 - cycle))
@@ -141,22 +147,24 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				surface.draw_line(wp + Vector2(4.0, 9.0), wp + Vector2(wlen + 4.0, 13.5 + float(wi % 2) * 2.0), Color(0.14, 0.26, 0.42, 0.11 * wf), 2.4, true)
 				surface.draw_line(wp, wp + Vector2(wlen, 4.5 + float(wi % 2) * 2.0), Color(0.90, 0.97, 1.0, 0.20 * wf), 1.8, true)
 	else:
-		for i in (14 if quality == 2 else 7):
+		for i in (16 if quality == 2 else 7):
+			var e_near: bool = (i % 2 == 0)
+			var e_pk: float = 1.14 if e_near else 0.86
 			var seed_a := float(i) * 2.39996
-			var cycle := fposmod(elapsed * (0.14 + 0.018 * (i % 4)) + i * 0.618, 1.0)
+			var cycle := fposmod(elapsed * (0.14 + 0.018 * (i % 4)) * (1.18 if e_near else 0.82) + i * 0.618, 1.0)
 			var sway := sin(seed_a + cycle * TAU * 1.8)
-			var p := Vector2(view.position.x + fposmod(float(i * 389) + sway * 18.0, span_w),
-				view.position.y + span_h - fposmod(float(i * 173) + cycle * span_h * 0.9, span_h))
+			var p := Vector2(view.position.x + fposmod(float(i * 389) - view.position.x * e_pk + sway * (22.0 if e_near else 13.0), span_w),
+				view.position.y + span_h - fposmod(float(i * 173) + view.position.y * e_pk + cycle * span_h * 0.9, span_h))
 			if not reach.has_point(p):
 				continue
 			var fade := smoothstep(0.0, 0.22, minf(cycle, 1.0 - cycle))
-			var r := 2.0 + float(i % 3) * 0.7
+			var r := (2.2 + float(i % 3) * 0.75) if e_near else (1.4 + float(i % 2) * 0.5)
 			if quality == 2 and cycle < 0.35:
-				var g_al: float = (1.0 - cycle / 0.35) * 0.18 * fade
+				var g_al: float = (1.0 - cycle / 0.35) * (0.20 if e_near else 0.12) * fade
 				surface.draw_circle(p + Vector2(0.0, 10.0), r * 2.6, Color(1.0, 0.38, 0.08, g_al))
-			surface.draw_line(p, p + Vector2(-sway * 2.2, 7.5 + r * 1.4), Color(1.0, 0.52, 0.14, 0.36 * fade), 1.4, true)
-			surface.draw_circle(p, r * 1.9, Color(1.0, 0.45, 0.12, 0.22 * fade))
-			surface.draw_circle(p, r, Color(1.0, 0.86, 0.42, 0.78 * fade))
+			surface.draw_line(p, p + Vector2(-sway * 2.2, 7.5 + r * 1.4), Color(1.0, 0.52, 0.14, (0.40 if e_near else 0.24) * fade), 1.4, true)
+			surface.draw_circle(p, r * 1.9, Color(1.0, 0.45, 0.12, (0.24 if e_near else 0.15) * fade))
+			surface.draw_circle(p, r, Color(1.0, 0.86, 0.42, (0.84 if e_near else 0.56) * fade))
 		if quality == 2:
 			for ai in 5:
 				var ac: float = fposmod(elapsed * (0.11 + 0.02 * float(ai)) + float(ai) * 0.21, 1.0)
