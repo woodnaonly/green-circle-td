@@ -124,6 +124,27 @@ func lobby_and_narrow_layout() -> void:
 		var pills_r: Rect2 = b_pills.get_global_rect()
 		check(not shield_r.intersects(pills_r), "640x360 battle wave orb clear of right pills: %s vs %s" % [shield_r, pills_r])
 		check(not game.hud_quick_target.get_global_rect().intersects(pills_r), "640x360 quick target pill clear of right pills")
+	# Run AA: Boss HUD trail, shield strip, boss-type fill, and in-world hp_trail checks
+	a._spawn_enemy({"id": "infernal", "boss": true})
+	var b0 := a.enemies[0]
+	b0["shield_taps"] = 2
+	game._refresh_live_counters()
+	check(game.hud_boss_trail_prog != null and game.hud_boss_shield_bar != null and game.hud_boss_shield_bar.visible, "boss HUD trail bar & shield strip active")
+	b0["hp"] = float(b0["max_hp"]) * 0.5
+	game._refresh_live_counters()
+	check(game.hud_boss_trail_prog.value > game.hud_boss_prog.value + 5.0, "boss HUD damage trail lags behind live HP")
+	a._process(0.05)
+	check(float(b0.get("hp_trail", 0.0)) > float(b0["hp"]) / maxf(1.0, float(b0["max_hp"])), "in-world boss hp_trail lags behind live HP")
+	# 640x360 WorldMapStrip cleared medallion stays clear of top ribbon
+	game._show_lobby()
+	await settle()
+	var ws = game.lobby_layer.find_child("WorldMapStrip", true, false)
+	check(ws != null, "WorldMapStrip node present")
+	if ws != null:
+		var badge_c: Vector2 = ws.get_cleared_badge_center(0)
+		check(badge_c.y >= 64.0, "640x360 cleared medallion clear of top bar: y=%.1f" % badge_c.y)
+		ws.hovered_tier = 1
+		check(ws.hovered_tier == 1, "WorldMapStrip hover halo state tracks tier")
 
 func _ready() -> void:
 	if OS.get_environment("GREEN_CIRCLE_SCOUT_TEST") != "1":

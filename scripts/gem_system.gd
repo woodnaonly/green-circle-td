@@ -5,7 +5,7 @@ signal gems_updated
 const BONUS_CAPS: Dictionary = {
 	"frost_freeze": 0.42,
 	"cannon_stun": 0.38,
-	"frost_slow": 0.44,
+	"frost_slow": 0.30,
 	"bounty_pct": 0.45,
 	"crit_rate": 0.45,
 	"range_pct": 0.35,

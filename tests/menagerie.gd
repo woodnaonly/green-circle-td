@@ -272,3 +272,29 @@ func _cast_dampening() -> void:
 	a._spawn_enemy({"id": "grunt"})
 	a._try_auto_cast_skills()
 	check(a.run_souls == 3 and int(a.pads[0]["ice_seal_hp"]) == 0 and int(a.pads[1]["ice_seal_hp"]) == 0, "auto-combat overdrive thaws 2 ice seals while active")
+	# 7. Run AA: interrupt applies sunder_timer >= 4.0, abom belched ghoul haste dampened, bounty sunder dampening, W18 gargoyle smoothed
+	a.start_battle(0)
+	a.wave = 10
+	a._spawn_enemy({"id": "infernal", "boss": true})
+	var ib := a.enemies[0]
+	ib["cast_cd"] = 1.5
+	ib["sunder_timer"] = 0.0
+	ib["shock_timer"] = 0.0
+	check(a._try_interrupt_boss_cast(ib, 2.5) and float(ib["sunder_timer"]) >= 4.0 and float(ib["shock_timer"]) >= 3.0, "boss cast interrupt applies sunder >= 4.0s and shock >= 3.0s")
+	a.start_battle(0)
+	a.wave = 10
+	a._spawn_enemy({"id": "abom_boss", "boss": true})
+	var ab2 := a.enemies[0]
+	ab2["anti_heal_timer"] = 3.0
+	a._boss_cast_mechanic(ab2)
+	check(a.enemies.size() == 2 and float(a.enemies[1]["haste_timer"]) <= 0.85, "abom anti_heal dampens belched ghoul haste to 0.8s")
+	a.start_battle(0)
+	a.wave = 35
+	a._spawn_enemy({"id": "goblin_bounty", "boss": true, "bounty_boss": true})
+	var gb2 := a.enemies[0]
+	gb2["sunder_timer"] = 3.0
+	gb2["shield_taps"] = 0
+	a._boss_cast_mechanic(gb2)
+	check(int(gb2["shield_taps"]) == 0 and absf(float(gb2["haste_timer"]) - 2.4) < 0.05, "goblin_bounty sunder blocks W35 shield gain")
+	var w18_gargs: int = a.plan_wave(18).filter(func(s): return s.id == "gargoyle").size()
+	check(w18_gargs == 9, "W18 gargoyle spike smoothed to 9/30")

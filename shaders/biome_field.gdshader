@@ -15,6 +15,9 @@ uniform float overdrive_urgent : hint_range(0.0, 1.0) = 0.0;
 uniform float wave_warmth : hint_range(0.0, 1.0) = 0.0;
 uniform float skill_flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 skill_tint = vec3(0.45, 0.88, 1.0);
+uniform vec2 skill_origin = vec2(0.0);
+uniform float skill_radius = 0.0;
+uniform float bullet_time : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 anomaly_tint = vec3(0.0);
 uniform float anomaly_strength : hint_range(0.0, 1.0) = 0.0;
 uniform int anomaly_kind = 0;
@@ -205,10 +208,23 @@ void fragment() {
 		ink += w_col * (0.28 + 0.72 * w_rad) * w_shimmer * wave_warmth * 0.44;
 	}
 	if (skill_flash > 0.005) {
-		float s_dist = length(UV - vec2(0.5));
-		float s_rad = 1.0 - smoothstep(0.12, 0.82, s_dist);
-		float s_rim = smoothstep(0.32, 0.82, s_dist);
-		ink += skill_tint * (0.14 + 0.42 * s_rad + 0.34 * s_rim) * skill_flash * 0.24;
+		if (skill_radius > 1.0) {
+			float wd = length(place - skill_origin);
+			float ring_r = skill_radius * (1.0 - skill_flash * 0.72);
+			float band = exp(-pow((wd - ring_r) / 28.0, 2.0));
+			float loc_glow = 1.0 - smoothstep(0.0, skill_radius * 1.15, wd);
+			ink += skill_tint * (0.10 + 0.58 * band + 0.28 * loc_glow) * skill_flash * 0.32;
+		} else {
+			float s_dist = length(UV - vec2(0.5));
+			float s_rad = 1.0 - smoothstep(0.12, 0.82, s_dist);
+			float s_rim = smoothstep(0.32, 0.82, s_dist);
+			ink += skill_tint * (0.14 + 0.42 * s_rad + 0.34 * s_rim) * skill_flash * 0.24;
+		}
+	}
+	if (bullet_time > 0.01) {
+		float bt_edge = smoothstep(0.24, 0.78, length(UV - vec2(0.5)));
+		vec3 bt_tint = (chapter == 1) ? vec3(0.84, 0.90, 0.96) : vec3(0.88, 0.85, 0.80);
+		ink = mix(ink, ink * bt_tint * (1.0 - 0.17 * bt_edge), bullet_time);
 	}
 	COLOR = vec4(ink, 1.0);
 }

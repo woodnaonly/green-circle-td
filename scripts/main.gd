@@ -225,8 +225,10 @@ class WorldMapStrip extends Control:
 	const SEG_W: float = 432.0
 	const FUTURE_W: float = 360.0
 	var selected_tier: int = 0
+	var hovered_tier: int = -1
 	var tex_loader: Callable
 	var _t: float = 0.0
+	var _future_pill_sb: StyleBoxFlat = null
 
 	func _process(delta: float) -> void:
 		if is_visible_in_tree():
@@ -238,6 +240,13 @@ class WorldMapStrip extends Control:
 		var x: float = float(tier) * SEG_W + SEG_W * 0.5
 		var cy: float = clampf(h * 0.33, 104.0, 122.0) if h < 480.0 else clampf(h * 0.39, 128.0, maxf(140.0, h - 196.0))
 		return Vector2(x, cy)
+
+	func get_cleared_badge_center(tier: int) -> Vector2:
+		var c: Vector2 = get_node_center(tier)
+		var h: float = maxf(320.0, size.y)
+		if h < 480.0:
+			return Vector2(c.x + 62.0, maxf(76.0, c.y - 24.0))
+		return c + Vector2(0.0, -54.0)
 
 	func _draw_prop(tex: Texture2D, pos: Vector2, sz: float, mod: Color = Color.WHITE) -> void:
 		if tex == null:
@@ -351,12 +360,28 @@ class WorldMapStrip extends Control:
 				draw_polyline(road_pts, Color(0.28, 0.18, 0.08, 0.48), 22.0, true)
 				draw_polyline(road_pts, Color(0.93, 0.86, 0.70, 0.88), 14.0, true)
 
-		# 5. Chapter Selection Halo / Padlock Medallion (respects hand-painted castles when map_art is loaded!)
+		# 4b. Golden storybook progression waypoints connecting unlocked chapters
+		for i in range(count - 1):
+			if not GameData.is_chapter_unlocked(i + 1):
+				continue
+			var p0: Vector2 = get_node_center(i) + Vector2(96.0, 18.0)
+			var p1: Vector2 = get_node_center(i + 1) + Vector2(-96.0, 18.0)
+			for step_d in range(5):
+				var t_d: float = float(step_d + 1) / 6.0
+				var wp: Vector2 = p0.lerp(p1, t_d) + Vector2(0.0, -sin(t_d * PI) * 14.0)
+				var glow_d: float = 0.5 + 0.5 * sin(_t * 3.0 - float(step_d) * 0.7)
+				draw_circle(wp + Vector2(0.0, 1.5), 4.6, Color(0.18, 0.11, 0.03, 0.36))
+				draw_circle(wp, 3.8 + glow_d * 0.7, Color(1.0, 0.90, 0.46, 0.86 + glow_d * 0.12))
+				draw_arc(wp, 4.0 + glow_d * 0.7, 0.0, TAU, 12, Color(0.56, 0.36, 0.08, 0.80), 1.2, true)
+
+		# 5. Chapter Selection Halo / Hover Halo / Padlock Medallion (respects hand-painted castles when map_art is loaded!)
 		var font: Font = I18n.main_font if I18n.main_font != null else ThemeDB.fallback_font
+		var compact_strip: bool = h < 480.0
 		for i in range(count):
 			var c: Vector2 = get_node_center(i)
 			var unlocked: bool = GameData.is_chapter_unlocked(i)
 			var is_sel: bool = (i == selected_tier)
+			var is_hov: bool = (i == hovered_tier and not is_sel)
 			var has_art: bool = has_art_flags[i]
 			if not has_art:
 				if pad_gold != null:
@@ -366,9 +391,9 @@ class WorldMapStrip extends Control:
 				_draw_prop(cit_tex, c + Vector2(0.0, -8.0), 118.0 if is_sel else 98.0, Color.WHITE if unlocked else Color(0.62, 0.65, 0.72, 0.88))
 			# Glowing elliptical emerald selection aura framing the castle
 			if is_sel:
-				var ring_c: Vector2 = c + Vector2(0.0, 22.0)
-				var rx: float = 96.0 + 6.0 * pulse
-				var ry: float = 48.0 + 3.0 * pulse
+				var ring_c: Vector2 = c + Vector2(0.0, 14.0 if compact_strip else 22.0)
+				var rx: float = (78.0 + 4.0 * pulse) if compact_strip else (96.0 + 6.0 * pulse)
+				var ry: float = (34.0 + 2.0 * pulse) if compact_strip else (48.0 + 3.0 * pulse)
 				var e_pts := PackedVector2Array()
 				var e_inner := PackedVector2Array()
 				for s in range(49):
@@ -378,15 +403,25 @@ class WorldMapStrip extends Control:
 				draw_colored_polygon(e_pts, Color(0.28, 0.94, 0.50, 0.14 + 0.07 * pulse))
 				draw_polyline(e_pts, Color(0.42, 0.98, 0.58, 0.94), 3.6, true)
 				draw_polyline(e_inner, Color(1.0, 0.92, 0.46, 0.82), 2.0, true)
+			elif is_hov:
+				var h_ring_c: Vector2 = c + Vector2(0.0, 14.0 if compact_strip else 22.0)
+				var h_rx: float = 74.0 if compact_strip else 90.0
+				var h_ry: float = 32.0 if compact_strip else 44.0
+				var h_pts := PackedVector2Array()
+				for s in range(49):
+					var ang: float = TAU * (float(s) / 48.0)
+					h_pts.append(h_ring_c + Vector2(cos(ang) * h_rx, sin(ang) * h_ry))
+				draw_colored_polygon(h_pts, Color(1.0, 0.90, 0.48, 0.10 + 0.05 * pulse))
+				draw_polyline(h_pts, Color(1.0, 0.88, 0.42, 0.78), 2.6, true)
 			# Padlock medallion on locked chapters; golden crown medallion on cleared chapters
 			if not unlocked and font != null:
-				var lc: Vector2 = c + Vector2(0.0, 44.0)
+				var lc: Vector2 = c + Vector2(0.0, 34.0 if compact_strip else 44.0)
 				draw_circle(lc + Vector2(0.0, 2.0), 21.0, Color(0.08, 0.06, 0.03, 0.48))
 				draw_circle(lc, 20.0, Color(0.98, 0.94, 0.83, 0.96))
 				draw_arc(lc, 20.0, 0.0, TAU, 32, Color(0.76, 0.57, 0.26, 0.98), 2.8, true)
 				draw_string(font, Vector2(lc.x - 16.0, lc.y + 7.0), "🔒", HORIZONTAL_ALIGNMENT_CENTER, 32.0, 18, Color(0.32, 0.20, 0.08))
 			elif GameData.is_chapter_cleared(i) and font != null:
-				var cc: Vector2 = c + Vector2(0.0, -54.0)
+				var cc: Vector2 = get_cleared_badge_center(i)
 				var bw_m: int = int(GameData.best_waves.get(i, 0))
 				if bw_m > 30:
 					var mpulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.004 + float(i))
@@ -407,14 +442,15 @@ class WorldMapStrip extends Control:
 			var fc: Vector2 = Vector2(fx + FUTURE_W * 0.50, h * 0.42)
 			var ft_lbl: String = I18n.tf("lobby_future_ch_fmt", [count + 1, I18n.t("lobby_future_realm")])
 			var pill_r: Rect2 = Rect2(fc.x - 116.0, fc.y + 68.0, 232.0, 34.0)
-			var psb := StyleBoxFlat.new()
-			psb.bg_color = Color(0.98, 0.94, 0.85, 0.94)
-			psb.border_color = Color(0.76, 0.57, 0.26, 0.96)
-			psb.set_border_width_all(2)
-			psb.set_corner_radius_all(16)
-			psb.shadow_color = Color(0.14, 0.10, 0.04, 0.22)
-			psb.shadow_size = 5
-			draw_style_box(psb, pill_r)
+			if _future_pill_sb == null:
+				_future_pill_sb = StyleBoxFlat.new()
+				_future_pill_sb.bg_color = Color(0.98, 0.94, 0.85, 0.94)
+				_future_pill_sb.border_color = Color(0.76, 0.57, 0.26, 0.96)
+				_future_pill_sb.set_border_width_all(2)
+				_future_pill_sb.set_corner_radius_all(16)
+				_future_pill_sb.shadow_color = Color(0.14, 0.10, 0.04, 0.22)
+				_future_pill_sb.shadow_size = 5
+			draw_style_box(_future_pill_sb, pill_r)
 			draw_string(font, Vector2(pill_r.position.x, pill_r.position.y + 22.0), ft_lbl, HORIZONTAL_ALIGNMENT_CENTER, pill_r.size.x, 13, Color(0.32, 0.20, 0.09))
 
 var lobby_layer: Control
@@ -458,11 +494,20 @@ var hud_overload_lbl: Label
 var hud_status_pill: PanelContainer
 var hud_hero_overload_badge: Label
 var hud_boss_wrap: Control
+var hud_boss_trail_prog: ProgressBar
 var hud_boss_prog: ProgressBar
+var hud_boss_shield_bar: ColorRect
 var hud_boss_btn: Button
 var hud_boss_cast_badge: Label
 var hud_boss_cast_bar: ColorRect
 var _boss_interrupt_flash_until: int = 0
+var _boss_trail_ratio: float = 100.0
+var _boss_trail_id: String = ""
+var _boss_prog_fill_crimson: StyleBoxFlat
+var _boss_prog_fill_xp: StyleBoxFlat
+var _boss_prog_fill_bounty: StyleBoxFlat
+var _boss_prog_fill_kind: String = ""
+var _cap_pop_tween: Tween = null
 var _last_boss_tip_k: String = ""
 var _last_hero_tip_k: String = ""
 var _boss_wrap_normal_sb: StyleBoxFlat
@@ -1292,6 +1337,7 @@ func _rebuild_lobby_ui() -> void:
 	var map_strip: WorldMapStrip = WorldMapStrip.new()
 	map_strip.custom_minimum_size = Vector2(total_map_w, vp_h)
 	map_strip.size = Vector2(total_map_w, vp_h)
+	map_strip.name = "WorldMapStrip"
 	map_strip.selected_tier = selected_chapter
 	map_strip.tex_loader = Callable(self, "_get_tex")
 	lobby_world_scroll.add_child(map_strip)
@@ -1367,6 +1413,16 @@ func _rebuild_lobby_ui() -> void:
 		node_btn.add_theme_stylebox_override("pressed", _make_style(Color(0.28, 0.76, 0.36, 0.16), Color(0.28, 0.76, 0.36, 0.65), 28, 2, 0, 0))
 		var t_cap: int = tier
 		var u_cap: bool = unlocked
+		node_btn.mouse_entered.connect(func () -> void:
+			if is_instance_valid(map_strip):
+				map_strip.hovered_tier = t_cap
+				map_strip.queue_redraw()
+		)
+		node_btn.mouse_exited.connect(func () -> void:
+			if is_instance_valid(map_strip) and map_strip.hovered_tier == t_cap:
+				map_strip.hovered_tier = -1
+				map_strip.queue_redraw()
+		)
 		node_btn.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click", -4.0)
 			if not u_cap:
@@ -2383,14 +2439,57 @@ func _rebuild_battle_hud() -> void:
 	var boss_inner: Control = Control.new()
 	hud_boss_wrap.add_child(boss_inner)
 
+	_boss_prog_fill_crimson = _make_style(CORAL_RED, Color(1.0, 0.80, 0.36), 12, 1, 0, 0)
+	_boss_prog_fill_xp = _make_style(Color(0.16, 0.62, 0.82), Color(0.58, 0.96, 1.0), 12, 1, 0, 0)
+	_boss_prog_fill_bounty = _make_style(Color(0.84, 0.56, 0.12), Color(1.0, 0.90, 0.44), 12, 1, 0, 0)
+	_boss_prog_fill_kind = "crimson"
+	_boss_trail_ratio = 100.0
+	_boss_trail_id = ""
+
+	hud_boss_trail_prog = ProgressBar.new()
+	hud_boss_trail_prog.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_boss_trail_prog.max_value = 100.0
+	hud_boss_trail_prog.value = 100.0
+	hud_boss_trail_prog.show_percentage = false
+	hud_boss_trail_prog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_boss_trail_prog.add_theme_stylebox_override("background", _make_style(Color(0.24, 0.13, 0.08, 0.92), Color(0.64, 0.42, 0.18), 12, 1, 0, 0))
+	hud_boss_trail_prog.add_theme_stylebox_override("fill", _make_style(Color(1.0, 0.93, 0.72, 0.85), Color(1.0, 0.96, 0.82, 0.90), 12, 1, 0, 0))
+	boss_inner.add_child(hud_boss_trail_prog)
+
 	hud_boss_prog = ProgressBar.new()
 	hud_boss_prog.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud_boss_prog.max_value = 100.0
 	hud_boss_prog.value = 100.0
 	hud_boss_prog.show_percentage = false
-	hud_boss_prog.add_theme_stylebox_override("background", _make_style(Color(0.24, 0.13, 0.08, 0.92), Color(0.64, 0.42, 0.18), 12, 1, 0, 0))
-	hud_boss_prog.add_theme_stylebox_override("fill", _make_style(CORAL_RED, Color(1.0, 0.80, 0.36), 12, 1, 0, 0))
+	hud_boss_prog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_boss_prog.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+	hud_boss_prog.add_theme_stylebox_override("fill", _boss_prog_fill_crimson)
 	boss_inner.add_child(hud_boss_prog)
+
+	for tick_frac in [0.25, 0.50, 0.75]:
+		var tick_r: ColorRect = ColorRect.new()
+		tick_r.anchor_left = tick_frac
+		tick_r.anchor_right = tick_frac
+		tick_r.anchor_top = 0.0
+		tick_r.anchor_bottom = 1.0
+		tick_r.offset_left = -0.5
+		tick_r.offset_right = 0.5
+		tick_r.offset_top = 3.0
+		tick_r.offset_bottom = -3.0
+		tick_r.color = Color(0.14, 0.08, 0.04, 0.42)
+		tick_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		boss_inner.add_child(tick_r)
+
+	hud_boss_shield_bar = ColorRect.new()
+	hud_boss_shield_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hud_boss_shield_bar.offset_left = 4.0
+	hud_boss_shield_bar.offset_right = 4.0
+	hud_boss_shield_bar.offset_top = 1.0
+	hud_boss_shield_bar.offset_bottom = 4.0
+	hud_boss_shield_bar.color = Color(0.46, 0.92, 1.0, 0.94)
+	hud_boss_shield_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_boss_shield_bar.visible = false
+	boss_inner.add_child(hud_boss_shield_bar)
 
 	hud_boss_btn = Button.new()
 	hud_boss_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3415,8 +3514,16 @@ func _refresh_live_counters() -> void:
 		hud_cap_bar.value = float(alive)
 		var st_now: int = 2 if cap_ratio >= 0.78 else (1 if cap_ratio >= 0.55 else 0)
 		if st_now != _cap_style_stage:
+			var prev_st: int = _cap_style_stage
 			_cap_style_stage = st_now
 			hud_cap_bar.add_theme_stylebox_override("fill", _cap_style_danger if st_now == 2 else (_cap_style_warn if st_now == 1 else _cap_style_ok))
+			if prev_st >= 0 and st_now > prev_st and hud_cap_box != null and is_instance_valid(hud_cap_box) and is_inside_tree():
+				if _cap_pop_tween != null and _cap_pop_tween.is_valid():
+					_cap_pop_tween.kill()
+				hud_cap_box.pivot_offset = hud_cap_box.size * 0.5
+				_cap_pop_tween = create_tween()
+				_cap_pop_tween.tween_property(hud_cap_box, "scale", Vector2(1.12, 1.12), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				_cap_pop_tween.tween_property(hud_cap_box, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	hud_cap_lbl.add_theme_color_override("font_color", Color(1.0, 0.56, 0.48) if cap_ratio >= 0.78 else Color.WHITE)
 	var danger_pulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.0085)
 	if _danger_vignette != null and is_instance_valid(_danger_vignette):
@@ -3569,6 +3676,19 @@ func _refresh_live_counters() -> void:
 		var bmeta: Dictionary = GameData.ENEMIES[str(boss["id"])]
 		var ratio: float = clampf(100.0 * float(boss["hp"]) / maxf(1.0, float(boss["max_hp"])), 0.0, 100.0)
 		hud_boss_prog.value = ratio
+		var boss_key: String = "%s:%d" % [str(boss["id"]), int(round(float(boss["max_hp"])))]
+		if boss_key != _boss_trail_id or ratio > _boss_trail_ratio:
+			_boss_trail_id = boss_key
+			_boss_trail_ratio = ratio
+		else:
+			var dt_t: float = maxf(0.016, get_process_delta_time())
+			_boss_trail_ratio = maxf(ratio, _boss_trail_ratio - maxf(18.0, (_boss_trail_ratio - ratio) * 3.8) * dt_t)
+		if hud_boss_trail_prog != null:
+			hud_boss_trail_prog.value = _boss_trail_ratio
+		var fill_kind: String = "xp" if bool(boss.get("xp_boss", false)) else ("bounty" if bool(boss.get("bounty_boss", false)) else "crimson")
+		if fill_kind != _boss_prog_fill_kind:
+			_boss_prog_fill_kind = fill_kind
+			hud_boss_prog.add_theme_stylebox_override("fill", _boss_prog_fill_xp if fill_kind == "xp" else (_boss_prog_fill_bounty if fill_kind == "bounty" else _boss_prog_fill_crimson))
 		hud_boss_btn.icon = _foe_portrait(str(boss["id"]))
 		var cast_cd: float = float(boss.get("cast_cd", 999.0))
 		var can_threat_cast: bool = arena._has_threat_boss_cast(boss)
@@ -3626,6 +3746,14 @@ func _refresh_live_counters() -> void:
 					hud_boss_cast_badge.set_meta("badge_mode", "warn")
 				var urg_a: float = 0.78 + 0.22 * sin(float(Time.get_ticks_msec()) * 0.024) if cast_cd < 1.0 else 1.0
 				hud_boss_cast_badge.modulate = Color(1.0, 1.0, 1.0, urg_a)
+		if hud_boss_shield_bar != null:
+			var sh_p: Control = hud_boss_shield_bar.get_parent() as Control
+			var sh_max_w: float = maxf(0.0, (sh_p.size.x if sh_p != null else 300.0) - 8.0)
+			if sh_taps > 0:
+				hud_boss_shield_bar.visible = true
+				hud_boss_shield_bar.offset_right = 4.0 + sh_max_w * clampf(float(sh_taps) / 4.0, 0.15, 1.0)
+			else:
+				hud_boss_shield_bar.visible = false
 		if hud_boss_cast_bar != null:
 			var bi_p: Control = hud_boss_cast_bar.get_parent() as Control
 			var bar_max_w: float = maxf(0.0, (bi_p.size.x if bi_p != null else 300.0) - 8.0)
@@ -3664,6 +3792,10 @@ func _refresh_live_counters() -> void:
 	else:
 		hud_boss_wrap.visible = false
 		hud_boss_wrap.scale = Vector2.ONE
+		_boss_trail_id = ""
+		_boss_trail_ratio = 100.0
+		if hud_boss_shield_bar != null:
+			hud_boss_shield_bar.visible = false
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = false
 		if hud_boss_cast_bar != null:

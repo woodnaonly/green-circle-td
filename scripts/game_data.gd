@@ -151,7 +151,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_cannon.png",
 		"turret": "res://assets/sprites/towers/turret_cannon.png",
 		"branches": [
-			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "可对空、攻速+12%、+6穿透，超大溅射破甲并分裂高伤子炸弹", "desc_tw": "可對空、攻速+12%、+6穿透，超大濺射破甲並分裂高傷子炸彈", "desc_en": "Anti-air, +12% SPD, +6 Pierce, wide shred splash & cluster bombs"},
+			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "可对空、攻速+12%、+9穿透，超大溅射破甲并分裂高伤子炸弹", "desc_tw": "可對空、攻速+12%、+9穿透，超大濺射破甲並分裂高傷子炸彈", "desc_en": "Anti-air, +12% SPD, +9 Pierce, wide shred splash & cluster bombs"},
 			{"id": "siege_breaker", "name": "震地巨炮", "name_tw": "震地巨砲", "name_en": "Earthshaker", "desc": "攻速+15%、+11穿透，2.35倍/首领3.10倍震地破甲并28%震晕", "desc_tw": "攻速+15%、+11穿透，2.35倍/首領3.10倍震地破甲並28%震暈", "desc_en": "+15% SPD, +11 Pierce, 2.35x/3.10x Boss crush, shred & 28% Stun"}
 		]
 	},
