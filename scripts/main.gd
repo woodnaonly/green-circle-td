@@ -1673,13 +1673,22 @@ func _rebuild_lobby_ui() -> void:
 	_attach_press_bounce(preset_b)
 	ready_strip.add_child(preset_b)
 
+	var asc_r_mul: float = 1.0 + float(GameData.selected_ascension) * 0.18
+	var mut_s_mul: float = 1.0 + (0.35 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.35 if GameData.active_mutators.has("ironclad") else 0.0) + (0.40 if GameData.active_mutators.has("frenzy_loop") else 0.0)
+	var mut_d_mul: float = 1.0 + (0.15 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.35 if GameData.active_mutators.has("ironclad") else 0.0)
+	var comb_s_mul: float = asc_r_mul * mut_s_mul
+	var comb_d_mul: float = asc_r_mul * mut_d_mul
+	var comb_tip: String = I18n.tf("lobby_reward_mult_tip_fmt", [comb_s_mul, comb_d_mul])
 	if GameData.selected_ascension > 0 or GameData.active_mutators.size() > 0:
 		var am_chip: Button = Button.new()
 		am_chip.custom_minimum_size = Vector2(0.0, 48.0)
-		am_chip.text = I18n.tf("lobby_ready_asc_mut_fmt", [GameData.selected_ascension, GameData.active_mutators.size()])
+		am_chip.text = I18n.tf("lobby_ready_asc_mut_fmt", [GameData.selected_ascension, GameData.active_mutators.size()]) + (" · ◈×%.1f" % comb_s_mul)
+		if narrow_lobby:
+			am_chip.clip_text = true
+			am_chip.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		am_chip.focus_mode = Control.FOCUS_NONE
 		am_chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		am_chip.tooltip_text = I18n.t("lobby_mut_tip")
+		am_chip.tooltip_text = I18n.t("lobby_mut_tip") + "\n" + comb_tip
 		am_chip.add_theme_font_size_override("font_size", 11)
 		am_chip.add_theme_color_override("font_color", INK_RED)
 		am_chip.add_theme_color_override("font_hover_color", INK_RED.darkened(0.15))
@@ -1737,7 +1746,7 @@ func _rebuild_lobby_ui() -> void:
 		var asc_h: float = 40.0 if compact_h else 48.0
 		var asc_b: Button = _make_btn(asc_txt, Vector2(124.0, asc_h), Color(0.68, 0.24, 0.20) if asc_i > 0 else Color(0.46, 0.34, 0.20), 11)
 		asc_b.custom_minimum_size = Vector2(124.0, asc_h)
-		asc_b.tooltip_text = I18n.t("lobby_asc_tip")
+		asc_b.tooltip_text = I18n.t("lobby_asc_tip") + "\n" + comb_tip
 		asc_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click")
 			GameData.selected_ascension = (GameData.selected_ascension + 1) % (GameData.max_ascension_unlocked + 1)
@@ -1839,7 +1848,7 @@ func _rebuild_lobby_ui() -> void:
 
 	var mut_b: Button = _make_ivory_round_btn("☠ %s (%d)" % [I18n.t("affix_short"), GameData.active_mutators.size()], sp_h, 11)
 	mut_b.custom_minimum_size = Vector2(108.0, sp_h)
-	mut_b.tooltip_text = I18n.t("lobby_mut_tip")
+	mut_b.tooltip_text = I18n.t("lobby_mut_tip") + "\n" + comb_tip
 	if GameData.active_mutators.size() > 0:
 		mut_b.add_theme_color_override("font_color", INK_RED)
 		mut_b.add_theme_stylebox_override("normal", _make_style(Color(0.98, 0.86, 0.82, 0.98), INK_RED, 16, 2, 10, 4))
@@ -3029,7 +3038,11 @@ func _refresh_scout() -> void:
 		scout_panel.tooltip_text = I18n.tf("scout_boss_tip_fmt", [I18n.pick(GameData.ENEMIES[boss_id_sc], "name"), I18n.t("codex_hint_" + boss_id_sc)])
 	else:
 		scout_panel.add_theme_stylebox_override("panel", _make_storybook_panel(Color(0.98, 0.94, 0.85, 0.93), GOLD_TRIM, 16, 2, 8, 2, 4))
-		scout_panel.tooltip_text = ""
+		var roster_parts: PackedStringArray = PackedStringArray()
+		for r_id in forecast.counts:
+			if GameData.ENEMIES.has(r_id):
+				roster_parts.append("%s ×%d" % [I18n.pick(GameData.ENEMIES[r_id], "name"), int(forecast.counts[r_id])])
+		scout_panel.tooltip_text = I18n.tf("scout_wave_tip_fmt", [int(forecast.wave), " · ".join(roster_parts)])
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sc_pfx: String = "♛ " if boss_id_sc != "" else ""
@@ -3775,6 +3788,8 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	b_scroll.add_child(grid)
 
+	var next_fc_b: Dictionary = arena.scout_next_wave()
+	var next_has_air: bool = int(next_fc_b.get("air", 0)) > 0
 	for bt in GameData.TOWER_ORDER:
 		var tmeta: Dictionary = GameData.TOWERS[bt]
 		var cost: int = int(tmeta["cost"])
@@ -3847,11 +3862,14 @@ func _build_empty_pad_dialog(pad_idx: int, p: Dictionary) -> void:
 		top_row.add_child(cost_l)
 
 		var role_l: Label = Label.new()
-		role_l.text = I18n.t("role_" + bt)
+		role_l.text = I18n.t("cap_tag_" + bt) + I18n.t("role_" + bt)
 		role_l.clip_text = true
 		role_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		role_l.add_theme_font_size_override("font_size", 12)
-		role_l.add_theme_color_override("font_color", INK_MID)
+		var is_air_ctr: bool = next_has_air and (bt == "archer" or bt == "lightning")
+		role_l.add_theme_color_override("font_color", INK_BLUE if is_air_ctr else INK_MID)
+		if not can_afford:
+			card.tooltip_text = I18n.tf("shortfall_gold_fmt", [cost - arena.gold])
 		rvb.add_child(role_l)
 
 		var st_l: Label = Label.new()
@@ -5355,11 +5373,13 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 	var over_affix_k: String = ""
 	for c_k in cap_status.keys():
 		var st_c: Dictionary = cap_status[c_k]
-		if bool(st_c.get("capped", false)):
+		var cap_v: float = float(st_c["cap"])
+		var raw_v: float = float(st_c["raw"])
+		var is_capped_c: bool = bool(st_c.get("capped", false))
+		var is_near_c: bool = (not is_capped_c) and cap_v > 0.0 and (raw_v / cap_v) >= 0.80
+		if is_capped_c or is_near_c:
 			var af_meta_c: Dictionary = GemSystem.get_affix_meta(str(c_k))
 			var af_lbl_c: String = I18n.pick(af_meta_c, "name")
-			var cap_v: float = float(st_c["cap"])
-			var raw_v: float = float(st_c["raw"])
 			var is_flat: bool = bool(af_meta_c.get("flat", false))
 			var raw_s: String = ("+%d" % int(round(raw_v))) if is_flat else ("+%d%%" % int(round(raw_v * 100.0)))
 			var cap_s: String = ("%d" % int(round(cap_v))) if is_flat else ("%d%%" % int(round(cap_v * 100.0)))
@@ -5367,8 +5387,10 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 				if over_affix_k == "":
 					over_affix_k = str(c_k)
 				capped_parts.append(I18n.tf("gem_cap_over_fmt", [af_lbl_c, raw_s, cap_s]))
-			else:
+			elif is_capped_c:
 				capped_parts.append("%s %s/%s [%s]" % [af_lbl_c, raw_s, cap_s, I18n.t("gem_cap_max_tag")])
+			else:
+				capped_parts.append("%s %s/%s [%s]" % [af_lbl_c, raw_s, cap_s, I18n.t("gem_cap_near_tag")])
 	if not capped_parts.is_empty():
 		var cap_bar: PanelContainer = PanelContainer.new()
 		cap_bar.add_theme_stylebox_override("panel", _make_style(Color(0.32, 0.16, 0.06, 0.92), Color(0.92, 0.64, 0.18), 8, 2, 10, 4))
@@ -5376,10 +5398,16 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 		var cap_hb: HBoxContainer = HBoxContainer.new()
 		cap_hb.add_theme_constant_override("separation", 8)
 		cap_bar.add_child(cap_hb)
+		var cap_full_txt: String = I18n.t("gem_cap_bar_prefix") + "  " + "  ·  ".join(capped_parts)
 		var cap_l: Label = Label.new()
-		cap_l.text = I18n.t("gem_cap_bar_prefix") + "  " + "  ·  ".join(capped_parts)
+		cap_l.text = cap_full_txt
+		cap_l.tooltip_text = cap_full_txt
 		cap_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cap_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if compact_gw:
+			cap_l.clip_text = true
+			cap_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		else:
+			cap_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_style_outlined_label(cap_l, 12, Color(1.0, 0.88, 0.48), 2)
 		cap_hb.add_child(cap_l)
 		if over_affix_k != "":
@@ -5783,6 +5811,17 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 			b_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			badge_hb.add_child(b_spacer)
 
+			var g_af_cap: Dictionary = cap_status.get(str(g.get("affix", "")), {})
+			if bool(g_af_cap.get("over", false)) or bool(g_af_cap.get("capped", false)):
+				var is_ov_p: bool = bool(g_af_cap.get("over", false))
+				var cp_pill: PanelContainer = PanelContainer.new()
+				cp_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cp_pill.add_theme_stylebox_override("panel", _make_style(Color(0.68, 0.22, 0.10) if is_ov_p else Color(0.56, 0.40, 0.10), GOLD_TRIM, 5, 1, 5, 1))
+				var cp_pl: Label = Label.new()
+				cp_pl.text = I18n.t("gem_cap_over_short") if is_ov_p else I18n.t("gem_cap_max_tag")
+				_style_outlined_label(cp_pl, 10, CREAM_TEXT, 2)
+				cp_pill.add_child(cp_pl)
+				badge_hb.add_child(cp_pill)
 			if eq:
 				badge_hb.add_child(_make_wax_seal_stamp(false, I18n.t("gem_equipped_tag"), 20.0, 10, INK_GREEN))
 
@@ -5931,8 +5970,13 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 				var proj_v: float = cur_r + float(sel_g.get("val", 0.0)) - rep_v
 				var cap_v: float = float(GemSystem.BONUS_CAPS[sel_af])
 				if proj_v > cap_v + 0.0005:
-					var waste_pct: int = maxi(1, int(round((proj_v - cap_v) * 100.0)))
-					prev_txt += "  " + I18n.tf("gem_preview_cap_warn_fmt", [waste_pct])
+					var sel_af_meta: Dictionary = GemSystem.get_affix_meta(sel_af)
+					if bool(sel_af_meta.get("flat", false)):
+						var waste_flat: int = maxi(1, int(round(proj_v - cap_v)))
+						prev_txt += "  " + I18n.tf("gem_preview_cap_flat_warn_fmt", [waste_flat])
+					else:
+						var waste_pct: int = maxi(1, int(round((proj_v - cap_v) * 100.0)))
+						prev_txt += "  " + I18n.tf("gem_preview_cap_warn_fmt", [waste_pct])
 					prev_col = Color(1.0, 0.62, 0.24)
 			var prev_l: Label = Label.new()
 			prev_l.text = prev_txt
@@ -6573,13 +6617,17 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		btn_hb.add_child(db)
 
 		var up_cost: int = 60 * star
-		var sb_txt: String = I18n.t("hero_max_star") if star >= 5 else ("%s (%d◈)" % [I18n.t("star_up_hero"), up_cost])
-		var sb: Button = _make_btn(sb_txt, Vector2(86.0, 38.0) if compact_sh else Vector2(132.0, 48.0), Color(0.62, 0.42, 0.12), 11 if compact_sh else 14)
+		var can_star_up: bool = star < 5 and GameData.souls >= up_cost
+		var sb_txt: String = I18n.t("hero_max_star") if star >= 5 else (("%s%s (%d◈)" % ["▲ " if can_star_up else "", I18n.t("star_up_hero"), up_cost]))
+		var sb: Button = _make_btn(sb_txt, Vector2(86.0, 38.0) if compact_sh else Vector2(132.0, 48.0), Color(0.24, 0.56, 0.24) if can_star_up else Color(0.62, 0.42, 0.12), 11 if compact_sh else 14)
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if compact_sh:
 			sb.clip_text = true
 			sb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		sb.disabled = star >= 5 or GameData.souls < up_cost
+		sb.disabled = not can_star_up
+		if star < 5:
+			var d_tip: String = I18n.t("hero_star_delta_tip_fmt")
+			sb.tooltip_text = d_tip if can_star_up else (I18n.tf("shortfall_souls_fmt", [up_cost - GameData.souls]) + "\n" + d_tip)
 		sb.pressed.connect(func () -> void:
 			if GameData.upgrade_hero_star(hid_c):
 				AudioManager.play_sfx("upgrade")
@@ -6696,6 +6744,28 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 		tdl.add_theme_color_override("font_color", INK_MID)
 		rvb.add_child(tdl)
 
+		var cur_sum_t: String = ""
+		var nxt_sum_t: String = ""
+		if tid == "atk_mastery":
+			cur_sum_t = "+%.1f%% / +%.1f" % [float(lv) * 7.5, float(lv) * 0.4]
+			nxt_sum_t = "+%.1f%% / +%.1f" % [float(lv + 1) * 7.5, float(lv + 1) * 0.4]
+		elif tid == "econ_mastery":
+			cur_sum_t = "+%dG / +%dG / +%.1f%%" % [lv * 25, lv * 6, float(lv) * 1.5]
+			nxt_sum_t = "+%dG / +%dG / +%.1f%%" % [(lv + 1) * 25, (lv + 1) * 6, float(lv + 1) * 1.5]
+		elif tid == "mythic_mastery":
+			cur_sum_t = "+%d%% / +%d%%" % [lv * 9, lv * 2]
+			nxt_sum_t = "+%d%% / +%d%%" % [(lv + 1) * 9, (lv + 1) * 2]
+		else:
+			cur_sum_t = "+%d / +%.1f%%" % [lv * 2, float(lv) * 1.5]
+			nxt_sum_t = "+%d / +%.1f%%" % [(lv + 1) * 2, float(lv + 1) * 1.5]
+		var t_cum: Label = Label.new()
+		t_cum.text = I18n.tf("talent_cumul_max_fmt", [cur_sum_t]) if is_max else I18n.tf("talent_cumul_fmt", [cur_sum_t, nxt_sum_t])
+		t_cum.clip_text = true
+		t_cum.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		t_cum.add_theme_font_size_override("font_size", 11 if compact_t else 12)
+		t_cum.add_theme_color_override("font_color", INK_GREEN if is_max else INK_BLUE)
+		rvb.add_child(t_cum)
+
 		if is_max:
 			var max_hb: HBoxContainer = HBoxContainer.new()
 			max_hb.alignment = BoxContainer.ALIGNMENT_END
@@ -6704,6 +6774,8 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 		else:
 			var tb_btn: Button = _make_btn(I18n.tf("talent_research_fmt", [cost]), Vector2(140.0 if compact_t else 200.0, 40.0 if compact_t else 48.0), Color(0.22, 0.56, 0.28), 13 if compact_t else 15)
 			tb_btn.disabled = GameData.souls < cost
+			if tb_btn.disabled:
+				tb_btn.tooltip_text = I18n.tf("shortfall_souls_fmt", [cost - GameData.souls])
 			var tid_cap: String = tid
 			tb_btn.pressed.connect(func () -> void:
 				if GameData.upgrade_talent(tid_cap):
@@ -6905,10 +6977,12 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 		traits.append([I18n.t("trait_xp_boss"), Color(0.16, 0.50, 0.72)])
 	if bool(sel_em.get("flying", false)):
 		traits.append([I18n.t("trait_flying"), Color(0.16, 0.44, 0.76)])
+	if float(sel_em.get("armor", 0.0)) >= 6.0:
+		traits.append([I18n.tf("trait_armored_fmt", [int(sel_em["armor"])]), Color(0.42, 0.34, 0.24)])
 	if float(sel_em.get("regen", 0.0)) > 0.0:
-		traits.append([I18n.t("trait_regen"), Color(0.18, 0.56, 0.24)])
+		traits.append([I18n.tf("trait_regen_fmt", [float(sel_em["regen"])]), Color(0.18, 0.56, 0.24)])
 	if float(sel_em.get("evasion", 0.0)) > 0.0:
-		traits.append([I18n.t("trait_evasion"), Color(0.46, 0.20, 0.68)])
+		traits.append([I18n.tf("trait_evasion_fmt", [int(round(float(sel_em["evasion"]) * 100.0))]), Color(0.46, 0.20, 0.68)])
 	if bool(sel_em.get("ice_seal", false)):
 		traits.append([I18n.t("trait_iceseal"), Color(0.14, 0.52, 0.68)])
 	if traits.is_empty():
@@ -6987,7 +7061,7 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 			c_pills.append([I18n.t("counter_thunder_interrupt"), Color(0.74, 0.48, 0.08)])
 			c_pills.append([I18n.t("counter_shield_break"), INK_BLUE])
 		elif bool(sel_em.get("boss", false)) and not bool(sel_em.get("bounty_boss", false)) and not bool(sel_em.get("xp_boss", false)):
-			c_pills.append([I18n.t("counter_thunder_interrupt"), Color(0.74, 0.48, 0.08)])
+			c_pills.append([I18n.t("counter_boss_interrupt"), Color(0.74, 0.48, 0.08)])
 		if float(sel_em.get("regen", 0.0)) > 0.0:
 			c_pills.append([I18n.t("counter_anti_heal"), INK_GREEN])
 		if float(sel_em.get("armor", 0.0)) >= 6.0:
@@ -7571,7 +7645,10 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		if GameData.active_mutators.has("ironclad"):
 			b_parts.append(I18n.t("mut_bonus_dust_keys"))
 		var bonus_l: Label = Label.new()
-		bonus_l.text = I18n.tf("mutator_active_bonuses_fmt", [GameData.active_mutators.size(), "  ·  ".join(b_parts)])
+		var m_asc_m: float = 1.0 + float(GameData.selected_ascension) * 0.18
+		var m_s_m: float = 1.0 + float(s_pct) / 100.0
+		var m_d_m: float = 1.0 + (0.15 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.35 if GameData.active_mutators.has("ironclad") else 0.0)
+		bonus_l.text = I18n.tf("mutator_active_bonuses_fmt", [GameData.active_mutators.size(), "  ·  ".join(b_parts)]) + "  |  " + I18n.tf("lobby_reward_mult_tip_fmt", [m_asc_m * m_s_m, m_asc_m * m_d_m])
 		bonus_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bonus_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_style_outlined_label(bonus_l, 12, Color(0.68, 0.96, 0.52), 2)
@@ -7801,7 +7878,33 @@ func _open_tactical_status_modal() -> void:
 	b_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ts_vb.add_child(b_grid)
 
-	for b in GameData.BONDS:
+	var owned_tw: Dictionary = {}
+	for p_ob in arena.pads:
+		var t_ob: String = str(p_ob.get("tower_id", ""))
+		if t_ob != "":
+			owned_tw[t_ob] = true
+		if str(p_ob.get("mythic_id", "")) != "":
+			owned_tw[str(p_ob.get("p1", ""))] = true
+			owned_tw[str(p_ob.get("p2", ""))] = true
+	var sorted_bonds: Array[Dictionary] = []
+	for b_ord in GameData.BONDS:
+		sorted_bonds.append(b_ord)
+	sorted_bonds.sort_custom(func(a: Dictionary, b2: Dictionary) -> bool:
+		var a_on: bool = arena.active_bonds.has(str(a["id"]))
+		var b_on: bool = arena.active_bonds.has(str(b2["id"]))
+		if a_on != b_on:
+			return a_on
+		var a_have: int = 0
+		for ra in a["req"]:
+			if owned_tw.has(str(ra)):
+				a_have += 1
+		var b_have: int = 0
+		for rb in b2["req"]:
+			if owned_tw.has(str(rb)):
+				b_have += 1
+		return a_have > b_have
+	)
+	for b in sorted_bonds:
 		var bid: String = str(b["id"])
 		var is_on: bool = arena.active_bonds.has(bid)
 		var card: PanelContainer = PanelContainer.new()
@@ -7830,7 +7933,8 @@ func _open_tactical_status_modal() -> void:
 
 		var req_names: PackedStringArray = PackedStringArray()
 		for r_tid in b["req"]:
-			req_names.append(I18n.pick(GameData.TOWERS[str(r_tid)], "name"))
+			var has_r: bool = is_on or owned_tw.has(str(r_tid))
+			req_names.append(("✓" if has_r else "○") + I18n.pick(GameData.TOWERS[str(r_tid)], "name"))
 		var req_l: Label = Label.new()
 		req_l.text = I18n.tf("bond_req_fmt", [req_names[0], req_names[1]]) if req_names.size() >= 2 else " + ".join(req_names)
 		req_l.add_theme_font_size_override("font_size", 11)

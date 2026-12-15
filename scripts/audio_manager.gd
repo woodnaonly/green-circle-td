@@ -181,10 +181,41 @@ func play_ice_seal_shatter_sfx() -> void:
 	play_sfx("frost", -4.5, 1.32)
 	vibrate(25)
 
+var _last_ward_sfx_ms: int = -1000
+
 func play_claim_sfx(count: int = 1) -> void:
 	var pitch: float = clampf(1.0 + float(mini(maxi(count, 1), 6)) * 0.04, 1.0, 1.24)
 	play_sfx("pickup", -3.0, pitch)
 	play_sfx("coin", -5.2, clampf(pitch + 0.08, 1.04, 1.32))
+
+func play_frost_ward_arm_sfx(armed: bool) -> void:
+	if armed:
+		play_sfx("frost", -4.8, 1.22)
+		play_sfx("pickup", -6.2, 1.15)
+		vibrate(16)
+	else:
+		play_sfx("click", -4.0, 0.88)
+
+func play_frost_ward_trigger_sfx(boss_stripped: bool = false) -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	if not boss_stripped and now_ms - _last_ward_sfx_ms < 350:
+		return
+	_last_ward_sfx_ms = now_ms
+	if boss_stripped:
+		play_sfx("shield_break", -3.8, 1.14)
+		play_sfx("frost", -4.2, 1.04)
+		vibrate(28)
+	else:
+		play_sfx("frost", -5.6, 1.18)
+
+func play_holy_grace_recharge_sfx() -> void:
+	play_sfx("bond", -3.5, 1.14)
+	play_sfx("pickup", -4.0, 1.24)
+	vibrate(30)
+
+func play_rune_overflow_sfx() -> void:
+	play_sfx("pickup", -4.2, 1.28)
+	play_sfx("bond", -6.2, 1.22)
 
 func play_hero_voice(hero_id: String, vol_db: float = -3.0) -> void:
 	if hero_id == "blademaster":
