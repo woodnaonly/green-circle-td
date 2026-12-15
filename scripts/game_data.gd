@@ -139,7 +139,7 @@ const TOWERS: Dictionary = {
 		"color": Color(0.55, 0.94, 0.22),
 		"sprite": "res://assets/sprites/towers/tower_poison.png",
 		"branches": [
-			{"id": "venom_lord", "name": "腐化蚀骨", "name_tw": "腐化蝕骨", "name_en": "Corrosive Venom", "desc": "叠毒破甲并施加14秒强效禁疗", "desc_tw": "疊毒破甲並施加14秒強效禁療", "desc_en": "Armor shred DoT + 14s Anti-Heal"},
+			{"id": "venom_lord", "name": "腐化蚀骨", "name_tw": "腐化蝕骨", "name_en": "Corrosive Venom", "desc": "攻速+18%、+9穿透，叠毒破甲+禁疗，1.85倍/首领2.25倍噬咬", "desc_tw": "攻速+18%、+9穿透，疊毒破甲+禁療，1.85倍/首領2.25倍噬咬", "desc_en": "+18% SPD, +9 Pierce, stacking DoT+shred & 1.85x/2.25x Boss bite"},
 			{"id": "plague_cloud", "name": "瘟疫毒雾", "name_tw": "瘟疫毒霧", "name_en": "Plague Miasma", "desc": "攻速+14%、+5穿透，大范围毒云破甲+禁疗（小群聚焦）并死亡传染", "desc_tw": "攻速+14%、+5穿透，大範圍毒雲破甲+禁療（小群聚焦）並死亡傳染", "desc_en": "+14% SPD, +5 Pierce, wide splash DoT+shred (pack focus) & contagion"}
 		]
 	},
@@ -152,7 +152,7 @@ const TOWERS: Dictionary = {
 		"turret": "res://assets/sprites/towers/turret_cannon.png",
 		"branches": [
 			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "可对空、攻速+12%、+6穿透，超大溅射破甲并分裂高伤子炸弹", "desc_tw": "可對空、攻速+12%、+6穿透，超大濺射破甲並分裂高傷子炸彈", "desc_en": "Anti-air, +12% SPD, +6 Pierce, wide shred splash + heavy cluster bombs"},
-			{"id": "siege_breaker", "name": "震地巨炮", "name_tw": "震地巨砲", "name_en": "Earthshaker", "desc": "高额破甲重击并概率震晕目标", "desc_tw": "高額破甲重擊並機率震暈目標", "desc_en": "Heavy armor crush + stun proc"}
+			{"id": "siege_breaker", "name": "震地巨炮", "name_tw": "震地巨砲", "name_en": "Earthshaker", "desc": "攻速+15%、+11穿透，2.35倍/首领3.10倍震地破甲并28%震晕", "desc_tw": "攻速+15%、+11穿透，2.35倍/首領3.10倍震地破甲並28%震暈", "desc_en": "+15% SPD, +11 Pierce, 2.35x/3.10x Boss crush, shred & 28% Stun"}
 		]
 	},
 	"lightning": {
@@ -233,12 +233,12 @@ const MYTHIC_TOWERS: Dictionary = {
 	"wither_altar": {
 		"p1": "poison", "p2": "aura", "cost": 880,
 		"name": "凋零巫毒祭坛", "name_tw": "凋零巫毒祭壇", "name_en": "Wither Voodoo Altar",
-		"dmg": 275.0, "rate": 0.56, "range": 300.0,
+		"dmg": 310.0, "rate": 0.56, "range": 300.0,
 		"color": Color(0.72, 0.42, 0.95),
 		"sprite": "res://assets/sprites/towers/tower_wither_altar.png",
-		"desc": "剧毒+光环合体：275基础+8穿透+1.6%最大生命真伤光环+全域禁疗增幅",
-		"desc_tw": "劇毒+光環合體：275基礎+8穿透+1.6%最大生命真傷光環+全域禁療增幅",
-		"desc_en": "Poison+Aura: 275 DMG +8 Pierce + 1.6% Max-HP true burn + anti-heal aura"
+		"desc": "剧毒+光环合体：310基础+8穿透+1.8%最大生命真伤(单体2.15倍)+18破甲与禁疗光环",
+		"desc_tw": "劇毒+光環合體：310基礎+8穿透+1.8%最大生命真傷(單體2.15倍)+18破甲與禁療光環",
+		"desc_en": "Poison+Aura: 310 DMG +8 Pierce + 1.8% Max-HP true burn (2.15x solo focus) + 18 shred & anti-heal aura"
 	}
 }
 
@@ -309,7 +309,7 @@ const RELICS: Array[Dictionary] = [
 ]
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
-	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：每层全塔终伤 ×1.20、穿透 +3 且负甲下限 -1.5（最低 -16）", "desc_tw": "可疊加：每層全塔終傷 ×1.20、穿透 +3 且負甲下限 -1.5（最低 -16）", "desc_en": "Stackable: ×1.20 Final DMG, +3 Pierce & -1.5 Armor Floor (to -16)"},
+	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全塔终伤 ×1.20（英雄 ×1.18 / 技能 ×1.16，累乘）、穿透 +3 且负甲下限 -1.5（最低 -16）", "desc_tw": "可疊加：全塔終傷 ×1.20（英雄 ×1.18 / 技能 ×1.16，累乘）、穿透 +3 且負甲下限 -1.5（最低 -16）", "desc_en": "Stackable: ×1.20 Tower DMG (×1.18 Hero / ×1.16 Skills, multiplicative), +3 Pierce & -1.5 Armor Floor (to -16)"},
 	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 +9%~21%(随星级)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 +9%~21%(隨星級)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & +9%~21% Starred DMG"},
 	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +22%、暴击率 +6%、暴击伤害 +35% 且技能冷却加快 +8%", "desc_tw": "可疊加：全軍攻速 +22%、暴擊率 +6%、暴擊傷害 +35% 且技能冷卻加快 +8%", "desc_en": "Stackable: +22% Attack SPD, +6% Crit, +35% Crit DMG & +8% CD Haste"}
 ]

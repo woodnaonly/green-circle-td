@@ -83,31 +83,34 @@ void fragment() {
 		}
 		ink = mix(ink, vec3(0.37, 0.68, 0.88), 0.089 * (1.0 - frost));
 		ink = mix(ink, vec3(0.98, 1.0, 1.0), 0.24 * frost);
-		ink = mix(ink, ink * vec3(0.88, 0.96, 1.07), 0.26 * tension);
+		ink = mix(ink, ink * vec3(0.88, 0.96, 1.07), 0.26 * tension + 0.14 * boss_focus);
 		if (high_detail) {
 			float ridge = 0.5 + 0.5 * sin(dot(place, vec2(0.032, 0.058)) + 0.65 * bank);
 			ink *= mix(0.96, 1.03, smoothstep(0.25, 0.85, ridge));
 			float g1 = sin(place.x * 0.17 + place.y * 0.13 + elapsed * 1.45);
 			float g2 = sin(place.x * 0.14 - place.y * 0.19 - elapsed * 0.95);
 			float glint = pow(smoothstep(0.58, 1.0, g1 * g2), 2.0);
-			ink += vec3(0.78, 0.96, 1.0) * glint * 0.22 * (1.0 + 0.35 * tension);
+			float frost_boss = 1.0 + 0.35 * tension + 0.42 * boss_focus;
+			ink += vec3(0.78, 0.96, 1.0) * glint * 0.22 * frost_boss;
 			float crevasse = pow(1.0 - abs(sin(dot(place, vec2(0.019, -0.027)) + 0.55 * bend)), 8.0) * (1.0 - frost);
 			ink = mix(ink, ink * vec3(0.76, 0.90, 1.04), crevasse * 0.42);
 			float crev_lip = pow(1.0 - abs(sin(dot(place + vec2(0.0, 5.5), vec2(0.019, -0.027)) + 0.55 * bend)), 10.0) * (1.0 - frost);
-			ink += vec3(0.14, 0.22, 0.28) * crev_lip * (1.0 - crevasse) * 0.45;
-			float au_a = sin(dot(place, vec2(0.008, 0.013)) - elapsed * 0.34);
-			float au_b = sin(dot(place, vec2(-0.012, 0.007)) + elapsed * 0.23);
+			float rift_beat = 0.5 + 0.5 * sin(elapsed * (1.95 + 0.65 * boss_focus) + place.x * 0.010 - place.y * 0.012);
+			ink += vec3(0.14, 0.22, 0.28) * crev_lip * (1.0 - crevasse) * (0.45 + 0.36 * boss_focus * rift_beat);
+			ink += vec3(0.26, 0.82, 0.98) * crevasse * rift_beat * 0.22 * boss_focus;
+			float au_a = sin(dot(place, vec2(0.008, 0.013)) - elapsed * (0.34 + 0.14 * boss_focus));
+			float au_b = sin(dot(place, vec2(-0.012, 0.007)) + elapsed * (0.23 + 0.10 * boss_focus));
 			float aurora = smoothstep(0.42, 1.0, au_a * au_b) * (1.0 - frost);
-			ink += vec3(0.08, 0.19, 0.24) * aurora * (0.28 + 0.45 * tension);
+			ink += mix(vec3(0.08, 0.19, 0.24), vec3(0.14, 0.34, 0.38), boss_focus * 0.65) * aurora * (0.28 + 0.45 * tension + 0.48 * boss_focus);
 			float ic1 = sin(place.x * 0.052 + place.y * 0.038 - elapsed * 0.55);
 			float ic2 = sin(place.x * 0.041 - place.y * 0.059 + elapsed * 0.42);
 			float ice_caustic = pow(smoothstep(0.35, 1.0, ic1 * ic2), 2.0) * (1.0 - frost) * (1.0 - crevasse);
-			ink += vec3(0.10, 0.22, 0.28) * ice_caustic * 0.14;
+			ink += vec3(0.10, 0.22, 0.28) * ice_caustic * (0.14 + 0.12 * boss_focus);
 			// Storybook cold-pressed paper weave on frost plains
 			float frost_weave = sin(place.x * 0.24) * sin(place.y * 0.24) * 0.014;
 			ink += vec3(0.020, 0.028, 0.034) * frost_weave;
 			float storm_sh = smoothstep(0.20, 0.86, sin(dot(place, vec2(0.0078, 0.0056)) - elapsed * 0.26) * 0.6 + sin(dot(place, vec2(-0.0054, 0.0082)) + elapsed * 0.18) * 0.4);
-			ink *= mix(1.0, 0.925, storm_sh * 0.62);
+			ink *= mix(1.0, 0.925, storm_sh * (0.62 + 0.18 * boss_focus));
 		}
 	} else {
 		ink = texture(TEXTURE, uv).rgb * tint;
@@ -121,7 +124,8 @@ void fragment() {
 		ink += vec3(0.118, 0.090, 0.022) * sun - vec3(0.014, 0.017, 0.003);
 		if (high_detail) {
 			float sun_rim = sun * (1.0 - sun) * 4.0;
-			ink += vec3(0.048, 0.036, 0.008) * sun_rim;
+			float meadow_beat = 0.85 + 0.15 * sin(elapsed * 2.1 + place.x * 0.007);
+			ink += vec3(0.048, 0.036, 0.008) * sun_rim * (1.0 + 0.42 * boss_focus * meadow_beat);
 		}
 		if (high_detail) {
 			float breeze = smoothstep(0.35, 0.95, sin(dot(place, vec2(0.018, 0.031)) - elapsed * 1.15 + 0.5 * wind));
@@ -132,10 +136,10 @@ void fragment() {
 			float dg2 = sin(place.x * 0.12 - place.y * 0.17 - elapsed * 0.90);
 			float dew_glint = pow(smoothstep(0.66, 1.0, dg1 * dg2), 2.0) * sun;
 			float mc_caustic = 0.5 + 0.5 * sin(place.x * 0.068 - elapsed * 0.78 + sin(place.y * 0.054 + elapsed * 0.46));
-			ink += vec3(0.042, 0.048, 0.012) * breeze + vec3(0.055, 0.046, 0.022) * paper_glint + vec3(0.030, 0.024, 0.012) * weave + vec3(0.96, 1.0, 0.72) * dew_glint * 0.16 + vec3(1.0, 0.94, 0.62) * mc_caustic * sun * 0.032;
-			ink *= mix(1.0, 0.935, cloud_sh * 0.68);
+			ink += vec3(0.042, 0.048, 0.012) * breeze + vec3(0.055, 0.046, 0.022) * paper_glint + vec3(0.030, 0.024, 0.012) * weave + vec3(0.96, 1.0, 0.72) * dew_glint * (0.16 + 0.09 * boss_focus) + vec3(1.0, 0.94, 0.62) * mc_caustic * sun * 0.032;
+			ink *= mix(1.0, 0.935, cloud_sh * (0.68 + 0.22 * boss_focus));
 		}
-		ink = mix(ink, ink * vec3(1.03, 0.94, 0.86), 0.26 * tension);
+		ink = mix(ink, ink * vec3(1.03, 0.94, 0.86), 0.26 * tension + 0.12 * boss_focus);
 	}
 
 	if (anomaly_strength > 0.01) {

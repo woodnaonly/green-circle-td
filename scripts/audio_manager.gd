@@ -512,6 +512,18 @@ func play_hero_ult_sfx(hero_id: String) -> void:
 		play_sfx("aura", -6.2, 1.12)
 	vibrate(35)
 
+func play_hero_ult_ready_sfx(hero_id: String) -> void:
+	if hero_id == "blademaster":
+		play_sfx("bond", -6.8, 1.24)
+		play_sfx("arrow", -12.0, 1.18)
+	elif hero_id == "archmage":
+		play_sfx("bond", -6.8, 1.36)
+		play_sfx("frost", -11.5, 1.32)
+	else:
+		play_sfx("bond", -6.8, 1.28)
+		play_sfx("aura", -11.5, 1.26)
+	vibrate(14)
+
 func play_bladestorm_tick_sfx(is_crit: bool = false) -> void:
 	play_sfx("arrow", -7.2 if is_crit else -8.4, 0.82 if is_crit else 0.90)
 	if is_crit:

@@ -1113,11 +1113,21 @@ func _show_wave_banner(wave_num: int, boss_id: String, is_dual: bool) -> void:
 		hud_wave_banner_sub.text = I18n.t("banner_endless_sub")
 		if hud_wave_banner_icon != null:
 			hud_wave_banner_icon.visible = false
-	hud_wave_banner_title.add_theme_color_override("font_color", banner_title_col)
-	hud_wave_banner_sub.add_theme_color_override("font_color", CREAM_TEXT if is_abyss else INK_DARK)
+	var compact_wb_s: bool = get_viewport().get_visible_rect().size.y < 480.0
+	if is_abyss:
+		_style_outlined_label(hud_wave_banner_title, 12 if compact_wb_s else 14, banner_title_col, 2)
+		_style_outlined_label(hud_wave_banner_sub, 10 if compact_wb_s else 11, CREAM_TEXT, 2)
+	else:
+		hud_wave_banner_title.add_theme_constant_override("outline_size", 0)
+		hud_wave_banner_sub.add_theme_constant_override("outline_size", 0)
+		hud_wave_banner_title.add_theme_color_override("font_color", banner_title_col)
+		hud_wave_banner_sub.add_theme_color_override("font_color", INK_DARK)
 	hud_wave_banner.visible = true
 	hud_wave_banner.modulate.a = 0.0
-	hud_wave_banner.pivot_offset = hud_wave_banner.size * 0.5
+	var wb_sz: Vector2 = hud_wave_banner.size
+	if wb_sz.x <= 1.0 or wb_sz.y <= 1.0:
+		wb_sz = Vector2(hud_wave_banner.offset_right - hud_wave_banner.offset_left, hud_wave_banner.offset_bottom - hud_wave_banner.offset_top)
+	hud_wave_banner.pivot_offset = wb_sz * 0.5
 	hud_wave_banner.scale = Vector2(0.88, 0.88)
 	_wave_banner_tween = create_tween()
 	_wave_banner_tween.set_parallel(true)
@@ -1240,6 +1250,9 @@ func _make_lobby_dock_icon_btn(icon_path: String, caption: String, on_click: Cal
 	box.add_child(hit)
 	_attach_press_bounce(hit, box)
 	return box
+
+static func _asc_reward_pct(asc_lv: int) -> int:
+	return asc_lv * 18 + maxi(0, asc_lv - 6) * 8
 
 func _rebuild_lobby_ui() -> void:
 	var prev_scroll: int = lobby_world_scroll.scroll_horizontal if (lobby_world_scroll != null and is_instance_valid(lobby_world_scroll)) else -1
@@ -1704,9 +1717,9 @@ func _rebuild_lobby_ui() -> void:
 	_attach_press_bounce(preset_b)
 	ready_strip.add_child(preset_b)
 
-	var asc_r_mul: float = 1.0 + float(GameData.selected_ascension) * 0.18
+	var asc_r_mul: float = 1.0 + float(_asc_reward_pct(GameData.selected_ascension)) / 100.0
 	var mut_s_mul: float = 1.0 + (0.35 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.35 if GameData.active_mutators.has("ironclad") else 0.0) + (0.40 if GameData.active_mutators.has("frenzy_loop") else 0.0)
-	var mut_d_mul: float = 1.0 + (0.15 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.35 if GameData.active_mutators.has("ironclad") else 0.0) + (0.20 if GameData.active_mutators.has("frenzy_loop") else 0.0)
+	var mut_d_mul: float = 1.0 + (0.25 if GameData.active_mutators.has("greed_rush") else 0.0) + (0.25 if GameData.active_mutators.has("ironclad") else 0.0) + (0.35 if GameData.active_mutators.has("frenzy_loop") else 0.0)
 	var comb_s_mul: float = asc_r_mul * mut_s_mul
 	var comb_d_mul: float = asc_r_mul * mut_d_mul
 	var comb_tip: String = I18n.tf("lobby_reward_mult_tip_fmt", [comb_s_mul, comb_d_mul])
@@ -1775,7 +1788,7 @@ func _rebuild_lobby_ui() -> void:
 
 	if GameData.max_ascension_unlocked > 0:
 		var asc_i: int = GameData.selected_ascension
-		var asc_txt: String = I18n.t("asc_normal") if asc_i == 0 else I18n.tf("asc_tier_fmt", [asc_i, asc_i * 18])
+		var asc_txt: String = I18n.t("asc_normal") if asc_i == 0 else I18n.tf("asc_tier_fmt", [asc_i, _asc_reward_pct(asc_i)])
 		var asc_h: float = 40.0 if compact_h else 48.0
 		var asc_b: Button = _make_btn(asc_txt, Vector2(124.0, asc_h), Color(0.68, 0.24, 0.20) if asc_i > 0 else Color(0.46, 0.34, 0.20), 11)
 		asc_b.custom_minimum_size = Vector2(124.0, asc_h)
@@ -2879,6 +2892,7 @@ func _refresh_quick_offer() -> void:
 	hud_quick_target.visible = not q.is_empty()
 	if q.is_empty():
 		hud_quick_label.text = I18n.t("plaque_upgrade")
+		hud_quick_btn.tooltip_text = I18n.t("quick_up_none_tip")
 		return
 	var p := arena.pads[q.pad]
 	var meta: Dictionary = GameData.TOWERS[p.tower_id] if p.mythic_id == "" else GameData.MYTHIC_TOWERS[p.mythic_id]
@@ -2907,6 +2921,10 @@ func _refresh_quick_offer() -> void:
 		hud_quick_target.add_theme_color_override("font_color", INK_MID)
 		hud_quick_target.add_theme_constant_override("outline_size", 0)
 	hud_quick_label.text = I18n.t("quick_path") if q.kind == "choice" else "%dG" % q.cost
+	if active:
+		hud_quick_btn.tooltip_text = "%s (%s)\n%s" % [offer, hud_quick_label.text, I18n.t("quick_up_tip")]
+	else:
+		hud_quick_btn.tooltip_text = "%s (%dG)\n%s" % [offer, q.cost, I18n.tf("shortfall_gold_fmt", [maxi(1, q.cost - arena.gold)])]
 
 # Once a finger leaves the tap slop it can never silently become a smart
 # cast again. Returning to the bottom dock or leaving the window cancels.
@@ -3139,6 +3157,12 @@ func _refresh_gates() -> void:
 			button.disabled = arena.run_souls < 1
 			button.text = ("✓ " if selected else "") + str(button.get_meta("name"))
 			button.modulate = armed_col if selected else Color.WHITE
+			if button.disabled:
+				button.tooltip_text = I18n.t("ward_need_soul_tip")
+			elif selected:
+				button.tooltip_text = I18n.t("ward_armed_tip")
+			else:
+				button.tooltip_text = I18n.t("ward_ready_tip")
 
 func _refresh_scout() -> void:
 	if scout_wave == arena.wave and scout_endless == arena.endless_mode:
@@ -3554,7 +3578,7 @@ func _refresh_live_counters() -> void:
 			hud_overdrive_orb.tooltip_text = I18n.tf("overdrive_rem_fmt", [od_sec_i])
 		elif arena.run_souls < 3:
 			hud_overdrive_orb.badge_txt = "%d/3◈" % arena.run_souls
-			hud_overdrive_orb.tooltip_text = I18n.t("overdrive_tip")
+			hud_overdrive_orb.tooltip_text = I18n.tf("overdrive_need_souls_fmt", [arena.run_souls, 3]) + "\n" + I18n.t("overdrive_tip")
 		else:
 			hud_overdrive_orb.badge_txt = "3◈"
 			hud_overdrive_orb.tooltip_text = I18n.t("overdrive_tip")
@@ -3565,44 +3589,51 @@ func _refresh_live_counters() -> void:
 
 	if hud_xp_btn != null:
 		hud_xp_btn.visible = not arena.vault_mode
-		hud_xp_btn.tooltip_text = I18n.t("xp_boss_tip")
 		if arena.xp_boss_used_this_wave:
 			hud_xp_btn.text = I18n.t("xp_boss_done_short")
+			hud_xp_btn.tooltip_text = I18n.t("boss_btn_used_tip") + "\n" + I18n.t("xp_boss_tip")
 			hud_xp_btn.disabled = true
 			_apply_challenge_btn_visual(hud_xp_btn, "done", Color(0.20, 0.54, 0.78))
 		elif not arena.in_wave:
 			hud_xp_btn.text = I18n.t("xp_boss_short")
+			hud_xp_btn.tooltip_text = I18n.t("boss_btn_wait_wave_tip") + "\n" + I18n.t("xp_boss_tip")
 			hud_xp_btn.disabled = true
 			_apply_challenge_btn_visual(hud_xp_btn, "idle", Color(0.20, 0.54, 0.78))
 		elif arena.xp_boss_cd > 0.0:
 			hud_xp_btn.text = "★ %ds" % int(ceil(arena.xp_boss_cd))
+			hud_xp_btn.tooltip_text = I18n.tf("boss_btn_cd_tip_fmt", [int(ceil(arena.xp_boss_cd))]) + "\n" + I18n.t("xp_boss_tip")
 			hud_xp_btn.disabled = true
 			_apply_challenge_btn_visual(hud_xp_btn, "cd", Color(0.20, 0.54, 0.78))
 		else:
 			hud_xp_btn.text = I18n.t("xp_boss_short")
+			hud_xp_btn.tooltip_text = I18n.t("xp_boss_tip")
 			hud_xp_btn.disabled = false
 			_apply_challenge_btn_visual(hud_xp_btn, "ready", Color(0.20, 0.54, 0.78))
 
 	if hud_bounty_btn != null:
-		hud_bounty_btn.tooltip_text = "" if arena.vault_mode else I18n.t("bounty_tip")
 		if arena.vault_mode:
 			hud_bounty_btn.text = I18n.t("early_settle")
+			hud_bounty_btn.tooltip_text = I18n.t("vault_early_settle_tip")
 			hud_bounty_btn.disabled = false
 			_apply_challenge_btn_visual(hud_bounty_btn, "ready", Color(0.68, 0.46, 0.14))
 		elif arena.bounty_used_this_wave:
 			hud_bounty_btn.text = I18n.t("bounty_done_short")
+			hud_bounty_btn.tooltip_text = I18n.t("boss_btn_used_tip") + "\n" + I18n.t("bounty_tip")
 			hud_bounty_btn.disabled = true
 			_apply_challenge_btn_visual(hud_bounty_btn, "done", Color(0.68, 0.46, 0.14))
 		elif not arena.in_wave:
 			hud_bounty_btn.text = I18n.t("bounty_short")
+			hud_bounty_btn.tooltip_text = I18n.t("boss_btn_wait_wave_tip") + "\n" + I18n.t("bounty_tip")
 			hud_bounty_btn.disabled = true
 			_apply_challenge_btn_visual(hud_bounty_btn, "idle", Color(0.68, 0.46, 0.14))
 		elif arena.bounty_cd > 0.0:
 			hud_bounty_btn.text = "♛ %ds" % int(ceil(arena.bounty_cd))
+			hud_bounty_btn.tooltip_text = I18n.tf("boss_btn_cd_tip_fmt", [int(ceil(arena.bounty_cd))]) + "\n" + I18n.t("bounty_tip")
 			hud_bounty_btn.disabled = true
 			_apply_challenge_btn_visual(hud_bounty_btn, "cd", Color(0.68, 0.46, 0.14))
 		else:
 			hud_bounty_btn.text = I18n.t("bounty_short")
+			hud_bounty_btn.tooltip_text = I18n.t("bounty_tip")
 			hud_bounty_btn.disabled = false
 			_apply_challenge_btn_visual(hud_bounty_btn, "ready", Color(0.68, 0.46, 0.14))
 
@@ -3610,12 +3641,15 @@ func _refresh_live_counters() -> void:
 		var ec_urgent: bool = false
 		if arena.vault_mode:
 			hud_shield_lbl.text = I18n.t("shield_next")
+			hud_next_wave_btn.tooltip_text = I18n.t("shield_vault_tip")
 			hud_next_wave_btn.disabled = true
 		elif arena.in_wave and arena.spawn_queue.size() > 0:
 			hud_shield_lbl.text = I18n.tf("shield_spawn_fmt", [arena.spawn_queue.size()])
+			hud_next_wave_btn.tooltip_text = I18n.tf("shield_spawn_tip_fmt", [arena.spawn_queue.size()])
 			hud_next_wave_btn.disabled = true
 		elif arena.in_wave and arena.wave % 5 == 0:
 			hud_shield_lbl.text = I18n.t("shield_boss")
+			hud_next_wave_btn.tooltip_text = I18n.t("shield_boss_tip")
 			hud_next_wave_btn.disabled = true
 		elif arena.in_wave and arena.can_call_next_wave():
 			var ec_g: int = arena.overlap_gold()
@@ -4236,6 +4270,18 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		[I18n.t("stat_pen"), pen_crit_str, pen_crit_col],
 		[I18n.t("stat_dealt"), "%s  (%s %d)" % [_fmt_compact_num(float(st.get("dealt", 0.0))), I18n.t("stat_kills"), int(st.get("kills", 0))], INK_RED]
 	]
+	var a_dmg_p: int = int(round(float(st.get("aura_dmg", 0.0)) * 100.0))
+	var a_spd_p: int = int(round(float(st.get("aura_spd", 0.0)) * 100.0))
+	var a_crit_p: int = int(round(float(st.get("aura_crit", 0.0)) * 100.0))
+	if a_dmg_p > 0 or a_spd_p > 0 or a_crit_p > 0:
+		var a_parts: PackedStringArray = PackedStringArray()
+		if a_dmg_p > 0:
+			a_parts.append("+%d%% %s" % [a_dmg_p, I18n.t("stat_dmg")])
+		if a_spd_p > 0:
+			a_parts.append("+%d%% %s" % [a_spd_p, I18n.t("stat_spd_short")])
+		if a_crit_p > 0:
+			a_parts.append("+%d%% %s" % [a_crit_p, I18n.t("stat_crit")])
+		stat_rows.append([I18n.t("stat_aura_buff"), " · ".join(a_parts), INK_GREEN])
 	var dup_sc_v: float = float(st.get("dup_scale", 1.0))
 	if is_mythic and dup_sc_v < 0.99:
 		stat_rows.append(["", I18n.tf("mythic_dup_penalty_fmt", [int(st.get("same_cnt", 3)), int(round(dup_sc_v * 100.0))]), Color(0.84, 0.32, 0.08)])
@@ -4367,25 +4413,27 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 
 		var bhb: HBoxContainer = HBoxContainer.new()
 		bhb.add_theme_constant_override("separation", 12)
-		bhb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		bhb.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		rvb.add_child(bhb)
 
 		for br in GameData.TOWERS[tid]["branches"]:
 			var bd: Dictionary = br
 			var bc: PanelContainer = PanelContainer.new()
 			bc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			bc.add_theme_stylebox_override("panel", _make_parchment_style(true, 12, 10))
+			bc.add_theme_stylebox_override("panel", _make_parchment_style(true, 10, 8))
 			bhb.add_child(bc)
 
 			var bvb: VBoxContainer = VBoxContainer.new()
-			bvb.add_theme_constant_override("separation", 6)
+			bvb.add_theme_constant_override("separation", 4)
 			bc.add_child(bvb)
-			bvb.add_child(_armory_icon(tid, bd.id, 86.0))
+			bvb.add_child(_armory_icon(tid, bd.id, 54.0 if compact_insp else 60.0))
 
 			var bnl: Label = Label.new()
 			bnl.text = I18n.pick(bd, "name")
 			bnl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			bnl.add_theme_font_size_override("font_size", 16)
+			bnl.clip_text = true
+			bnl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			bnl.add_theme_font_size_override("font_size", 14 if compact_insp else 16)
 			bnl.add_theme_color_override("font_color", INK_DARK)
 			bvb.add_child(bnl)
 
@@ -4393,16 +4441,16 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var trait_map: Dictionary = {
 				"sniper": [["+35% RNG·True", "+35%射程·必中", "+35%射程·必中", Color(0.18, 0.44, 0.72)], ["+22% Crit·+12Pen", "+22%暴·+12穿", "+22%暴·+12穿", Color(0.66, 0.24, 0.16)]],
 				"multishot": [["×3 Volley·+6Pen", "×3齐射·+6穿", "×3齊射·+6穿", Color(0.18, 0.54, 0.28)], ["×1.55 Solo", "×1.55单焦", "×1.55單焦", Color(0.56, 0.36, 0.10)]],
-				"ice_lance": [["×2.75 Shatter", "×2.75碎冰", "×2.75碎冰", Color(0.14, 0.48, 0.76)], ["+7 Pen·Shred", "+7穿·破甲", "+7穿·破甲", Color(0.46, 0.22, 0.68)]],
+				"ice_lance": [["×3.15/3.80 Shatter", "×3.15/3.80碎冰", "×3.15/3.80碎冰", Color(0.14, 0.48, 0.76)], ["+24%SPD·+10Pen", "+24%速·+10穿", "+24%速·+10穿", Color(0.46, 0.22, 0.68)]],
 				"blizzard_spire": [["+16%SPD·+6Pen", "+16%速·+6穿", "+16%速·+6穿", Color(0.14, 0.48, 0.76)], ["×1.55/1.85 Chill", "×1.55/1.85冰伤", "×1.55/1.85冰傷", Color(0.18, 0.54, 0.44)]],
-				"venom_lord": [["-18 Armor", "-18破甲", "-18破甲", Color(0.32, 0.56, 0.14)], ["Anti-Heal", "14s禁疗", "14s禁療", Color(0.66, 0.18, 0.24)]],
-				"plague_cloud": [["Contagion", "死后蔓延", "死後蔓延", Color(0.32, 0.56, 0.14)], ["AoE DoT·Shred", "群体毒·破甲", "群體毒·破甲", Color(0.46, 0.22, 0.68)]],
-				"siege_breaker": [["+105% DMG·+7Pen", "+105%伤·+7穿", "+105%傷·+7穿", Color(0.68, 0.28, 0.12)], ["28% Stun", "28%眩晕", "28%眩暈", Color(0.58, 0.40, 0.10)]],
-				"cluster_bomb": [["+35% Splash", "超大溅射", "超大濺射", Color(0.68, 0.28, 0.12)], ["Hits Air", "对空集束", "對空集束", Color(0.18, 0.46, 0.72)]],
+				"venom_lord": [["+18%SPD·+9Pen", "+18%速·+9穿", "+18%速·+9穿", Color(0.32, 0.56, 0.14)], ["×2.25 Boss·-18Arm", "×2.25首领·-18甲", "×2.25首領·-18甲", Color(0.66, 0.18, 0.24)]],
+				"plague_cloud": [["+14%SPD·+5Pen", "+14%速·+5穿", "+14%速·+5穿", Color(0.32, 0.56, 0.14)], ["Contagion·Shred", "毒云蔓延·破甲", "毒雲蔓延·破甲", Color(0.46, 0.22, 0.68)]],
+				"siege_breaker": [["+15%SPD·+11Pen", "+15%速·+11穿", "+15%速·+11穿", Color(0.68, 0.28, 0.12)], ["×3.10 Boss·Stun", "×3.10首领·眩晕", "×3.10首領·眩暈", Color(0.58, 0.40, 0.10)]],
+				"cluster_bomb": [["+12%SPD·+6Pen", "+12%速·+6穿", "+12%速·+6穿", Color(0.68, 0.28, 0.12)], ["Hits Air·Splash", "对空集束·破甲", "對空集束·破甲", Color(0.18, 0.46, 0.72)]],
 				"chain_storm": [["6 Chains·+15%SPD", "6连锁·+15%速", "6連鎖·+15%速", Color(0.24, 0.42, 0.78)], ["+7Pen·75% Echo", "+7穿·75%回响", "+7穿·75%迴響", Color(0.58, 0.40, 0.10)]],
 				"thunder_orb": [["+22% SPD·+10Pen", "+22%速·+10穿", "+22%速·+10穿", Color(0.24, 0.42, 0.78)], ["×1.58 Boss/Air", "×1.58首领/空", "×1.58首領/空", Color(0.66, 0.22, 0.18)]],
 				"war_drum": [["+38% DMG", "+38%伤害", "+38%傷害", Color(0.72, 0.24, 0.16)], ["+30% SPD·+6%Crit", "+30%速·+6%暴", "+30%速·+6%暴", Color(0.62, 0.40, 0.10)]],
-				"gold_totem": [["+24% Gold·Crit", "+24%赏金·暴击", "+24%賞金·暴擊", Color(0.62, 0.42, 0.08)], ["+22% DMG/+18% SPD", "+22%伤/+18%速", "+22%傷/+18%速", Color(0.18, 0.54, 0.28)]]
+				"gold_totem": [["+24%Gold·Crit", "+24%赏金·暴击", "+24%賞金·暴擊", Color(0.62, 0.42, 0.08)], ["+22%DMG·+18%SPD", "+22%伤/+18%速", "+22%傷/+18%速", Color(0.18, 0.54, 0.28)]]
 			}
 			if trait_map.has(br_id_p):
 				var pill_hb: HFlowContainer = HFlowContainer.new()
@@ -4423,11 +4471,11 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			bdl.text = I18n.pick(bd, "desc")
 			bdl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			bdl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			bdl.add_theme_font_size_override("font_size", 13)
+			bdl.add_theme_font_size_override("font_size", 12)
 			bdl.add_theme_color_override("font_color", INK_MID)
 			var inset := MarginContainer.new()
-			inset.add_theme_constant_override("margin_left", 12)
-			inset.add_theme_constant_override("margin_right", 12)
+			inset.add_theme_constant_override("margin_left", 8)
+			inset.add_theme_constant_override("margin_right", 8)
 			inset.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			inset.add_child(bdl)
 			bvb.add_child(inset)
@@ -4447,8 +4495,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			up_b.clip_text = true
 			up_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			up_b.disabled = arena.gold < ucost
-			if up_b.disabled:
-				up_b.tooltip_text = I18n.tf("shortfall_gold_fmt", [ucost - arena.gold])
+			up_b.tooltip_text = I18n.tf("shortfall_gold_fmt", [ucost - arena.gold]) if up_b.disabled else up_lbl
 			up_b.pressed.connect(func () -> void:
 				if arena.upgrade_tower(pad_idx, false, false):
 					_open_pad_dialog(pad_idx, false)
@@ -4457,6 +4504,9 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 
 			if arena.hammers > 0:
 				var hm_b: Button = _make_btn("%s (%d)" % [I18n.t("hammer_up"), arena.hammers], Vector2(240.0, 50.0), Color(0.62, 0.42, 0.12), 15, _get_tex("res://assets/sprites/loot/loot_hammer.png"))
+				hm_b.clip_text = true
+				hm_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				hm_b.tooltip_text = hm_b.text
 				hm_b.pressed.connect(func () -> void:
 					if arena.upgrade_tower(pad_idx, true, false):
 						_open_pad_dialog(pad_idx, false)
@@ -4569,7 +4619,8 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var sf_cnt_i: int = int(arena.relics_owned.get("abyss_starforge", 0))
 			if sf_cnt_i > 0:
 				sp_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
-				sp_lbl.tooltip_text = I18n.tf("starforge_disc_tip_fmt", [sf_cnt_i, mini(45, sf_cnt_i * 15)])
+				var sf_disc_pct: int = int(round((1.0 - maxf(0.64, pow(0.92, float(sf_cnt_i)))) * 100.0))
+				sp_lbl.tooltip_text = I18n.tf("starforge_disc_tip_fmt", [sf_cnt_i, sf_disc_pct])
 			_style_outlined_label(sp_lbl, 11 if compact_insp else 12, GOLD_TEXT, 2)
 			rvb.add_child(sp_lbl)
 
@@ -4853,6 +4904,8 @@ func _open_relic_modal(options: Array) -> void:
 		sub_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub_l.clip_text = true
 		sub_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		sub_l.mouse_filter = Control.MOUSE_FILTER_PASS
+		sub_l.tooltip_text = sub_l.text
 		var sub_fs: int = 11 if compact_rel else 13
 		if is_ab:
 			_style_outlined_label(sub_l, sub_fs, Color(1.0, 0.66, 0.56), 3)
@@ -4936,6 +4989,8 @@ func _open_relic_modal(options: Array) -> void:
 			syn_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			syn_l.clip_text = true
 			syn_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			syn_l.mouse_filter = Control.MOUSE_FILTER_PASS
+			syn_l.tooltip_text = syn_txt
 			syn_l.add_theme_font_size_override("font_size", 11)
 			syn_l.add_theme_color_override("font_color", Color(0.76, 0.34, 0.08) if syn_warn else (Color(1.0, 0.84, 0.42) if is_ab else INK_GREEN))
 			cvb.add_child(syn_l)
@@ -4970,6 +5025,7 @@ func _open_relic_modal(options: Array) -> void:
 		var rb: Button = _make_btn(btn_txt, Vector2(160.0, 48.0 if compact_rel else 50.0), btn_col, 12 if compact_rel else 15)
 		rb.clip_text = true
 		rb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		rb.tooltip_text = btn_txt
 		rb.pressed.connect(func () -> void:
 			AudioManager.play_sfx("bond" if is_ab else "upgrade")
 			_clear_modals()
@@ -5026,7 +5082,7 @@ func _open_pause_modal(animate: bool = true) -> void:
 	var ch_title: String = I18n.pick(GameData.CHAPTERS[c_tier], "name")
 	var run_asc: int = arena.ascension_lv if arena != null else GameData.selected_ascension
 	if run_asc > 0:
-		ch_title += "  ·  ❂ " + I18n.tf("asc_tier_fmt", [run_asc, run_asc * 18])
+		ch_title += "  ·  ❂ " + I18n.tf("asc_tier_fmt", [run_asc, _asc_reward_pct(run_asc)])
 
 	var ch_lbl: Label = Label.new()
 	ch_lbl.text = ch_title
@@ -5133,6 +5189,7 @@ func _open_pause_modal(animate: bool = true) -> void:
 	bgm_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bgm_b.clip_text = true
 	bgm_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	bgm_b.tooltip_text = I18n.t("pause_bgm_tip")
 	bgm_b.pressed.connect(func () -> void:
 		_pause_scroll_y = p_sc.scroll_vertical
 		AudioManager.set_bgm_enabled(not AudioManager.bgm_enabled)
@@ -5146,6 +5203,7 @@ func _open_pause_modal(animate: bool = true) -> void:
 	sfx_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sfx_b.clip_text = true
 	sfx_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sfx_b.tooltip_text = I18n.t("pause_sfx_tip")
 	sfx_b.pressed.connect(func () -> void:
 		_pause_scroll_y = p_sc.scroll_vertical
 		AudioManager.set_sfx_enabled(not AudioManager.sfx_enabled)
@@ -5189,6 +5247,8 @@ func _open_pause_modal(animate: bool = true) -> void:
 			Vector2(220.0, 48.0), Color(0.25, 0.42, 0.63), 14)
 		quality_b.name = "BiomeQuality"
 		quality_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		quality_b.clip_text = true
+		quality_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		quality_b.tooltip_text = I18n.t("field_fx_hint")
 		quality_b.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click", -4.0)
@@ -5442,7 +5502,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	if s_asc > 0 or s_mut > 0:
 		var mod_parts: PackedStringArray = PackedStringArray()
 		if s_asc > 0:
-			mod_parts.append(I18n.tf("settle_mod_asc_fmt", [s_asc, s_asc * 18]))
+			mod_parts.append(I18n.tf("settle_mod_asc_fmt", [s_asc, _asc_reward_pct(s_asc)]))
 		if s_mut > 0:
 			mod_parts.append(I18n.tf("settle_mod_mut_fmt", [s_mut, int(summary.get("souls_mul_pct", 0)), int(summary.get("dust_mul_pct", 0))]))
 		var mod_pill: PanelContainer = PanelContainer.new()
@@ -8101,6 +8161,9 @@ func _open_carnival_modal(animate: bool = true) -> void:
 		dl.text = I18n.t("carnival_day7_title") if is_grand else I18n.tf("carnival_day_fmt", [d])
 		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		dl.clip_text = true
+		dl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		dl.mouse_filter = Control.MOUSE_FILTER_PASS
+		dl.tooltip_text = dl.text
 		_style_outlined_label(dl, 13, GOLD_TEXT if (is_grand or avail) else CREAM_TEXT, 3)
 		day_pill.add_child(dl)
 
@@ -8155,6 +8218,9 @@ func _open_carnival_modal(animate: bool = true) -> void:
 			g_tag.text = I18n.t("carnival_legend_gem" if is_grand else "carnival_epic_gem")
 			g_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			g_tag.clip_text = true
+			g_tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			g_tag.mouse_filter = Control.MOUSE_FILTER_PASS
+			g_tag.tooltip_text = g_tag.text
 			g_tag.add_theme_font_size_override("font_size", 12)
 			g_tag.add_theme_color_override("font_color", INK_RED if is_grand else INK_PURPLE)
 			rw_vb.add_child(g_tag)
@@ -8168,7 +8234,11 @@ func _open_carnival_modal(animate: bool = true) -> void:
 		else:
 			var btn_txt: String = I18n.t("claim") if avail else I18n.t("carnival_upcoming")
 			var db: Button = _make_btn(btn_txt, Vector2(84.0, 48.0), Color(0.22, 0.58, 0.28) if avail else Color(0.36, 0.24, 0.14), 13)
+			db.clip_text = true
+			db.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			db.disabled = not avail
+			if db.disabled:
+				db.tooltip_text = I18n.tf("carnival_unlock_day_tip_fmt", [d, GameData.carnival_day])
 			db.pressed.connect(func () -> void:
 				var res_c: Dictionary = GameData.claim_carnival_today()
 				if not res_c.is_empty():
@@ -8211,11 +8281,11 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		var s_pct: int = (35 if GameData.active_mutators.has("greed_rush") else 0) + (35 if GameData.active_mutators.has("ironclad") else 0) + (40 if GameData.active_mutators.has("frenzy_loop") else 0)
 		if s_pct > 0:
 			b_parts.append(I18n.tf("mut_bonus_souls_fmt", [s_pct]))
-		var d_pct: int = (15 if GameData.active_mutators.has("greed_rush") else 0) + (35 if GameData.active_mutators.has("ironclad") else 0) + (20 if GameData.active_mutators.has("frenzy_loop") else 0)
+		var d_pct: int = (25 if GameData.active_mutators.has("greed_rush") else 0) + (25 if GameData.active_mutators.has("ironclad") else 0) + (35 if GameData.active_mutators.has("frenzy_loop") else 0)
 		if d_pct > 0:
 			b_parts.append(I18n.tf("mut_bonus_dust_keys_fmt", [d_pct]))
 		var bonus_l: Label = Label.new()
-		var m_asc_m: float = 1.0 + float(GameData.selected_ascension) * 0.18
+		var m_asc_m: float = 1.0 + float(_asc_reward_pct(GameData.selected_ascension)) / 100.0
 		var m_s_m: float = 1.0 + float(s_pct) / 100.0
 		var m_d_m: float = 1.0 + float(d_pct) / 100.0
 		bonus_l.text = I18n.tf("mutator_active_bonuses_fmt", [GameData.active_mutators.size(), "  ·  ".join(b_parts)]) + "  |  " + I18n.tf("lobby_reward_mult_tip_fmt", [m_asc_m * m_s_m, m_asc_m * m_d_m])

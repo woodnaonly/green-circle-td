@@ -142,7 +142,7 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			var seed_a := float(i) * 2.39996
 			var spd_mul: float = 1.24 if near_plane else 0.78
 			var cycle := fposmod(elapsed * (0.085 + 0.011 * (i % 4)) * spd_mul + i * 0.618, 1.0)
-			var drift := sin(seed_a + cycle * TAU * 1.2) * (1.0 + 0.42 * _tension)
+			var drift := sin(seed_a + cycle * TAU * 1.2) * (1.0 + 0.42 * _tension + 0.28 * _boss_focus)
 			var s_pk: float = 1.14 if near_plane else 0.86
 			var p := Vector2(view.position.x + fposmod(float(i * 421) - view.position.x * s_pk + cycle * (112.0 if near_plane else 72.0) + drift * (24.0 if near_plane else 15.0), span_w),
 				view.position.y + fposmod(float(i * 193) - view.position.y * s_pk + cycle * span_h, span_h))
@@ -150,6 +150,8 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				continue
 			var fade := smoothstep(0.0, 0.18, minf(cycle, 1.0 - cycle))
 			var r := (2.6 + float(i % 3) * 0.8) if near_plane else (1.5 + float(i % 2) * 0.55)
+			if quality == 2 and near_plane:
+				surface.draw_circle(p + Vector2(5.0, 11.0), r * 0.92, Color(0.08, 0.18, 0.30, 0.13 * fade))
 			surface.draw_circle(p, r, Color(0.86, 0.96, 1.0, (0.60 if near_plane else 0.36) * fade))
 			if quality == 2 and near_plane and (i % 4 == 0):
 				var sr := r * 1.65
@@ -177,13 +179,14 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				var ap: Vector2 = Vector2(ax, ay)
 				if not reach.has_point(ap):
 					continue
-				var af: float = smoothstep(0.0, 0.28, minf(ac, 1.0 - ac)) * (0.58 + 0.42 * sin(elapsed * 2.8 + float(ai) * 2.1))
-				var ar: float = 3.2 + float(ai % 2) * 1.3
+				var af: float = smoothstep(0.0, 0.28, minf(ac, 1.0 - ac)) * (0.58 + 0.42 * sin(elapsed * (2.8 + 0.9 * _boss_focus) + float(ai) * 2.1))
+				var ar: float = (3.2 + float(ai % 2) * 1.3) * (1.0 + 0.18 * _boss_focus)
 				_snow_glint[0] = ap + Vector2(0.0, -ar)
 				_snow_glint[1] = ap + Vector2(ar * 0.65, 0.0)
 				_snow_glint[2] = ap + Vector2(0.0, ar)
 				_snow_glint[3] = ap + Vector2(-ar * 0.65, 0.0)
-				var aur_c: Color = Color(0.46, 0.96, 0.88, 0.24 * af) if (ai % 2 == 0) else Color(0.62, 0.88, 1.0, 0.22 * af)
+				var a_boost: float = 1.0 + 0.45 * _boss_focus
+				var aur_c: Color = Color(0.46, 0.96, 0.88, minf(0.52, 0.24 * af * a_boost)) if (ai % 2 == 0) else Color(0.62, 0.88, 1.0, minf(0.48, 0.22 * af * a_boost))
 				surface.draw_colored_polygon(_snow_glint, aur_c)
 	else:
 		for i in (16 if quality == 2 else 7):

@@ -3,18 +3,18 @@ extends Node
 signal gems_updated
 
 const BONUS_CAPS: Dictionary = {
-	"frost_freeze": 0.38,
-	"cannon_stun": 0.35,
+	"frost_freeze": 0.42,
+	"cannon_stun": 0.38,
 	"frost_slow": 0.36,
 	"bounty_pct": 0.45,
 	"crit_rate": 0.45,
 	"range_pct": 0.35,
 	"armor_pen": 24.0,
-	"lightning_chain": 9.0,
-	"archer_crit": 0.48,
-	"archer_multishot": 0.58,
-	"cannon_splash": 0.50,
-	"poison_dot": 0.84
+	"lightning_chain": 10.0,
+	"archer_crit": 0.54,
+	"archer_multishot": 0.64,
+	"cannon_splash": 0.56,
+	"poison_dot": 0.88
 }
 
 const TOWER_ORDER: Array[String] = ["archer", "frost", "poison", "cannon", "lightning", "aura"]
@@ -43,7 +43,7 @@ const AFFIX_WEIGHTS: Dictionary = {
 	"poison_dmg": 0.92,
 	"cannon_dmg": 0.92,
 	"lightning_dmg": 0.92,
-	"aura_range": 0.86
+	"aura_range": 0.92
 }
 
 func _affix_weight(af_id: String, crit_rate_sum: float = 0.0) -> float:
