@@ -8067,7 +8067,12 @@ func _draw() -> void:
 			continue
 		var cur_rg: float = lerpf(max_rg * 0.35, max_rg, 1.0 - alpha_g)
 		var cur_ryg: float = cur_rg * PERSP_Y
-		_draw_world_ellipse(r_center_g, cur_rg, cur_ryg, Color(base_cg.r, base_cg.g, base_cg.b, 0.16 * alpha_g))
+		_draw_world_ellipse(r_center_g, cur_rg * 1.12, cur_ryg * 1.12, Color(base_cg.r, base_cg.g, base_cg.b, 0.10 * alpha_g))
+		_draw_world_ellipse(r_center_g, cur_rg, cur_ryg, Color(base_cg.r, base_cg.g, base_cg.b, 0.18 * alpha_g))
+		if alpha_g > 0.55:
+			var fl_k: float = (alpha_g - 0.55) / 0.45
+			_draw_world_ellipse(r_center_g, cur_rg * 0.42, cur_ryg * 0.42, Color(1.0, 0.98, 0.90, 0.28 * fl_k))
+		_draw_world_ellipse_arc(r_center_g, cur_rg, cur_ryg, Color(base_cg.r, base_cg.g, base_cg.b, 0.28 * alpha_g), 6.2, 44)
 		_draw_world_ellipse_arc(r_center_g, cur_rg, cur_ryg, c_fadeg, 2.8, 44)
 		if max_rg >= 130.0:
 			_draw_world_ellipse_arc(r_center_g, cur_rg * 0.66, cur_ryg * 0.66, Color(base_cg.r, base_cg.g, base_cg.b, 0.55 * alpha_g), 1.8, 32)
@@ -8762,11 +8767,14 @@ func _draw() -> void:
 			_draw_world_diamond(am_head, 3.6, Color(1.0, 0.96, 0.72), Color(0.20, 0.86, 1.0, 0.80), 0.9, -_pulse_t * 7.5)
 		else:
 			_draw_world_ellipse(ppos_s + Vector2(0.0, 12.0), 5.5, 5.5 * PERSP_Y, Color(0.08, 0.05, 0.09, 0.24))
-			draw_line(prev_s, ppos_s, Color(0.12, 0.06, 0.04, 0.48), 7.2)
-			draw_line(prev_s, ppos_s, Color(pcol.r, pcol.g, pcol.b, 0.72), 4.6)
-			draw_circle(ppos_s, 7.6, Color(pcol.r, pcol.g, pcol.b, 0.28))
-			_draw_world_diamond(ppos_s, 6.0, pcol.lightened(0.24), Color(0.14, 0.07, 0.03, 0.90), 1.3, _pulse_t * 6.0)
-			draw_circle(ppos_s, 2.4, Color(1.0, 0.99, 0.90))
+			draw_line(prev_s, ppos_s, Color(pcol.r, pcol.g, pcol.b, 0.22), 11.0, true)
+			draw_line(prev_s, ppos_s, Color(0.12, 0.06, 0.04, 0.48), 7.2, true)
+			draw_line(prev_s, ppos_s, Color(pcol.r, pcol.g, pcol.b, 0.80), 4.6, true)
+			draw_line(prev_s.lerp(ppos_s, 0.38), ppos_s, Color(1.0, 0.98, 0.90, 0.86), 2.0, true)
+			draw_circle(ppos_s, 11.4, Color(pcol.r, pcol.g, pcol.b, 0.14))
+			draw_circle(ppos_s, 7.6, Color(pcol.r, pcol.g, pcol.b, 0.30))
+			_draw_world_diamond(ppos_s, 6.2, pcol.lightened(0.26), Color(0.14, 0.07, 0.03, 0.90), 1.3, _pulse_t * 6.0)
+			draw_circle(ppos_s, 2.6, Color(1.0, 0.99, 0.92))
 
 	for pt in particles:
 		var pk: String = str(pt.get("kind", "ring"))
@@ -8778,9 +8786,13 @@ func _draw() -> void:
 			var bb: Vector2 = pt["b"]
 			var bw_l: float = float(pt.get("w", 3.0))
 			var b_st: int = int(pt.get("style", 0))
-			draw_line(ba, bb, Color(0.12, 0.06, 0.04, 0.52 * alpha), bw_l + 4.2)
-			draw_line(ba, bb, c_fade, bw_l + 2.0)
-			draw_line(ba, bb, Color(1.0, 1.0, 1.0, 0.82 * alpha), bw_l * 0.5)
+			draw_line(ba, bb, Color(base_c.r, base_c.g, base_c.b, 0.22 * alpha), bw_l + 9.2, true)
+			draw_line(ba, bb, Color(0.12, 0.06, 0.04, 0.52 * alpha), bw_l + 4.2, true)
+			draw_line(ba, bb, c_fade, bw_l + 2.2, true)
+			draw_line(ba, bb, Color(1.0, 1.0, 1.0, 0.88 * alpha), bw_l * 0.55, true)
+			draw_circle(ba, (bw_l + 4.0) * alpha, Color(base_c.r, base_c.g, base_c.b, 0.28 * alpha))
+			draw_circle(bb, (bw_l + 7.5) * alpha, Color(base_c.r, base_c.g, base_c.b, 0.30 * alpha))
+			draw_circle(bb, (bw_l + 2.4) * alpha, Color(1.0, 0.99, 0.92, 0.84 * alpha))
 			if b_st == 1:
 				var b_diff: Vector2 = bb - ba
 				var b_perp: Vector2 = Vector2(-b_diff.y, b_diff.x).normalized()
@@ -8813,12 +8825,16 @@ func _draw() -> void:
 		elif pk == "bolt":
 			var w_pts: PackedVector2Array = pt["pts"]
 			if w_pts.size() >= 2:
+				draw_polyline(w_pts, Color(base_c.r, base_c.g, base_c.b, 0.24 * alpha), 9.4)
 				draw_polyline(w_pts, Color(0.08, 0.12, 0.22, 0.58 * alpha), 5.6)
 				draw_polyline(w_pts, c_fade, 3.6)
-				draw_polyline(w_pts, Color(1.0, 1.0, 1.0, 0.88 * alpha), 1.5)
+				draw_polyline(w_pts, Color(1.0, 1.0, 1.0, 0.92 * alpha), 1.6)
 				if pt.has("fork_a") and pt.has("fork_b"):
-					draw_line(pt["fork_a"], pt["fork_b"], Color(base_c.r, base_c.g, base_c.b, 0.72 * alpha), 1.8, true)
-				_draw_world_diamond(w_pts[w_pts.size() - 1], 3.8 * alpha + 1.2, Color(1.0, 1.0, 0.94, alpha), Color(base_c.r, base_c.g, base_c.b, 0.85 * alpha), 1.0)
+					draw_line(pt["fork_a"], pt["fork_b"], Color(base_c.r, base_c.g, base_c.b, 0.30 * alpha), 4.8, true)
+					draw_line(pt["fork_a"], pt["fork_b"], Color(base_c.r, base_c.g, base_c.b, 0.80 * alpha), 1.8, true)
+				var bolt_end: Vector2 = w_pts[w_pts.size() - 1]
+				draw_circle(bolt_end, 10.5 * alpha + 2.0, Color(base_c.r, base_c.g, base_c.b, 0.26 * alpha))
+				_draw_world_diamond(bolt_end, 4.4 * alpha + 1.4, Color(1.0, 1.0, 0.94, alpha), Color(base_c.r, base_c.g, base_c.b, 0.88 * alpha), 1.0)
 		elif pk == "sparkle":
 			var sp_p: Vector2 = pt["pos"]
 			var sp_r: float = float(pt.get("r", 3.6)) * (0.55 + 0.45 * alpha)
