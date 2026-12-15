@@ -46,7 +46,8 @@ void fragment() {
 			float ash_veil = smoothstep(0.22, 0.88, sin(dot(place, vec2(0.0072, 0.0054)) - elapsed * 0.28) * 0.6 + sin(dot(place, vec2(-0.0051, 0.0086)) + elapsed * 0.19) * 0.4);
 			ink *= mix(1.0, 0.90, ash_veil * (1.0 - molten) * 0.72);
 			float rim_seam = molten * (1.0 - molten) * 4.0;
-			ink += vec3(0.42, 0.14, 0.06) * rim_seam * (0.28 + 0.22 * pulse) * lava_boost;
+			float rim_glint = pow(0.5 + 0.5 * sin(dot(place, vec2(0.044, -0.052)) + elapsed * 2.6 + ripple), 3.0);
+			ink += (vec3(0.42, 0.14, 0.06) * (0.28 + 0.22 * pulse) + vec3(1.0, 0.72, 0.28) * rim_glint * 0.24) * rim_seam * lava_boost;
 			// World-anchored warm reliquary hearth-pools on cooled obsidian plates
 			float hearth_a = sin(dot(place, vec2(0.011, 0.016)) - elapsed * 0.42);
 			float hearth_b = sin(dot(place, vec2(-0.014, 0.009)) + elapsed * 0.31);

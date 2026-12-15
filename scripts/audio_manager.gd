@@ -154,16 +154,27 @@ func play_boss_interrupt_sfx() -> void:
 	play_sfx("thunder", -6.5, 1.32)
 	vibrate(35)
 
-func play_star_break_sfx(new_star: int, is_batch: bool = false) -> void:
-	var clamped_star: int = clampi(new_star, 1, 15)
-	var pitch: float = clampf(0.94 + float(clamped_star - 1) * 0.034, 0.94, 1.42)
-	play_sfx("bond", -2.8 if is_batch else -3.5, pitch)
-	play_sfx("upgrade", -5.0, clampf(pitch + 0.08, 1.02, 1.48))
-	if clamped_star % 5 == 0:
-		play_sfx("gacha_legend", -4.8, clampf(1.02 + 0.04 * float(clamped_star / 5), 1.02, 1.20))
-		vibrate(42)
+func play_star_break_sfx(new_star: int, is_batch: bool = false, hit_milestone: bool = false) -> void:
+	var clamped_star: int = clampi(new_star, 1, 25)
+	var pitch: float = clampf(0.94 + float(clamped_star - 1) * 0.022, 0.94, 1.47)
+	play_sfx("bond", -2.6 if is_batch else -3.4, pitch)
+	play_sfx("upgrade", -4.8, clampf(pitch + 0.08, 1.02, 1.52))
+	if hit_milestone or clamped_star % 5 == 0:
+		play_sfx("gacha_legend", -4.4 if clamped_star >= 20 else -4.8, clampf(1.00 + 0.045 * float(clamped_star / 5), 1.02, 1.24))
+		vibrate(46 if clamped_star >= 20 else 40)
 	else:
 		vibrate(32 if is_batch else 20)
+
+func play_branch_choice_sfx(tower_id: String) -> void:
+	var accent_key: String = tower_id if SFX_PATHS.has(tower_id) else "upgrade"
+	play_sfx("bond", -2.8, 1.10)
+	play_sfx(accent_key, -4.6, 1.16)
+	vibrate(24)
+
+func play_frost_ward_cast_sfx() -> void:
+	play_sfx("frost", -2.8, 1.16)
+	play_sfx("bond", -5.2, 1.26)
+	vibrate(22)
 
 func play_mythic_ascension_sfx() -> void:
 	play_sfx("gacha_legend", -4.2, 1.06)

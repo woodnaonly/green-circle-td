@@ -4244,12 +4244,12 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 				"multishot": [["×3 Volley", "×3齐射", "×3齊射", Color(0.18, 0.54, 0.28)], ["Swarm", "群怪清线", "群怪清線", Color(0.56, 0.36, 0.10)]],
 				"ice_lance": [["×2.45 Shatter", "×2.45碎冰", "×2.45碎冰", Color(0.14, 0.48, 0.76)], ["+5 Pen·Burst", "+5破甲·爆发", "+5破甲·爆發", Color(0.46, 0.22, 0.68)]],
 				"blizzard_spire": [["Wide AoE", "大范围AoE", "大範圍AoE", Color(0.14, 0.48, 0.76)], ["Heavy Slow", "强力群控", "強力群控", Color(0.18, 0.54, 0.44)]],
-				"venom_lord": [["-15 Armor", "-15破甲", "-15破甲", Color(0.32, 0.56, 0.14)], ["Anti-Heal", "14s禁疗", "14s禁療", Color(0.66, 0.18, 0.24)]],
+				"venom_lord": [["-18 Armor", "-18破甲", "-18破甲", Color(0.32, 0.56, 0.14)], ["Anti-Heal", "14s禁疗", "14s禁療", Color(0.66, 0.18, 0.24)]],
 				"plague_cloud": [["Contagion", "死后蔓延", "死後蔓延", Color(0.32, 0.56, 0.14)], ["AoE DoT", "群体毒雾", "群體毒霧", Color(0.46, 0.22, 0.68)]],
-				"siege_breaker": [["+60% DMG·Pen", "+60%伤·破甲", "+60%傷·破甲", Color(0.68, 0.28, 0.12)], ["28% Stun", "28%眩晕", "28%眩暈", Color(0.58, 0.40, 0.10)]],
+				"siege_breaker": [["+105% DMG·+7Pen", "+105%伤·+7穿", "+105%傷·+7穿", Color(0.68, 0.28, 0.12)], ["28% Stun", "28%眩晕", "28%眩暈", Color(0.58, 0.40, 0.10)]],
 				"cluster_bomb": [["+35% Splash", "超大溅射", "超大濺射", Color(0.68, 0.28, 0.12)], ["Hits Air", "对空集束", "對空集束", Color(0.18, 0.46, 0.72)]],
 				"chain_storm": [["6 Chains", "6段连锁", "6段連鎖", Color(0.24, 0.42, 0.78)], ["Shock +20%", "感电+20%", "感電+20%", Color(0.58, 0.40, 0.10)]],
-				"thunder_orb": [["+32% SPD", "+32%攻速", "+32%攻速", Color(0.24, 0.42, 0.78)], ["Boss/Air", "双劈Boss/空", "雙劈Boss/空", Color(0.66, 0.22, 0.18)]],
+				"thunder_orb": [["+22% SPD", "+22%攻速", "+22%攻速", Color(0.24, 0.42, 0.78)], ["Boss/Air", "双劈Boss/空", "雙劈Boss/空", Color(0.66, 0.22, 0.18)]],
 				"war_drum": [["+34% DMG", "+34%伤害", "+34%傷害", Color(0.72, 0.24, 0.16)], ["+26% SPD", "+26%攻速", "+26%攻速", Color(0.62, 0.40, 0.10)]],
 				"gold_totem": [["+24% Gold", "+24%赏金", "+24%賞金", Color(0.62, 0.42, 0.08)], ["+12% Crit", "+12%暴击", "+12%暴擊", Color(0.18, 0.54, 0.28)]]
 			}
@@ -4722,7 +4722,7 @@ func _open_relic_modal(options: Array) -> void:
 		if is_ab:
 			var cur_st: int = int(arena.relics_owned.get(rid_tag, 0))
 			if rid_tag == "abyss_starforge":
-				syn_txt = I18n.tf("relic_starforge_syn_fmt", [arena.hammers])
+				syn_txt = I18n.tf("relic_starforge_syn_fmt", [cur_st, cur_st + 1, arena.hammers])
 			else:
 				syn_txt = I18n.tf("relic_stack_next_fmt", [cur_st, cur_st + 1])
 		elif rid_tag == "goblin_ledger":
@@ -4841,8 +4841,9 @@ func _open_pause_modal(animate: bool = true) -> void:
 
 	var c_tier: int = clampi(arena.chapter_tier if arena != null else 0, 0, 2)
 	var ch_title: String = I18n.pick(GameData.CHAPTERS[c_tier], "name")
-	if GameData.selected_ascension > 0:
-		ch_title += "  ·  ❂ " + I18n.tf("asc_tier_fmt", [GameData.selected_ascension, GameData.selected_ascension * 18])
+	var run_asc: int = arena.ascension_lv if arena != null else GameData.selected_ascension
+	if run_asc > 0:
+		ch_title += "  ·  ❂ " + I18n.tf("asc_tier_fmt", [run_asc, run_asc * 18])
 
 	var ch_lbl: Label = Label.new()
 	ch_lbl.text = ch_title
@@ -4862,7 +4863,7 @@ func _open_pause_modal(animate: bool = true) -> void:
 
 	var zoom_pct: int = int(round((arena.cam_zoom if arena != null else 1.15) * 100.0))
 	var relic_cnt: int = _count_battle_relics()
-	var mut_cnt: int = GameData.active_mutators.size()
+	var mut_cnt: int = arena.run_mutators.size() if arena != null else GameData.active_mutators.size()
 
 	var info_grid: GridContainer = GridContainer.new()
 	info_grid.columns = 2
@@ -6100,7 +6101,7 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 			_style_outlined_label(prev_l, 11, prev_col, 2)
 			sel_info_vb.add_child(prev_l)
 
-		var anv_h: float = 34.0 if compact_gw else 48.0
+		var anv_h: float = 48.0
 		var anv_fs: int = 11 if compact_gw else 12
 		if is_eq:
 			var ueq_b: Button = _make_btn(I18n.t("unequip_btn"), Vector2(64.0 if compact_gw else 80.0, anv_h), Color(0.42, 0.28, 0.16), anv_fs)
@@ -6645,11 +6646,14 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		var scaled_dmg: int = int(round(float(hm["dmg"]) * star_mul))
 		var scaled_aps: float = (1.0 / maxf(0.1, float(hm["rate"]))) * (1.0 + float(star - 1) * 0.10)
 		var scaled_rng: int = int(round(float(hm["range"]) * (1.0 + float(star - 1) * 0.06)))
+		var nxt_dmg: int = int(round(float(hm["dmg"]) * (1.0 + float(star) * 0.22)))
+		var nxt_aps: float = (1.0 / maxf(0.1, float(hm["rate"]))) * (1.0 + float(star) * 0.10)
+		var nxt_rng: int = int(round(float(hm["range"]) * (1.0 + float(star) * 0.06)))
 
 		var stat_specs: Array = [
-			[I18n.t("hero_stat_atk"), str(scaled_dmg), clampf(float(scaled_dmg) / 115.0 * 100.0, 12.0, 100.0), Color(0.86, 0.28, 0.20)],
-			[I18n.t("hero_stat_spd"), "%.2f/s" % scaled_aps, clampf(scaled_aps / 3.2 * 100.0, 12.0, 100.0), Color(0.24, 0.68, 0.34)],
-			[I18n.t("hero_stat_rng"), str(scaled_rng), clampf(float(scaled_rng) / 310.0 * 100.0, 12.0, 100.0), Color(0.24, 0.56, 0.88)]
+			[I18n.t("hero_stat_atk"), ("%d→%d" % [scaled_dmg, nxt_dmg]) if star < 5 else str(scaled_dmg), clampf(float(scaled_dmg) / 115.0 * 100.0, 12.0, 100.0), Color(0.86, 0.28, 0.20)],
+			[I18n.t("hero_stat_spd"), ("%.2f→%.2f/s" % [scaled_aps, nxt_aps]) if star < 5 else ("%.2f/s" % scaled_aps), clampf(scaled_aps / 3.2 * 100.0, 12.0, 100.0), Color(0.24, 0.68, 0.34)],
+			[I18n.t("hero_stat_rng"), ("%d→%d" % [scaled_rng, nxt_rng]) if star < 5 else str(scaled_rng), clampf(float(scaled_rng) / 310.0 * 100.0, 12.0, 100.0), Color(0.24, 0.56, 0.88)]
 		]
 		var bars_vb: VBoxContainer = VBoxContainer.new()
 		bars_vb.add_theme_constant_override("separation", 4)
@@ -6878,8 +6882,8 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 			cur_sum_t = "+%d%% / +%d%%" % [lv * 9, lv * 2]
 			nxt_sum_t = "+%d%% / +%d%%" % [(lv + 1) * 9, (lv + 1) * 2]
 		else:
-			cur_sum_t = "+%d / +%.1f%%" % [lv * 2, float(lv) * 1.5]
-			nxt_sum_t = "+%d / +%.1f%%" % [(lv + 1) * 2, float(lv + 1) * 1.5]
+			cur_sum_t = "+%d / +%.1f%%" % [lv * 2, float(lv) * 2.5]
+			nxt_sum_t = "+%d / +%.1f%%" % [(lv + 1) * 2, float(lv + 1) * 2.5]
 		var t_cum: Label = Label.new()
 		t_cum.text = I18n.tf("talent_cumul_max_fmt", [cur_sum_t]) if is_max else I18n.tf("talent_cumul_fmt", [cur_sum_t, nxt_sum_t])
 		t_cum.clip_text = true

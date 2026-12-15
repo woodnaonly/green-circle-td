@@ -75,7 +75,7 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 		var p_k: float = 1.14 if near_p else 0.86
 		var seed_angle := float(i) * 2.39996
 		var cycle := fposmod(elapsed * (0.097 + 0.009 * (i % 4)) * (1.12 if near_p else 0.88) + i * 0.618, 1.0)
-		var sway := sin(seed_angle + cycle * TAU * 1.6)
+		var sway := sin(seed_angle + cycle * TAU * 1.6) * (1.0 + 0.30 * _tension)
 		var center := Vector2(
 			view.position.x + fposmod(float(i * 439) - view.position.x * p_k + 72.0 * cycle + 23.0 * sway, span_w),
 			view.position.y + fposmod(float(i * 169) - view.position.y * p_k + cycle * span_h * 0.72 + 6.0 * sway, span_h)
@@ -123,7 +123,7 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			var seed_a := float(i) * 2.39996
 			var spd_mul: float = 1.24 if near_plane else 0.78
 			var cycle := fposmod(elapsed * (0.085 + 0.011 * (i % 4)) * spd_mul + i * 0.618, 1.0)
-			var drift := sin(seed_a + cycle * TAU * 1.2)
+			var drift := sin(seed_a + cycle * TAU * 1.2) * (1.0 + 0.42 * _tension)
 			var s_pk: float = 1.14 if near_plane else 0.86
 			var p := Vector2(view.position.x + fposmod(float(i * 421) - view.position.x * s_pk + cycle * (112.0 if near_plane else 72.0) + drift * (24.0 if near_plane else 15.0), span_w),
 				view.position.y + fposmod(float(i * 193) - view.position.y * s_pk + cycle * span_h, span_h))
@@ -157,7 +157,7 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			var e_pk: float = 1.14 if e_near else 0.86
 			var seed_a := float(i) * 2.39996
 			var cycle := fposmod(elapsed * (0.14 + 0.018 * (i % 4)) * (1.18 if e_near else 0.82) + i * 0.618, 1.0)
-			var sway := sin(seed_a + cycle * TAU * 1.8)
+			var sway := sin(seed_a + cycle * TAU * 1.8) * (1.0 + 0.38 * _tension)
 			var p := Vector2(view.position.x + fposmod(float(i * 389) - view.position.x * e_pk + sway * (22.0 if e_near else 13.0), span_w),
 				view.position.y + span_h - fposmod(float(i * 173) + view.position.y * e_pk + cycle * span_h * 0.9, span_h))
 			if not reach.has_point(p):

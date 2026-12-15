@@ -324,7 +324,7 @@ const TALENTS: Array[Dictionary] = [
 	{"id": "atk_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "火力专精", "name_tw": "火力專精", "name_en": "Firepower Mastery", "desc": "每级全塔伤害 +7.5% 且护甲穿透 +0.4", "desc_tw": "每級全塔傷害 +7.5% 且護甲穿透 +0.4", "desc_en": "+7.5% Tower DMG & +0.4 Pierce/lv"},
 	{"id": "econ_mastery", "max": 10, "base_cost": 16, "step_cost": 10, "name": "黄金储备", "name_tw": "黃金儲備", "name_en": "War Chest", "desc": "每级开局金币 +25G、利息上限 +6G 且击杀赏金 +1.5%", "desc_tw": "每級開局金幣 +25G、利息上限 +6G 且擊殺賞金 +1.5%", "desc_en": "+25 Start Gold, +6 Interest Cap & +1.5% Kill Bounty/lv"},
 	{"id": "mythic_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "神话共鸣", "name_tw": "神話共鳴", "name_en": "Mythic Resonance", "desc": "每级神话神塔伤害 +9% 且暴击 +2%", "desc_tw": "每級神話神塔傷害 +9% 且暴擊 +2%", "desc_en": "+9% Mythic DMG & +2% Crit/lv"},
-	{"id": "cap_mastery", "max": 8, "base_cost": 12, "step_cost": 8, "name": "环阵扩容", "name_tw": "環陣擴容", "name_en": "Ring Capacity", "desc": "每级怪物上限 +2 且全塔攻速 +1.5%", "desc_tw": "每級怪物上限 +2 且全塔攻速 +1.5%", "desc_en": "+2 Monster Cap & +1.5% Tower SPD/lv"}
+	{"id": "cap_mastery", "max": 8, "base_cost": 12, "step_cost": 8, "name": "环阵扩容", "name_tw": "環陣擴容", "name_en": "Ring Capacity", "desc": "每级怪物上限 +2 且全塔攻速 +2.5%", "desc_tw": "每級怪物上限 +2 且全塔攻速 +2.5%", "desc_en": "+2 Monster Cap & +2.5% Tower SPD/lv"}
 ]
 
 const ACHIEVEMENTS: Array[Dictionary] = [
