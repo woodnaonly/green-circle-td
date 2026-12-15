@@ -5,7 +5,7 @@ signal gems_updated
 const BONUS_CAPS: Dictionary = {
 	"frost_freeze": 0.42,
 	"cannon_stun": 0.38,
-	"frost_slow": 0.36,
+	"frost_slow": 0.44,
 	"bounty_pct": 0.45,
 	"crit_rate": 0.45,
 	"range_pct": 0.35,
@@ -208,7 +208,7 @@ func open_chest(is_gold: bool, count: int = 1) -> Array[Dictionary]:
 				r = 2
 			else:
 				r = 3
-		results.append(roll_gem(r, "", false))
+		results.append(roll_gem(r, "", false, is_gold))
 	if not results.is_empty():
 		gems_updated.emit()
 	GameData.save_data()

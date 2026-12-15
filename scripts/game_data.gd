@@ -117,7 +117,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_archer.png",
 		"turret": "res://assets/sprites/towers/turret_archer.png",
 		"branches": [
-			{"id": "sniper", "name": "鹰眼狙击", "name_tw": "鷹眼狙擊", "name_en": "Deadeye Sniper", "desc": "射程+35%，必中无视闪避，高暴击与+12护甲穿透", "desc_tw": "射程+35%，必中無視閃避，高暴擊與+12護甲穿透", "desc_en": "+35% Range, True-Sight (undodgeable), high Crit & +12 Pierce"},
+			{"id": "sniper", "name": "鹰眼狙击", "name_tw": "鷹眼狙擊", "name_en": "Deadeye Sniper", "desc": "射程+35%、攻速+10%，必中无视闪避，高暴击+12穿透，首领/精英2.45倍", "desc_tw": "射程+35%、攻速+10%，必中無視閃避，高暴擊+12穿透，首領/精英2.45倍", "desc_en": "+35% Range, +10% SPD, True-Sight, +12 Pierce & 1.95x/2.45x Boss"},
 			{"id": "multishot", "name": "疾风连弩", "name_tw": "疾風連弩", "name_en": "Gale Multishot", "desc": "攻速+16%、+6穿透，齐射3支箭矢（单目标1.55倍聚焦）", "desc_tw": "攻速+16%、+6穿透，齊射3支箭矢（單目標1.55倍聚焦）", "desc_en": "+16% SPD, +6 Pierce, 3-arrow volley (1.55x solo focus)"}
 		]
 	},
@@ -223,12 +223,12 @@ const MYTHIC_TOWERS: Dictionary = {
 	"cryo_fortress": {
 		"p1": "cannon", "p2": "frost", "cost": 880,
 		"name": "极寒冰爆要塞", "name_tw": "極寒冰爆要塞", "name_en": "Absolute Zero Fortress",
-		"dmg": 460.0, "rate": 0.72, "range": 290.0,
+		"dmg": 505.0, "rate": 0.72, "range": 290.0,
 		"color": Color(0.45, 0.84, 0.98),
 		"sprite": "res://assets/sprites/towers/tower_cryo_fortress.png",
-		"desc": "重炮+寒冰合体：绝对零度重炮+10穿透，范围冰封、破甲与1.75倍冰冻碎冰",
-		"desc_tw": "重砲+寒冰合體：絕對零度重砲+10穿透，範圍冰封、破甲與1.75倍冰凍碎冰",
-		"desc_en": "Cannon+Frost: +10 Pierce subzero blast freezing & shredding for 1.75x frozen shatter"
+		"desc": "重炮+寒冰合体：绝对零度重炮+10穿透，范围冰封、破甲与1.85倍冰冻碎冰",
+		"desc_tw": "重砲+寒冰合體：絕對零度重砲+10穿透，範圍冰封、破甲與1.85倍冰凍碎冰",
+		"desc_en": "Cannon+Frost: +10 Pierce subzero blast freezing & shredding for 1.85x frozen shatter"
 	},
 	"wither_altar": {
 		"p1": "poison", "p2": "aura", "cost": 880,

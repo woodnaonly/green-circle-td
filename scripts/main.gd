@@ -1782,6 +1782,8 @@ func _rebuild_lobby_ui() -> void:
 	ch_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ch_title.clip_text = true
 	ch_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ch_title.mouse_filter = Control.MOUSE_FILTER_PASS
+	ch_title.tooltip_text = ch_title.text
 	ch_title.add_theme_font_size_override("font_size", 17)
 	ch_title.add_theme_color_override("font_color", INK_DARK)
 	ch_hdr.add_child(ch_title)
@@ -1816,6 +1818,8 @@ func _rebuild_lobby_ui() -> void:
 	cp_tag.text = "%s %d (%s)%s" % [I18n.t("rec_cp"), rec_cp_l, I18n.t("lobby_cp_ready" if cp_ready else "lobby_cp_warn"), bw_sfx]
 	cp_tag.clip_text = true
 	cp_tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	cp_tag.mouse_filter = Control.MOUSE_FILTER_PASS
+	cp_tag.tooltip_text = cp_tag.text
 	cp_tag.add_theme_font_size_override("font_size", 12)
 	cp_tag.add_theme_color_override("font_color", INK_GREEN if cp_ready else Color(0.76, 0.34, 0.08))
 	lvb.add_child(cp_tag)
@@ -1945,6 +1949,12 @@ func _rebuild_lobby_ui() -> void:
 		res_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		res_btn.clip_text = true
 		res_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var ck_preview: Dictionary = GameData.load_battle_checkpoint()
+		if not ck_preview.is_empty():
+			var ck_tier: int = clampi(int(ck_preview.get("chapter_tier", 0)), 0, GameData.CHAPTERS.size() - 1)
+			res_btn.tooltip_text = I18n.tf("resume_checkpoint_tip_fmt", [I18n.pick(GameData.CHAPTERS[ck_tier], "name"), int(ck_preview.get("wave", 1))])
+		else:
+			res_btn.tooltip_text = res_btn.text
 		res_btn.pressed.connect(func () -> void:
 			AudioManager.play_sfx("click", -4.0)
 			var st: Dictionary = GameData.load_battle_checkpoint()
@@ -2177,12 +2187,16 @@ func _rebuild_battle_hud() -> void:
 	hud_status_pill.add_child(st_vb)
 
 	hud_aura_lbl = Label.new()
+	hud_aura_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+	hud_aura_lbl.tooltip_text = I18n.t("hud_aura_tip")
 	hud_aura_lbl.add_theme_font_size_override("font_size", 12)
 	hud_aura_lbl.add_theme_color_override("font_color", Color(0.58, 0.34, 0.04))
 	hud_aura_lbl.visible = false
 	st_vb.add_child(hud_aura_lbl)
 
 	hud_overload_lbl = Label.new()
+	hud_overload_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+	hud_overload_lbl.tooltip_text = I18n.t("hud_overload_tip")
 	hud_overload_lbl.add_theme_font_size_override("font_size", 12)
 	hud_overload_lbl.add_theme_color_override("font_color", Color(0.08, 0.44, 0.62))
 	hud_overload_lbl.visible = false
@@ -2208,6 +2222,7 @@ func _rebuild_battle_hud() -> void:
 	hud_bonds_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hud_bonds_btn.focus_mode = Control.FOCUS_NONE
 	hud_bonds_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	hud_bonds_btn.tooltip_text = I18n.t("hud_bonds_tip")
 	hud_bonds_btn.add_theme_font_size_override("font_size", 11 if _st_compact else 12)
 	hud_bonds_btn.add_theme_color_override("font_color", Color(0.18, 0.44, 0.22))
 	hud_bonds_btn.add_theme_color_override("font_hover_color", Color(0.10, 0.34, 0.14))
@@ -2223,6 +2238,7 @@ func _rebuild_battle_hud() -> void:
 	hud_relics_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hud_relics_btn.focus_mode = Control.FOCUS_NONE
 	hud_relics_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	hud_relics_btn.tooltip_text = I18n.t("hud_relics_tip")
 	hud_relics_btn.add_theme_font_size_override("font_size", 11 if _st_compact else 12)
 	hud_relics_btn.add_theme_color_override("font_color", Color(0.58, 0.34, 0.06))
 	hud_relics_btn.add_theme_color_override("font_hover_color", Color(0.42, 0.22, 0.02))
@@ -3309,7 +3325,7 @@ func _refresh_live_counters() -> void:
 		if arena.gold != _last_hud_gold:
 			var econ_lv_t: int = GameData.get_talent_level("econ_mastery")
 			var gl_add_t: int = (25 + (maxi(0, arena.wave - 30) * 2 if arena.endless_mode else 0)) if arena.relics_owned.has("goblin_ledger") else 0
-			var end_m_t: float = (1.0 + float(maxi(0, arena.wave - 30)) * 0.08) if (arena.endless_mode and arena.wave > 30) else 1.0
+			var end_m_t: float = ((1.0 + float(maxi(0, arena.wave - 30)) * 0.08) * pow(1.03, float(maxi(0, arena.wave - 60)))) if (arena.endless_mode and arena.wave > 30) else 1.0
 			var cap_t: int = int(round(float(45 + econ_lv_t * 6 + gl_add_t) * end_m_t))
 			var br_m_t: float = end_m_t * (1.0 + float(econ_lv_t) * 0.04 + (0.25 if arena.relics_owned.has("goblin_ledger") else 0.0))
 			var t1_t: float = 200.0 * br_m_t
@@ -3697,9 +3713,11 @@ func _refresh_battle_hud() -> void:
 		hud_zoom_btn.text = "🔍\n%d%%" % int(round(arena.cam_zoom * 100.0))
 	if hud_auto_btn != null:
 		hud_auto_btn.text = I18n.t("auto_wave_short_on" if arena.auto_wave else "auto_wave_short_off")
+		hud_auto_btn.tooltip_text = "%s\n%s" % [I18n.t("auto_wave_on" if arena.auto_wave else "auto_wave_off"), I18n.t("auto_wave_btn_tip")]
 		_apply_toggle_pill_style(hud_auto_btn, arena.auto_wave)
 	if hud_auto_combat_btn != null:
 		hud_auto_combat_btn.text = I18n.t("auto_combat_short_on" if arena.auto_combat else "auto_combat_short_off")
+		hud_auto_combat_btn.tooltip_text = "%s\n%s" % [I18n.t("auto_combat_on" if arena.auto_combat else "auto_combat_off"), I18n.t("auto_combat_btn_tip")]
 		_apply_toggle_pill_style(hud_auto_combat_btn, arena.auto_combat)
 	if arena.active_anomaly != "":
 		var full_anom: String = I18n.t("anom_" + arena.active_anomaly)
@@ -3775,6 +3793,8 @@ func _rebuild_dps_bars() -> void:
 	hdr_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr_l.clip_text = true
 	hdr_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hdr_l.mouse_filter = Control.MOUSE_FILTER_PASS
+	hdr_l.tooltip_text = hdr_l.text
 	hdr_l.add_theme_font_size_override("font_size", 13)
 	hdr_l.add_theme_color_override("font_color", INK_DARK)
 	hdr_hb.add_child(hdr_l)
@@ -4439,7 +4459,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 
 			var br_id_p: String = str(bd["id"])
 			var trait_map: Dictionary = {
-				"sniper": [["+35% RNG·True", "+35%射程·必中", "+35%射程·必中", Color(0.18, 0.44, 0.72)], ["+22% Crit·+12Pen", "+22%暴·+12穿", "+22%暴·+12穿", Color(0.66, 0.24, 0.16)]],
+				"sniper": [["+35%RNG·+10%SPD", "+35%程·+10%速", "+35%程·+10%速", Color(0.18, 0.44, 0.72)], ["×2.45 Boss·+12Pen", "×2.45首领·+12穿", "×2.45首領·+12穿", Color(0.66, 0.24, 0.16)]],
 				"multishot": [["×3 Volley·+6Pen", "×3齐射·+6穿", "×3齊射·+6穿", Color(0.18, 0.54, 0.28)], ["×1.55 Solo", "×1.55单焦", "×1.55單焦", Color(0.56, 0.36, 0.10)]],
 				"ice_lance": [["×3.15/3.80 Shatter", "×3.15/3.80碎冰", "×3.15/3.80碎冰", Color(0.14, 0.48, 0.76)], ["+24%SPD·+10Pen", "+24%速·+10穿", "+24%速·+10穿", Color(0.46, 0.22, 0.68)]],
 				"blizzard_spire": [["+16%SPD·+6Pen", "+16%速·+6穿", "+16%速·+6穿", Color(0.14, 0.48, 0.76)], ["×1.55/1.85 Chill", "×1.55/1.85冰伤", "×1.55/1.85冰傷", Color(0.18, 0.54, 0.44)]],
@@ -5902,6 +5922,9 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 
 	var auto_b: Button = _make_btn(I18n.t("auto_equip"), Vector2(68.0 if compact_gw else 106.0, gw_btn_h), Color(0.20, 0.46, 0.74), gw_btn_fs)
 	auto_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	auto_b.clip_text = true
+	auto_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	auto_b.tooltip_text = I18n.t("gw_auto_equip_tip")
 	auto_b.pressed.connect(func () -> void:
 		var chg_n: int = GemSystem.auto_equip_best()
 		if chg_n > 0:
@@ -5930,6 +5953,7 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 	mrg_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mrg_b.clip_text = true
 	mrg_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mrg_b.tooltip_text = I18n.tf("gw_merge_ready_tip_fmt", [merge_ready]) if merge_ready > 0 else I18n.t("gw_merge_none_tip")
 	mrg_b.pressed.connect(func () -> void:
 		var merged_n: int = GemSystem.merge_three_in_one()
 		if merged_n > 0:
@@ -6063,6 +6087,9 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 	var sv_b: Button = _make_btn(I18n.t("open_silver"), Vector2(78.0 if compact_gw else 120.0, gw_btn_h), Color(0.22, 0.46, 0.72), gw_btn_fs, _get_tex("res://assets/ui/chest_silver.png"))
 	sv_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sv_b.disabled = GameData.silver_keys <= 0
+	sv_b.clip_text = true
+	sv_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sv_b.tooltip_text = I18n.tf("gw_chest_keys_tip_fmt", [sv_b.text, GameData.silver_keys, 1])
 	sv_b.pressed.connect(func () -> void:
 		if GameData.silver_keys > 0:
 			GameData.silver_keys -= 1
@@ -6075,6 +6102,9 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 	var gd_b: Button = _make_btn(I18n.t("open_gold"), Vector2(78.0 if compact_gw else 120.0, gw_btn_h), Color(0.62, 0.42, 0.12), gw_btn_fs, _get_tex("res://assets/ui/chest_gold.png"))
 	gd_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gd_b.disabled = GameData.gold_keys <= 0
+	gd_b.clip_text = true
+	gd_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	gd_b.tooltip_text = I18n.tf("gw_chest_keys_tip_fmt", [gd_b.text, GameData.gold_keys, 1])
 	gd_b.pressed.connect(func () -> void:
 		if GameData.gold_keys > 0:
 			GameData.gold_keys -= 1
@@ -6087,6 +6117,9 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 	var gd10_b: Button = _make_btn(I18n.t("open_gold_10"), Vector2(84.0 if compact_gw else 132.0, gw_btn_h), Color(0.68, 0.22, 0.18), gw_btn_fs, _get_tex("res://assets/ui/chest_gold.png"))
 	gd10_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gd10_b.disabled = GameData.gold_keys < 10
+	gd10_b.clip_text = true
+	gd10_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	gd10_b.tooltip_text = I18n.tf("gw_chest_keys_tip_fmt", [gd10_b.text, GameData.gold_keys, 10])
 	gd10_b.pressed.connect(func () -> void:
 		if GameData.gold_keys >= 10:
 			GameData.gold_keys -= 10
@@ -7034,6 +7067,8 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 			skl.custom_minimum_size = Vector2(54.0 if compact_sh else 74.0, 0.0)
 			skl.clip_text = true
 			skl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			skl.mouse_filter = Control.MOUSE_FILTER_PASS
+			skl.tooltip_text = "%s: %s" % [str(sp[0]), str(sp[1])]
 			skl.add_theme_font_size_override("font_size", 11 if compact_sh else 12)
 			skl.add_theme_color_override("font_color", INK_MID)
 			s_row.add_child(skl)
@@ -7097,6 +7132,7 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 			11 if compact_sh else 14
 		)
 		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		db.tooltip_text = db.text
 		if compact_sh:
 			db.clip_text = true
 			db.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -7121,6 +7157,8 @@ func _build_shrine_heroes_tab(vb: VBoxContainer) -> void:
 		if star < 5:
 			var d_tip: String = I18n.t("hero_star_delta_tip_fmt")
 			sb.tooltip_text = d_tip if can_star_up else (I18n.tf("shortfall_souls_fmt", [up_cost - GameData.souls]) + "\n" + d_tip)
+		else:
+			sb.tooltip_text = sb_txt
 		sb.pressed.connect(func () -> void:
 			if GameData.upgrade_hero_star(hid_c):
 				AudioManager.play_sfx("upgrade")
@@ -7275,8 +7313,7 @@ func _build_shrine_talents_tab(vb: VBoxContainer) -> void:
 			tb_btn.clip_text = true
 			tb_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			tb_btn.disabled = GameData.souls < cost
-			if tb_btn.disabled:
-				tb_btn.tooltip_text = I18n.tf("shortfall_souls_fmt", [cost - GameData.souls])
+			tb_btn.tooltip_text = I18n.tf("shortfall_souls_fmt", [cost - GameData.souls]) if tb_btn.disabled else tb_btn.text
 			var tid_cap: String = tid
 			tb_btn.pressed.connect(func () -> void:
 				if GameData.upgrade_talent(tid_cap):
@@ -7546,8 +7583,8 @@ func _build_shrine_codex_tab(vb: VBoxContainer, ready_codex: int) -> void:
 	for cs in c_stats:
 		var sp_box: PanelContainer = PanelContainer.new()
 		sp_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if str(cs[3]) != "":
-			sp_box.tooltip_text = str(cs[3])
+		sp_box.mouse_filter = Control.MOUSE_FILTER_PASS
+		sp_box.tooltip_text = str(cs[3]) if str(cs[3]) != "" else ("%s: %s" % [str(cs[0]), str(cs[1])])
 		sp_box.add_theme_stylebox_override("panel", _make_style(Color(0.85, 0.75, 0.56, 0.58), Color(0.58, 0.40, 0.18, 0.72), 6, 1, 10, 5))
 		st_grid.add_child(sp_box)
 
@@ -7688,6 +7725,7 @@ func _build_shrine_honor_tab(vb: VBoxContainer, ready_ach: int = 0) -> void:
 		)
 		claim_all_btn.clip_text = true
 		claim_all_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		claim_all_btn.tooltip_text = claim_all_btn.text
 		claim_all_btn.pressed.connect(func () -> void:
 			var claimed_n: int = 0
 			for _am_ca in GameData.ACHIEVEMENTS:
@@ -8498,6 +8536,8 @@ func _open_tactical_status_modal() -> void:
 			rtl.text = I18n.pick(rmeta_ts, "name") + ((" ×%d" % rcnt_ts) if rcnt_ts > 1 else "")
 			rtl.clip_text = true
 			rtl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			rtl.mouse_filter = Control.MOUSE_FILTER_PASS
+			rtl.tooltip_text = rtl.text
 			rtl.add_theme_font_size_override("font_size", 14)
 			rtl.add_theme_color_override("font_color", GOLD_TEXT if is_ab_ts else Color(0.54, 0.24, 0.06))
 			rcvb.add_child(rtl)
@@ -8568,6 +8608,8 @@ func _open_tactical_status_modal() -> void:
 		title_l.text = ("✓ " if is_on else "○ ") + I18n.pick(b, "name")
 		title_l.clip_text = true
 		title_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title_l.mouse_filter = Control.MOUSE_FILTER_PASS
+		title_l.tooltip_text = title_l.text
 		title_l.add_theme_font_size_override("font_size", 13 if compact_ts else 15)
 		title_l.add_theme_color_override("font_color", Color(0.16, 0.48, 0.20) if is_on else INK_MID)
 		cvb.add_child(title_l)

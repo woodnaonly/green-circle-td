@@ -282,10 +282,28 @@ func play_active_skill_sfx(skill_id: String, hit_count: int = 0, had_shatter: bo
 			play_sfx("aura", -4.0, 1.0)
 	vibrate(24 if skill_id == "thunder" else 18)
 
-func play_boss_defeat_sfx() -> void:
-	play_sfx("bounty", -2.0, 1.0)
-	play_sfx("shield_break", -3.5, 0.82)
-	vibrate(55)
+func play_boss_defeat_sfx(is_major: bool = false) -> void:
+	play_sfx("bounty", -2.0, 0.96 if is_major else 1.0)
+	play_sfx("shield_break", -3.5, 0.78 if is_major else 0.84)
+	if is_major:
+		play_sfx("gacha_legend", -4.8, 0.98)
+	vibrate(72 if is_major else 55)
+
+func play_tower_sell_sfx(refund: int = 0) -> void:
+	play_sfx("sell", -3.5, 0.96 if refund >= 180 else 1.02)
+	if refund > 0:
+		play_sfx("coin", -7.2, 1.08 if refund >= 180 else 1.14)
+	vibrate(14 if refund >= 180 else 10)
+
+func play_battle_end_sfx(kind: String) -> void:
+	if kind == "victory" or kind == "vault_done" or kind == "endless_over":
+		play_sfx("victory", -2.5, 1.0)
+		if kind == "victory":
+			play_sfx("gacha_legend", -5.8, 1.04)
+		vibrate(45)
+	else:
+		play_sfx("defeat", -2.5, 0.96)
+		vibrate(65)
 
 func play_ice_seal_shatter_sfx() -> void:
 	play_sfx("shield_break", -3.0, 1.24)

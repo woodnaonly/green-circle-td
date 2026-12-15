@@ -512,7 +512,17 @@ const DICT: Dictionary = {
 	"shield_boss_tip": {"zh_cn": "请先击败当前波次首领后再召唤下一波", "zh_tw": "請先擊敗當前波次首領後再召喚下一波", "en": "Defeat the active wave Boss before calling the next wave"},
 	"carnival_unlock_day_tip_fmt": {"zh_cn": "第 %d 天解锁（当前第 %d 天）", "zh_tw": "第 %d 天解鎖（當前第 %d 天）", "en": "Unlocks on Day %d (currently Day %d)"},
 	"pause_bgm_tip": {"zh_cn": "切换背景音乐开关", "zh_tw": "切換背景音樂開關", "en": "Toggle background music"},
-	"pause_sfx_tip": {"zh_cn": "切换战斗音效开关", "zh_tw": "切換戰鬥音效開關", "en": "Toggle combat sound effects"}
+	"pause_sfx_tip": {"zh_cn": "切换战斗音效开关", "zh_tw": "切換戰鬥音效開關", "en": "Toggle combat sound effects"},
+	"chapter_locked_tip": {"zh_cn": "通关上一章（第30波）即可解锁本章", "zh_tw": "通關上一章（第30波）即可解鎖本章", "en": "Clear the previous chapter (Wave 30) to unlock"},
+	"resume_checkpoint_tip_fmt": {"zh_cn": "继续已保存战局：%s · 第 %d 波", "zh_tw": "繼續已保存戰局：%s · 第 %d 波", "en": "Resume saved run: %s · Wave %d"},
+	"hud_bonds_tip": {"zh_cn": "点击查看已激活羁绊与凑齐进度", "zh_tw": "點擊查看已啟動羈絆與湊齊進度", "en": "Tap to view active bonds and synergy progress"},
+	"hud_relics_tip": {"zh_cn": "点击查看本局已获得的圣物与深渊赐福", "zh_tw": "點擊查看本局已獲得的聖物與深淵賜福", "en": "Tap to view relics and Abyss blessings from this run"},
+	"hud_aura_tip": {"zh_cn": "英雄等级统帅光环：提升全图防御塔伤害与攻速", "zh_tw": "英雄等級統帥光環：提升全圖防禦塔傷害與攻速", "en": "Commander Aura from Hero level: boosts all towers' DMG and attack speed"},
+	"hud_overload_tip": {"zh_cn": "英雄满级经验溢流：每层额外 +3.5% 全塔伤害（上限16层）", "zh_tw": "英雄滿級經驗溢流：每層額外 +3.5% 全塔傷害（上限16層）", "en": "Max-level XP Overload: +3.5% all-tower DMG per stack (max 16)"},
+	"gw_auto_equip_tip": {"zh_cn": "自动为当前方案装配战力最高的宝石", "zh_tw": "自動為當前方案裝配戰力最高的寶石", "en": "Auto-equip highest-power gems for the active preset"},
+	"gw_merge_ready_tip_fmt": {"zh_cn": "可合成 %d 次：3颗同塔同品未锁未装备宝石合成更高1品", "zh_tw": "可合成 %d 次：3顆同塔同品未鎖未裝備寶石合成更高1品", "en": "%d merge(s) ready: fuse 3 unlocked unequipped same-tower gems up 1 tier"},
+	"gw_merge_none_tip": {"zh_cn": "需3颗同塔同品且未锁未装备的宝石方可合成", "zh_tw": "需3顆同塔同品且未鎖未裝備的寶石方可合成", "en": "Need 3 unlocked, unequipped gems of the same tower & rarity to merge"},
+	"gw_chest_keys_tip_fmt": {"zh_cn": "%s（当前持有 %d / 需 %d 钥匙）", "zh_tw": "%s（當前持有 %d / 需 %d 鑰匙）", "en": "%s (Have %d / Need %d keys)"}
 }
 
 func _ready() -> void:

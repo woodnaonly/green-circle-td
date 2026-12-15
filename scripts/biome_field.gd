@@ -81,7 +81,7 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 		var p_k: float = 1.14 if near_p else 0.86
 		var seed_angle := float(i) * 2.39996
 		var cycle := fposmod(elapsed * (0.097 + 0.009 * (i % 4)) * (1.12 if near_p else 0.88) + i * 0.618, 1.0)
-		var sway := sin(seed_angle + cycle * TAU * 1.6) * (1.0 + 0.30 * _tension)
+		var sway := sin(seed_angle + cycle * TAU * 1.6) * (1.0 + 0.30 * _tension + 0.24 * _boss_focus)
 		var center := Vector2(
 			view.position.x + fposmod(float(i * 439) - view.position.x * p_k + 72.0 * cycle + 23.0 * sway, span_w),
 			view.position.y + fposmod(float(i * 169) - view.position.y * p_k + cycle * span_h * 0.72 + 6.0 * sway, span_h)
@@ -110,12 +110,12 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 			)
 			if not reach.has_point(m_pos):
 				continue
-			var m_fade := smoothstep(0.0, 0.22, minf(m_cyc, 1.0 - m_cyc))
-			var mr: float = 1.6 if m_near else 1.1
+			var m_fade := smoothstep(0.0, 0.22, minf(m_cyc, 1.0 - m_cyc)) * (0.82 + 0.18 * sin(elapsed * (2.6 + 1.1 * _boss_focus) + m_seed))
+			var mr: float = (1.6 if m_near else 1.1) * (1.0 + 0.16 * _boss_focus)
 			if m_near:
 				surface.draw_circle(m_pos + Vector2(0.0, 10.0), mr * 1.15, Color(0.14, 0.10, 0.04, 0.12 * m_fade))
-			surface.draw_circle(m_pos, mr * 2.5, Color(1.0, 0.92, 0.52, (0.16 if m_near else 0.10) * m_fade))
-			surface.draw_circle(m_pos, mr, Color(1.0, 0.97, 0.78, (0.68 if m_near else 0.44) * m_fade))
+			surface.draw_circle(m_pos, mr * 2.5, Color(1.0, 0.92, 0.52, minf(0.32, (0.16 if m_near else 0.10) * m_fade * (1.0 + 0.40 * _boss_focus))))
+			surface.draw_circle(m_pos, mr, Color(1.0, 0.97, 0.78, minf(0.86, (0.68 if m_near else 0.44) * m_fade * (1.0 + 0.22 * _boss_focus))))
 		for bi in 3:
 			var b_cyc := fposmod(elapsed * (0.11 + float(bi) * 0.018) + float(bi) * 0.33, 1.0)
 			var bf := smoothstep(0.0, 0.22, minf(b_cyc, 1.0 - b_cyc))
@@ -125,8 +125,9 @@ func draw_leaves(surface: CanvasItem, view: Rect2, quality: int) -> void:
 			if not reach.has_point(bp0):
 				continue
 			var b_dir := Vector2(46.0 + float(bi % 2) * 14.0, 8.0 + sin(elapsed * 1.2 + float(bi)) * 5.0)
-			surface.draw_line(bp0 + Vector2(4.0, 9.0), bp0 + b_dir + Vector2(4.0, 9.0), Color(0.14, 0.10, 0.04, 0.09 * bf), 2.2, true)
-			surface.draw_line(bp0, bp0 + b_dir, Color(1.0, 0.96, 0.82, 0.18 * bf), 1.6, true)
+			var b_gain: float = 1.0 + 0.35 * _boss_focus
+			surface.draw_line(bp0 + Vector2(4.0, 9.0), bp0 + b_dir + Vector2(4.0, 9.0), Color(0.14, 0.10, 0.04, 0.09 * bf * b_gain), 2.2, true)
+			surface.draw_line(bp0, bp0 + b_dir, Color(1.0, 0.96, 0.82, minf(0.28, 0.18 * bf * b_gain)), 1.6, true)
 
 func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) -> void:
 	if quality <= 0:
@@ -194,7 +195,7 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			var e_pk: float = 1.14 if e_near else 0.86
 			var seed_a := float(i) * 2.39996
 			var cycle := fposmod(elapsed * (0.14 + 0.018 * (i % 4)) * (1.18 if e_near else 0.82) + i * 0.618, 1.0)
-			var sway := sin(seed_a + cycle * TAU * 1.8) * (1.0 + 0.38 * _tension)
+			var sway := sin(seed_a + cycle * TAU * 1.8) * (1.0 + 0.38 * _tension + 0.32 * _boss_focus)
 			var p := Vector2(view.position.x + fposmod(float(i * 389) - view.position.x * e_pk + sway * (22.0 if e_near else 13.0), span_w),
 				view.position.y + span_h - fposmod(float(i * 173) + view.position.y * e_pk + cycle * span_h * 0.9, span_h))
 			if not reach.has_point(p):
@@ -202,8 +203,8 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			var fade := smoothstep(0.0, 0.22, minf(cycle, 1.0 - cycle))
 			var r := (2.2 + float(i % 3) * 0.75) if e_near else (1.4 + float(i % 2) * 0.5)
 			if quality == 2 and cycle < 0.35:
-				var g_al: float = (1.0 - cycle / 0.35) * (0.20 if e_near else 0.12) * fade
-				surface.draw_circle(p + Vector2(0.0, 10.0), r * 2.6, Color(1.0, 0.38, 0.08, g_al))
+				var g_al: float = (1.0 - cycle / 0.35) * (0.20 if e_near else 0.12) * fade * (1.0 + 0.45 * _boss_focus)
+				surface.draw_circle(p + Vector2(0.0, 10.0), r * (2.6 + 0.45 * _boss_focus), Color(1.0, 0.38, 0.08, minf(0.34, g_al)))
 			surface.draw_line(p, p + Vector2(-sway * 2.2, 7.5 + r * 1.4), Color(1.0, 0.52, 0.14, (0.40 if e_near else 0.24) * fade), 1.4, true)
 			surface.draw_circle(p, r * 1.9, Color(1.0, 0.45, 0.12, (0.24 if e_near else 0.15) * fade))
 			surface.draw_circle(p, r, Color(1.0, 0.86, 0.42, (0.84 if e_near else 0.56) * fade))
@@ -226,7 +227,7 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				_snow_glint[2] = ap + Vector2(0.0, ar * 0.75)
 				_snow_glint[3] = ap + Vector2(-ar * 0.9, 0.0)
 				surface.draw_colored_polygon(_snow_glint, Color(0.16, 0.11, 0.14, (0.46 if a_near else 0.34) * af))
-				surface.draw_circle(ap + Vector2(ar * 0.5, -0.5), 1.0, Color(1.0, 0.56, 0.18, 0.45 * af))
+				surface.draw_circle(ap + Vector2(ar * 0.5, -0.5), 1.0 + 0.35 * _boss_focus, Color(1.0, 0.56, 0.18, minf(0.72, 0.45 * af * (1.0 + 0.42 * _boss_focus))))
 			for hi in 4:
 				var hc: float = fposmod(elapsed * (0.09 + 0.018 * float(hi)) + float(hi) * 0.25, 1.0)
 				var hx: float = view.position.x + fposmod(float(hi * 313 + 97) + sin(elapsed * 1.6 + float(hi) * 2.1) * 18.0, span_w)
@@ -235,10 +236,10 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				if not reach.has_point(hp):
 					continue
 				var hf: float = smoothstep(0.0, 0.24, minf(hc, 1.0 - hc))
-				var sway_dx: float = sin(elapsed * 2.1 + float(hi) * 1.9) * 10.0
-				var h_tail: Vector2 = hp + Vector2(sway_dx, 26.0 + float(hi % 2) * 10.0)
-				surface.draw_line(hp, h_tail, Color(0.24, 0.12, 0.10, 0.16 * hf), 3.2, true)
-				surface.draw_line(hp, h_tail, Color(1.0, 0.54, 0.16, 0.18 * hf), 1.2, true)
+				var sway_dx: float = sin(elapsed * (2.1 + 0.65 * _boss_focus) + float(hi) * 1.9) * (10.0 + 3.5 * _boss_focus)
+				var h_tail: Vector2 = hp + Vector2(sway_dx, (26.0 + float(hi % 2) * 10.0) * (1.0 + 0.20 * _boss_focus))
+				surface.draw_line(hp, h_tail, Color(0.24, 0.12, 0.10, 0.16 * hf * (1.0 + 0.25 * _boss_focus)), 3.2, true)
+				surface.draw_line(hp, h_tail, Color(1.0, 0.54, 0.16, minf(0.32, 0.18 * hf * (1.0 + 0.50 * _boss_focus))), 1.2 + 0.35 * _boss_focus, true)
 	if _anomaly_strength > 0.1 and quality >= 1 and _anomaly_id != "":
 		var mote_n: int = 6 if quality == 2 else 3
 		for mi in mote_n:

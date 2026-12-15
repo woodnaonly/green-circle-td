@@ -165,7 +165,10 @@ void fragment() {
 		float shaft_coord = dot(place, vec2(0.0085, -0.0062)) - elapsed * 0.14;
 		float shaft = pow(smoothstep(0.35, 1.0, 0.5 + 0.5 * sin(shaft_coord) * cos(shaft_coord * 0.43 + 1.2)), 2.0);
 		vec3 shaft_col = (chapter == 1) ? vec3(0.042, 0.072, 0.088) : ((chapter == 2) ? vec3(0.070, 0.028, 0.012) : vec3(0.064, 0.052, 0.018));
-		ink += shaft_col * shaft * (0.65 + 0.35 * clamp(key_slope + 0.5, 0.0, 1.0));
+		vec3 od_shaft = mix(vec3(0.048, 0.078, 0.092), vec3(0.092, 0.064, 0.020), overdrive_urgent);
+		shaft_col = mix(shaft_col, od_shaft, overdrive_focus * 0.48);
+		float shaft_gain = 1.0 + 0.24 * boss_focus + 0.30 * overdrive_focus;
+		ink += shaft_col * shaft * shaft_gain * (0.65 + 0.35 * clamp(key_slope + 0.5, 0.0, 1.0));
 	}
 	if (boss_focus > 0.01) {
 		float edge_r = smoothstep(0.36, 0.78, length(UV - vec2(0.5)));
