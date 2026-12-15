@@ -2039,6 +2039,7 @@ func _rebuild_battle_hud() -> void:
 	# =========================================================================
 	var vp_w: float = get_viewport_rect().size.x
 	var compact_top: bool = vp_w < 1100.0
+	var ultra_narrow_top: bool = vp_w < 760.0
 	var top_wrap: Control = Control.new()
 	if compact_top:
 		top_wrap.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -2068,7 +2069,7 @@ func _rebuild_battle_hud() -> void:
 
 	var top_hb: HBoxContainer = HBoxContainer.new()
 	top_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	top_hb.add_theme_constant_override("separation", 6 if compact_top else 10)
+	top_hb.add_theme_constant_override("separation", 4 if ultra_narrow_top else (6 if compact_top else 10))
 	top_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_ribbon.add_child(top_hb)
 
@@ -2082,7 +2083,7 @@ func _rebuild_battle_hud() -> void:
 
 	hud_wave_lbl = Label.new()
 	hud_wave_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hud_wave_lbl.add_theme_font_size_override("font_size", 15)
+	hud_wave_lbl.add_theme_font_size_override("font_size", 13 if ultra_narrow_top else 15)
 	hud_wave_lbl.add_theme_color_override("font_color", INK_DARK)
 	hud_wave_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	top_hb.add_child(hud_wave_lbl)
@@ -2111,7 +2112,7 @@ func _rebuild_battle_hud() -> void:
 		cap_row.add_child(hud_skull_icon)
 
 	var cap_box: Control = Control.new()
-	cap_box.custom_minimum_size = Vector2(90.0 if compact_top else 114.0, 24.0)
+	cap_box.custom_minimum_size = Vector2(74.0 if ultra_narrow_top else (90.0 if compact_top else 114.0), 24.0)
 	cap_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cap_box.mouse_filter = Control.MOUSE_FILTER_PASS
 	hud_cap_box = cap_box
@@ -2165,7 +2166,7 @@ func _rebuild_battle_hud() -> void:
 
 	hud_gold_lbl = Label.new()
 	hud_gold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hud_gold_lbl.add_theme_font_size_override("font_size", 15)
+	hud_gold_lbl.add_theme_font_size_override("font_size", 13 if ultra_narrow_top else 15)
 	hud_gold_lbl.add_theme_color_override("font_color", Color(0.56, 0.31, 0.04))
 	hud_gold_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	gold_hb.add_child(hud_gold_lbl)
@@ -2186,7 +2187,7 @@ func _rebuild_battle_hud() -> void:
 
 	hud_soul_lbl = Label.new()
 	hud_soul_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hud_soul_lbl.add_theme_font_size_override("font_size", 14)
+	hud_soul_lbl.add_theme_font_size_override("font_size", 12 if ultra_narrow_top else 14)
 	hud_soul_lbl.add_theme_color_override("font_color", INK_BLUE)
 	hud_soul_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	soul_hb.add_child(hud_soul_lbl)
@@ -2352,8 +2353,9 @@ func _rebuild_battle_hud() -> void:
 	# Top-Center Boss HP Crimson Bar (docked neatly below top ribbon when active)
 	hud_boss_wrap = PanelContainer.new()
 	hud_boss_wrap.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	hud_boss_wrap.offset_left = -210.0
-	hud_boss_wrap.offset_right = 210.0
+	var bw_hw: float = minf(210.0, vp_w * 0.5 - 16.0)
+	hud_boss_wrap.offset_left = -bw_hw
+	hud_boss_wrap.offset_right = bw_hw
 	hud_boss_wrap.offset_top = float(st_top + 58)
 	hud_boss_wrap.offset_bottom = float(st_top + 96)
 	_boss_wrap_normal_sb = _make_ivory_ribbon_style(6, 5)
@@ -3376,7 +3378,8 @@ func _refresh_live_counters() -> void:
 		_gold_pop_tween.tween_property(hud_gold_lbl, "modulate", Color.WHITE, 0.16)
 	_last_hud_gold = arena.gold
 	if hud_soul_lbl != null:
-		hud_soul_lbl.text = "%d   ·   ⚒ %d" % [arena.run_souls, arena.hammers]
+		var ultra_narrow_live: bool = get_viewport_rect().size.x < 760.0
+		hud_soul_lbl.text = ("%d·⚒%d" if ultra_narrow_live else "%d   ·   ⚒ %d") % [arena.run_souls, arena.hammers]
 		var sh_tip_k: String = "%d:%d" % [arena.run_souls, arena.hammers]
 		if hud_soul_hb != null and is_instance_valid(hud_soul_hb) and sh_tip_k != _last_hud_soul_tip_k:
 			_last_hud_soul_tip_k = sh_tip_k
@@ -3487,17 +3490,38 @@ func _refresh_live_counters() -> void:
 		var badge_on: bool = casting_soon or interrupt_flash
 		var sh_taps: int = int(boss.get("shield_taps", 0))
 		var sh_tag: String = ("🛡×%d " % sh_taps) if sh_taps > 0 else ""
+		var db_shock: float = float(boss.get("shock_timer", 0.0))
+		var db_sunder: float = float(boss.get("sunder_timer", 0.0))
+		var db_anti: float = float(boss.get("anti_heal_timer", 0.0))
+		var db_hex: float = float(boss.get("hex_timer", 0.0))
+		var db_glyphs: String = ("⚡" if db_shock > 0.0 else "") + ("▼" if db_sunder > 0.0 else "") + ("☠" if db_anti > 0.0 else "") + ("✦" if db_hex > 0.0 else "")
+		var db_tag: String = ("[%s] " % db_glyphs) if db_glyphs != "" else ""
 		hud_boss_btn.offset_right = -116.0 if badge_on else 0.0
 		hud_boss_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT if badge_on else HORIZONTAL_ALIGNMENT_CENTER
 		if badge_on:
-			hud_boss_btn.text = "%s%s %d%% (%s)" % [sh_tag, I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"]))]
+			hud_boss_btn.text = "%s%s%s %d%% (%s)" % [sh_tag, db_tag, I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"]))]
 		else:
-			hud_boss_btn.text = "%s%s  %d%% (%s / %s)" % [sh_tag, I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"])), _fmt_compact_num(float(boss["max_hp"]))]
+			hud_boss_btn.text = "%s%s%s  %d%% (%s / %s)" % [sh_tag, db_tag, I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"])), _fmt_compact_num(float(boss["max_hp"]))]
+		var b_shred_i: int = int(round(float(boss.get("armor_shred", 0.0))))
 		var b_arm_live: int = int(round(maxf(0.0, float(boss.get("armor", 0.0)) - float(boss.get("armor_shred", 0.0)))))
-		var b_tip_k: String = "%s|%d|%d|%s" % [str(boss["id"]), b_arm_live, sh_taps, I18n.lang]
+		var b_tip_k: String = "%s|%d|%d|%d|%d|%d|%d|%d|%s" % [str(boss["id"]), b_arm_live, b_shred_i, sh_taps, int(ceil(db_shock)), int(ceil(db_sunder)), int(ceil(db_anti)), int(ceil(db_hex)), I18n.lang]
 		if b_tip_k != _last_boss_tip_k:
 			_last_boss_tip_k = b_tip_k
-			hud_boss_btn.tooltip_text = "%s · %s\n%s\n%s" % [I18n.pick(bmeta, "name"), I18n.tf("boss_bar_live_stat_fmt", [b_arm_live, sh_taps]), I18n.t("codex_hint_" + str(boss["id"])), I18n.t("boss_bar_tip")]
+			var arm_stat: String = I18n.tf("boss_bar_live_stat_fmt", [b_arm_live, sh_taps]) + ((" (-%d)" % b_shred_i) if b_shred_i > 0 else "")
+			var db_parts: PackedStringArray = PackedStringArray()
+			if db_shock > 0.0:
+				db_parts.append("⚡%s %.0fs" % [I18n.t("boss_debuff_shock"), ceil(db_shock)])
+			if db_sunder > 0.0:
+				db_parts.append("▼%s %.0fs" % [I18n.t("boss_debuff_sunder"), ceil(db_sunder)])
+			if db_anti > 0.0:
+				db_parts.append("☠%s %.0fs" % [I18n.t("boss_debuff_anti_heal"), ceil(db_anti)])
+			if db_hex > 0.0:
+				db_parts.append("✦%s %.0fs" % [I18n.t("boss_debuff_hex"), ceil(db_hex)])
+			var db_line: String = ("
+" + " · ".join(db_parts)) if not db_parts.is_empty() else ""
+			hud_boss_btn.tooltip_text = "%s · %s%s
+%s
+%s" % [I18n.pick(bmeta, "name"), arm_stat, db_line, I18n.t("codex_hint_" + str(boss["id"])), I18n.t("boss_bar_tip")]
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = casting_soon or interrupt_flash
 			if interrupt_flash:
@@ -4269,10 +4293,12 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 	body_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_sc.add_child(body_hb)
 
-	var compact_insp: bool = get_viewport_rect().size.y < 480.0
+	var vp_insp: Vector2 = get_viewport_rect().size
+	var compact_insp: bool = vp_insp.y < 480.0 or vp_insp.x < 860.0
+	var narrow_insp: bool = vp_insp.x < 720.0
 	# Left Parchment Scroll: Tower Art & Live Tactical Stats
 	var left_card: PanelContainer = PanelContainer.new()
-	left_card.custom_minimum_size = Vector2(268.0 if compact_insp else 344.0, 0.0)
+	left_card.custom_minimum_size = Vector2(216.0 if narrow_insp else (256.0 if compact_insp else 344.0), 0.0)
 	left_card.add_theme_stylebox_override("panel", _make_parchment_style(is_mythic, 10 if compact_insp else 14, 8 if compact_insp else 12))
 	body_hb.add_child(left_card)
 
@@ -4375,7 +4401,11 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		vl.text = str(sr_row[1])
 		vl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		vl.add_theme_font_size_override("font_size", 13)
+		vl.clip_text = true
+		vl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		vl.tooltip_text = str(sr_row[1])
+		vl.mouse_filter = Control.MOUSE_FILTER_PASS
+		vl.add_theme_font_size_override("font_size", 12 if narrow_insp else 13)
 		vl.add_theme_color_override("font_color", sr_row[2])
 		s_grid.add_child(vl)
 
@@ -4517,33 +4547,34 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			bvb.add_child(bnl)
 
 			var br_id_p: String = str(bd["id"])
-			var trait_map: Dictionary = {
-				"sniper": [["+35%RNG·+10%SPD", "+35%程·+10%速", "+35%程·+10%速", Color(0.18, 0.44, 0.72)], ["×2.45 Boss·+12Pen", "×2.45首领·+12穿", "×2.45首領·+12穿", Color(0.66, 0.24, 0.16)]],
-				"multishot": [["×3 Volley·+8Pen", "×3齐射·+8穿", "×3齊射·+8穿", Color(0.18, 0.54, 0.28)], ["×1.65 Solo", "×1.65单焦", "×1.65單焦", Color(0.56, 0.36, 0.10)]],
-				"ice_lance": [["×3.60/4.40 Shatter", "×3.60/4.40碎冰", "×3.60/4.40碎冰", Color(0.14, 0.48, 0.76)], ["+24%SPD·+12Pen", "+24%速·+12穿", "+24%速·+12穿", Color(0.46, 0.22, 0.68)]],
-				"blizzard_spire": [["+16%SPD·+6Pen", "+16%速·+6穿", "+16%速·+6穿", Color(0.14, 0.48, 0.76)], ["×1.55/1.85 Chill", "×1.55/1.85冰伤", "×1.55/1.85冰傷", Color(0.18, 0.54, 0.44)]],
-				"venom_lord": [["+18%SPD·+9Pen", "+18%速·+9穿", "+18%速·+9穿", Color(0.32, 0.56, 0.14)], ["×2.25 Boss·-18Arm", "×2.25首领·-18甲", "×2.25首領·-18甲", Color(0.66, 0.18, 0.24)]],
-				"plague_cloud": [["+14%SPD·+5Pen", "+14%速·+5穿", "+14%速·+5穿", Color(0.32, 0.56, 0.14)], ["Contagion·Shred", "毒云蔓延·破甲", "毒雲蔓延·破甲", Color(0.46, 0.22, 0.68)]],
-				"siege_breaker": [["+15%SPD·+11Pen", "+15%速·+11穿", "+15%速·+11穿", Color(0.68, 0.28, 0.12)], ["×3.10 Boss·Stun", "×3.10首领·眩晕", "×3.10首領·眩暈", Color(0.58, 0.40, 0.10)]],
-				"cluster_bomb": [["+12%SPD·+6Pen", "+12%速·+6穿", "+12%速·+6穿", Color(0.68, 0.28, 0.12)], ["Hits Air·Splash", "对空集束·破甲", "對空集束·破甲", Color(0.18, 0.46, 0.72)]],
-				"chain_storm": [["6 Chains·+20%SPD", "6连锁·+20%速", "6連鎖·+20%速", Color(0.24, 0.42, 0.78)], ["+10Pen·90% Echo", "+10穿·90%回响", "+10穿·90%迴響", Color(0.58, 0.40, 0.10)]],
-				"thunder_orb": [["+22% SPD·+10Pen", "+22%速·+10穿", "+22%速·+10穿", Color(0.24, 0.42, 0.78)], ["×1.80 Boss/Air", "×1.80首领/空", "×1.80首領/空", Color(0.66, 0.22, 0.18)]],
-				"war_drum": [["+38% DMG", "+38%伤害", "+38%傷害", Color(0.72, 0.24, 0.16)], ["+30% SPD·+6%Crit", "+30%速·+6%暴", "+30%速·+6%暴", Color(0.62, 0.40, 0.10)]],
-				"gold_totem": [["+24%Gold·Crit", "+24%赏金·暴击", "+24%賞金·暴擊", Color(0.62, 0.42, 0.08)], ["+22%DMG·+18%SPD", "+22%伤/+18%速", "+22%傷/+18%速", Color(0.18, 0.54, 0.28)]]
+			var trait_cols: Dictionary = {
+				"sniper": [Color(0.18, 0.44, 0.72), Color(0.66, 0.24, 0.16)],
+				"multishot": [Color(0.18, 0.54, 0.28), Color(0.56, 0.36, 0.10)],
+				"ice_lance": [Color(0.14, 0.48, 0.76), Color(0.46, 0.22, 0.68)],
+				"blizzard_spire": [Color(0.14, 0.48, 0.76), Color(0.18, 0.54, 0.44)],
+				"venom_lord": [Color(0.32, 0.56, 0.14), Color(0.66, 0.18, 0.24)],
+				"plague_cloud": [Color(0.32, 0.56, 0.14), Color(0.46, 0.22, 0.68)],
+				"siege_breaker": [Color(0.68, 0.28, 0.12), Color(0.58, 0.40, 0.10)],
+				"cluster_bomb": [Color(0.68, 0.28, 0.12), Color(0.18, 0.46, 0.72)],
+				"chain_storm": [Color(0.24, 0.42, 0.78), Color(0.58, 0.40, 0.10)],
+				"thunder_orb": [Color(0.24, 0.42, 0.78), Color(0.66, 0.22, 0.18)],
+				"war_drum": [Color(0.72, 0.24, 0.16), Color(0.62, 0.40, 0.10)],
+				"gold_totem": [Color(0.62, 0.42, 0.08), Color(0.18, 0.54, 0.28)]
 			}
-			if trait_map.has(br_id_p):
+			if trait_cols.has(br_id_p):
 				var pill_hb: HFlowContainer = HFlowContainer.new()
 				pill_hb.alignment = FlowContainer.ALIGNMENT_CENTER
 				pill_hb.add_theme_constant_override("h_separation", 4)
 				pill_hb.add_theme_constant_override("v_separation", 3)
 				bvb.add_child(pill_hb)
-				for tp in trait_map[br_id_p]:
+				var t_arr: Array = trait_cols[br_id_p]
+				for ti_p in range(t_arr.size()):
 					var t_pc: PanelContainer = PanelContainer.new()
-					var t_col: Color = tp[3]
+					var t_col: Color = t_arr[ti_p]
 					t_pc.add_theme_stylebox_override("panel", _make_style(t_col, t_col.lightened(0.32), 6, 1, 6, 2))
 					pill_hb.add_child(t_pc)
 					var t_lb: Label = Label.new()
-					t_lb.text = str(tp[0]) if I18n.lang == "en" else (str(tp[2]) if I18n.lang == "zh_tw" else str(tp[1]))
+					t_lb.text = I18n.t("branch_trait_%s_%d" % [br_id_p, ti_p + 1])
 					_style_outlined_label(t_lb, 10, Color.WHITE, 2)
 					t_pc.add_child(t_lb)
 			var bdl: Label = Label.new()
@@ -4560,7 +4591,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			bvb.add_child(inset)
 
 			var bid: String = str(bd["id"])
-			var pick_b: Button = _make_btn(I18n.t("confirm"), Vector2(120.0, 48.0), Color(0.2, 0.56, 0.28), 14)
+			var pick_b: Button = _make_btn(I18n.t("confirm"), Vector2(0.0 if compact_insp else 120.0, 48.0), Color(0.2, 0.56, 0.28), 14)
 			pick_b.pressed.connect(func () -> void:
 				arena.choose_branch(pad_idx, bid)
 				_open_pad_dialog(pad_idx, false)
@@ -4570,7 +4601,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		if not is_mythic and lv < 5:
 			var ucost: int = arena.get_upgrade_cost(pad_idx)
 			var up_lbl: String = I18n.tf("upgrade_to_fmt", [lv + 1, ucost]) + (" (+%d DPS)" % dps_delta if dps_delta > 0 else "")
-			var up_b: Button = _make_btn(up_lbl, Vector2(240.0, 58.0), Color(0.22, 0.58, 0.28), 15)
+			var up_b: Button = _make_btn(up_lbl, Vector2(0.0 if compact_insp else 240.0, 52.0 if compact_insp else 58.0), Color(0.22, 0.58, 0.28), 14 if compact_insp else 15)
 			up_b.clip_text = true
 			up_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			up_b.disabled = arena.gold < ucost
@@ -4582,7 +4613,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			rvb.add_child(up_b)
 
 			if arena.hammers > 0:
-				var hm_b: Button = _make_btn("%s (%d)" % [I18n.t("hammer_up"), arena.hammers], Vector2(240.0, 50.0), Color(0.62, 0.42, 0.12), 15, _get_tex("res://assets/sprites/loot/loot_hammer.png"))
+				var hm_b: Button = _make_btn("%s (%d)" % [I18n.t("hammer_up"), arena.hammers], Vector2(0.0 if compact_insp else 240.0, 48.0 if compact_insp else 50.0), Color(0.62, 0.42, 0.12), 14 if compact_insp else 15, _get_tex("res://assets/sprites/loot/loot_hammer.png"))
 				hm_b.clip_text = true
 				hm_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 				hm_b.tooltip_text = hm_b.text
@@ -4783,7 +4814,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		var selected: bool = p.prio == mode
 		var title := ("✓ " if selected else "") + I18n.t("prio_" + mode)
 		var accent := Color(0.2, 0.56, 0.28) if selected else Color(0.22, 0.46, 0.72)
-		var prio_b := _make_btn(title, Vector2(76.0, 50.0), accent, 12 if compact_insp else 13)
+		var prio_b := _make_btn(title, Vector2(0.0 if compact_insp else 76.0, 48.0 if compact_insp else 50.0), accent, 12 if compact_insp else 13)
 		prio_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		prio_b.clip_text = true
 		prio_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -4797,7 +4828,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 	var refund: int = int(round(float(p["spent"]) * arena.get_sell_refund_ratio()))
 	var is_confirm: bool = (arena.pending_sell_pad == pad_idx)
 	var sell_txt: String = "%s (+%dG)" % [I18n.t("confirm_sell" if is_confirm else "sell"), refund]
-	var sell_b: Button = _make_btn(sell_txt, Vector2(110.0, 50.0), Color(0.74, 0.2, 0.18) if is_confirm else Color(0.46, 0.28, 0.16), 12 if compact_insp else 13)
+	var sell_b: Button = _make_btn(sell_txt, Vector2(0.0 if compact_insp else 110.0, 48.0 if compact_insp else 50.0), Color(0.74, 0.2, 0.18) if is_confirm else Color(0.46, 0.28, 0.16), 12 if compact_insp else 13)
 	sell_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sell_b.clip_text = true
 	sell_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -5408,7 +5439,8 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	elif kind == "vault_done":
 		title_key = "vault_settle_title"
 	var vb: VBoxContainer = _create_modal_card(I18n.t(title_key), Vector2(840.0, 520.0), false)
-	var compact_settle: bool = get_viewport().get_visible_rect().size.y < 480.0
+	var vp_settle: Vector2 = get_viewport().get_visible_rect().size
+	var compact_settle: bool = vp_settle.y < 480.0 or vp_settle.x < 860.0
 
 	# Top Heraldic Crest Showcase Plaque
 	var crest_stage: PanelContainer = PanelContainer.new()
@@ -5773,7 +5805,7 @@ func _open_settlement_modal(kind: String, summary: Dictionary) -> void:
 	vb.add_child(hb)
 
 	var set_btn_h: float = 48.0 if compact_settle else 52.0
-	var set_btn_w: float = 140.0 if compact_settle else 210.0
+	var set_btn_w: float = 0.0 if compact_settle else 210.0
 	var set_btn_fs: int = 14 if compact_settle else 16
 	if kind == "victory":
 		var end_b: Button = _make_btn(I18n.t("enter_endless"), Vector2(set_btn_w, set_btn_h), Color(0.68, 0.22, 0.18), set_btn_fs)
@@ -8501,7 +8533,8 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		sum_vb.add_child(bonus_l)
 
 	# 3 Side-by-Side Tall Contract Scrolls (ScrollContainer-safe for 800x360)
-	var compact_m: bool = get_viewport_rect().size.y < 480.0
+	var vp_m: Vector2 = get_viewport_rect().size
+	var compact_m: bool = vp_m.y < 480.0 or vp_m.x < 860.0
 	var m_scroll: ScrollContainer = ScrollContainer.new()
 	m_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	m_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -8613,7 +8646,7 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		# Sign / Revoke Contract Button
 		var mb: Button = _make_btn(
 			I18n.t("mutator_unsign" if on else "mutator_sign"),
-			Vector2(130.0 if compact_m else 160.0, 48.0),
+			Vector2(0.0 if compact_m else 160.0, 48.0),
 			Color(0.22, 0.46, 0.72) if on else Color(0.68, 0.22, 0.18),
 			13 if compact_m else 15
 		)

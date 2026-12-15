@@ -57,12 +57,12 @@ void fragment() {
 			float hearth_a = sin(dot(place, vec2(0.011, 0.016)) - elapsed * 0.42);
 			float hearth_b = sin(dot(place, vec2(-0.014, 0.009)) + elapsed * 0.31);
 			float hearth = smoothstep(0.45, 1.0, hearth_a * hearth_b) * (1.0 - molten);
-			ink += vec3(0.20, 0.08, 0.14) * hearth * (0.42 + 0.35 * tension);
+			ink += mix(vec3(0.20, 0.08, 0.14), vec3(0.30, 0.10, 0.08), boss_focus * 0.65) * hearth * (0.42 + 0.35 * tension + 0.38 * boss_focus);
 			// Orthogonal amber-gold obsidian crystal micro-glints
 			float og1 = sin(place.x * 0.16 + place.y * 0.12 + elapsed * 1.15);
 			float og2 = sin(place.x * 0.13 - place.y * 0.18 - elapsed * 0.85);
 			float o_glint = pow(smoothstep(0.64, 1.0, og1 * og2), 2.0) * (1.0 - molten);
-			ink += vec3(1.0, 0.78, 0.36) * o_glint * 0.18 * (1.0 + 0.30 * tension);
+			ink += vec3(1.0, 0.78, 0.36) * o_glint * 0.18 * (1.0 + 0.30 * tension + 0.36 * boss_focus);
 			// World-anchored glowing magma crust fissures on cooled basalt plates
 			float fiss = pow(1.0 - abs(sin(dot(place, vec2(0.017, -0.024)) + 0.55 * ripple)), 10.0) * (1.0 - molten);
 			float fiss_beat = 0.55 + 0.45 * sin(elapsed * 1.45 + place.y * 0.009);
@@ -203,8 +203,10 @@ void fragment() {
 		ink += w_col * (0.28 + 0.72 * w_rad) * w_shimmer * wave_warmth * 0.44;
 	}
 	if (skill_flash > 0.005) {
-		float s_rad = 1.0 - smoothstep(0.12, 0.82, length(UV - vec2(0.5)));
-		ink += skill_tint * (0.18 + 0.52 * s_rad) * skill_flash * 0.24;
+		float s_dist = length(UV - vec2(0.5));
+		float s_rad = 1.0 - smoothstep(0.12, 0.82, s_dist);
+		float s_rim = smoothstep(0.32, 0.82, s_dist);
+		ink += skill_tint * (0.14 + 0.42 * s_rad + 0.34 * s_rim) * skill_flash * 0.24;
 	}
 	COLOR = vec4(ink, 1.0);
 }

@@ -139,7 +139,7 @@ const TOWERS: Dictionary = {
 		"color": Color(0.55, 0.94, 0.22),
 		"sprite": "res://assets/sprites/towers/tower_poison.png",
 		"branches": [
-			{"id": "venom_lord", "name": "腐化蚀骨", "name_tw": "腐化蝕骨", "name_en": "Corrosive Venom", "desc": "攻速+18%、+9穿透，叠毒破甲+禁疗，1.85倍/首领2.25倍噬咬", "desc_tw": "攻速+18%、+9穿透，疊毒破甲+禁療，1.85倍/首領2.25倍噬咬", "desc_en": "+18% SPD, +9 Pierce, stacking DoT+shred & 1.85x/2.25x Boss bite"},
+			{"id": "venom_lord", "name": "腐化蚀骨", "name_tw": "腐化蝕骨", "name_en": "Corrosive Venom", "desc": "攻速+18%、+11穿透，叠毒破甲+禁疗，2.15倍/首领2.70倍噬咬", "desc_tw": "攻速+18%、+11穿透，疊毒破甲+禁療，2.15倍/首領2.70倍噬咬", "desc_en": "+18% SPD, +11 Pierce, stack DoT+shred & 2.15x/2.70x Boss bite"},
 			{"id": "plague_cloud", "name": "瘟疫毒雾", "name_tw": "瘟疫毒霧", "name_en": "Plague Miasma", "desc": "攻速+14%、+5穿透，大范围毒云破甲+禁疗（小群聚焦）并死亡传染", "desc_tw": "攻速+14%、+5穿透，大範圍毒雲破甲+禁療（小群聚焦）並死亡傳染", "desc_en": "+14% SPD, +5 Pierce, wide splash DoT+shred (pack focus) & contagion"}
 		]
 	},
@@ -203,12 +203,12 @@ const MYTHIC_TOWERS: Dictionary = {
 	"lunar_temple": {
 		"p1": "archer", "p2": "aura", "cost": 890,
 		"name": "月神裁决圣殿", "name_tw": "月神裁決聖殿", "name_en": "Lunar Judgment Temple",
-		"dmg": 355.0, "rate": 0.54, "range": 320.0,
+		"dmg": 410.0, "rate": 0.54, "range": 320.0,
 		"color": Color(0.95, 0.88, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_lunar_temple.png",
-		"desc": "神箭+光环合体：降下5道无视护甲月火真伤并增幅全队（单目标1.65倍聚焦）",
-		"desc_tw": "神箭+光環合體：降下5道無視護甲月火真傷並增幅全隊（單目標1.65倍聚焦）",
-		"desc_en": "Archer+Aura: 5-target true lunar beams + command aura (1.65x solo focus)"
+		"desc": "神箭+光环合体：降下5道+12穿透无视护甲月火真伤并增幅全队（单目标1.85倍聚焦）",
+		"desc_tw": "神箭+光環合體：降下5道+12穿透無視護甲月火真傷並增幅全隊（單目標1.85倍聚焦）",
+		"desc_en": "Archer+Aura: 5-target +12 Pierce true lunar beams + aura (1.85x solo focus)"
 	},
 	"storm_shrine": {
 		"p1": "archer", "p2": "lightning", "cost": 890,
@@ -310,7 +310,7 @@ const RELICS: Array[Dictionary] = [
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
 	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全塔终伤 ×1.20（英雄 ×1.18 / 技能 ×1.16，累乘）、穿透 +3 且负甲下限 -1.5（最低 -16）", "desc_tw": "可疊加：全塔終傷 ×1.20（英雄 ×1.18 / 技能 ×1.16，累乘）、穿透 +3 且負甲下限 -1.5（最低 -16）", "desc_en": "Stackable: ×1.20 Tower DMG (×1.18 Hero / ×1.16 Skills, multiplicative), +3 Pierce & -1.5 Armor Floor (to -16)"},
-	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 ×1.09~1.18(累乘)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 ×1.09~1.18(累乘)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & ×1.09~1.18 Starred DMG (mult)"},
+	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 ×1.11~1.22(累乘)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 ×1.11~1.22(累乘)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & ×1.11~1.22 Starred DMG (mult)"},
 	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全塔攻速 ×1.12(累乘)、英雄 +22%、暴击率 +6%、暴伤 +35% 且冷却加快 +8%", "desc_tw": "可疊加：全塔攻速 ×1.12(累乘)、英雄 +22%、暴擊率 +6%、暴傷 +35% 且冷卻加快 +8%", "desc_en": "Stackable: ×1.12 Tower SPD (mult), +22% Hero SPD, +6% Crit, +35% Crit DMG & +8% CD"}
 ]
 

@@ -221,6 +221,23 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				var a_boost: float = 1.0 + 0.45 * _boss_focus
 				var aur_c: Color = Color(0.46, 0.96, 0.88, minf(0.52, 0.24 * af * a_boost)) if (ai % 2 == 0) else Color(0.62, 0.88, 1.0, minf(0.48, 0.22 * af * a_boost))
 				surface.draw_colored_polygon(_snow_glint, aur_c)
+			for fi in 4:
+				var f_tw: float = 0.5 + 0.5 * sin(elapsed * (2.0 + float(fi) * 0.37) + float(fi) * 2.4)
+				var f_fade: float = pow(f_tw, 3.0)
+				if f_fade < 0.08:
+					continue
+				var f_pos := Vector2(
+					view.position.x + fposmod(float(fi * 401 + 61) - view.position.x, span_w),
+					view.position.y + fposmod(float(fi * 263 + 47) - view.position.y, span_h)
+				)
+				if not reach.has_point(f_pos):
+					continue
+				var fr: float = (2.5 + 1.5 * f_fade) * (1.0 + 0.18 * _boss_focus)
+				_snow_glint[0] = f_pos + Vector2(0.0, -fr)
+				_snow_glint[1] = f_pos + Vector2(fr * 0.68, 0.0)
+				_snow_glint[2] = f_pos + Vector2(0.0, fr)
+				_snow_glint[3] = f_pos + Vector2(-fr * 0.68, 0.0)
+				surface.draw_colored_polygon(_snow_glint, Color(0.84, 0.98, 1.0, minf(0.56, 0.42 * f_fade * (1.0 + 0.30 * _boss_focus))))
 	else:
 		for i in (16 if quality == 2 else 7):
 			var e_near: bool = (i % 2 == 0)
@@ -272,6 +289,23 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				var h_tail: Vector2 = hp + Vector2(sway_dx, (26.0 + float(hi % 2) * 10.0) * (1.0 + 0.20 * _boss_focus))
 				surface.draw_line(hp, h_tail, Color(0.24, 0.12, 0.10, 0.16 * hf * (1.0 + 0.25 * _boss_focus)), 3.2, true)
 				surface.draw_line(hp, h_tail, Color(1.0, 0.54, 0.16, minf(0.32, 0.18 * hf * (1.0 + 0.50 * _boss_focus))), 1.2 + 0.35 * _boss_focus, true)
+			for gi in 4:
+				var g_tw: float = 0.5 + 0.5 * sin(elapsed * (1.9 + float(gi) * 0.33) + float(gi) * 1.9)
+				var g_fade: float = pow(g_tw, 3.0)
+				if g_fade < 0.08:
+					continue
+				var g_pos := Vector2(
+					view.position.x + fposmod(float(gi * 373 + 83) - view.position.x, span_w),
+					view.position.y + fposmod(float(gi * 229 + 53) - view.position.y, span_h)
+				)
+				if not reach.has_point(g_pos):
+					continue
+				var gr: float = (2.4 + 1.4 * g_fade) * (1.0 + 0.22 * _boss_focus)
+				_snow_glint[0] = g_pos + Vector2(0.0, -gr)
+				_snow_glint[1] = g_pos + Vector2(gr * 0.72, 0.0)
+				_snow_glint[2] = g_pos + Vector2(0.0, gr)
+				_snow_glint[3] = g_pos + Vector2(-gr * 0.72, 0.0)
+				surface.draw_colored_polygon(_snow_glint, Color(1.0, 0.80, 0.34, minf(0.58, 0.44 * g_fade * (1.0 + 0.35 * _boss_focus))))
 	if _anomaly_strength > 0.1 and quality >= 1 and _anomaly_id != "":
 		var mote_n: int = 6 if quality == 2 else 3
 		for mi in mote_n:

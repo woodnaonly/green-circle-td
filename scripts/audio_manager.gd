@@ -525,21 +525,25 @@ func play_anomaly_shift_sfx(anomaly_id: String) -> void:
 	play_sfx("horn", -3.6, pitch)
 	play_sfx("aura", -4.8, pitch * 1.12)
 
-func play_boss_cast_sfx(boss_id: String) -> void:
+func play_boss_cast_sfx(boss_id: String, dampened: bool = false) -> void:
+	var db_off: float = -2.6 if dampened else 0.0
+	var p_mul: float = 0.86 if dampened else 1.0
 	if boss_id == "infernal":
-		play_sfx("cannon", -3.2, 0.78)
-		play_sfx("boss_warn", -6.5, 0.92)
-		vibrate(28)
+		play_sfx("cannon", -3.2 + db_off, 0.78 * p_mul)
+		play_sfx("boss_warn", -6.5 + db_off, 0.92 * p_mul)
+		vibrate(16 if dampened else 28)
 	elif boss_id == "abom_boss":
-		play_sfx("poison", -2.8, 0.76)
-		play_sfx("boss", -6.0, 0.88)
-		vibrate(24)
+		play_sfx("poison", -2.8 + db_off, 0.76 * p_mul)
+		play_sfx("boss", -6.0 + db_off, 0.88 * p_mul)
+		vibrate(14 if dampened else 24)
 	elif boss_id == "frost_wyrm" or boss_id == "lich_lord":
-		play_sfx("frost", -2.5, 0.86 if boss_id == "frost_wyrm" else 1.02)
-		play_sfx("shield_break", -6.2, 1.12)
-		vibrate(24)
+		play_sfx("frost", -2.5 + db_off, (0.86 if boss_id == "frost_wyrm" else 1.02) * p_mul)
+		play_sfx("shield_break", -6.2 + db_off, 1.12 * p_mul)
+		vibrate(14 if dampened else 24)
 	else:
-		play_sfx("bounty" if boss_id == "goblin_bounty" else "aura", -4.2, 1.14)
+		play_sfx("bounty" if boss_id == "goblin_bounty" else "aura", -4.2 + db_off, 1.14 * p_mul)
+	if dampened:
+		play_sfx("bond", -9.5, 0.74)
 
 func play_boss_overtime_sfx(ticks: int) -> void:
 	var p: float = clampf(0.94 + float(mini(ticks, 5) - 1) * 0.06, 0.94, 1.18)

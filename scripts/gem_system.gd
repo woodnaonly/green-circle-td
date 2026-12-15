@@ -344,7 +344,7 @@ func auto_equip_best() -> int:
 						max_v = maxf(0.01, float(ap_e["base"]) + float(ap_e["step"]) * 4.0)
 						break
 				var base_score: float = float(RARITY_CP[clampi(int(cand.get("rarity", 0)), 0, 4)]) * w_mult + clampf(cval / max_v, 0.0, 1.5) * 10.0
-				var score: float = base_score * (0.25 + 0.75 * eff_ratio) if eff_ratio >= 0.5 else base_score * 0.40 * eff_ratio
+				var score: float = base_score * eff_ratio * (0.88 + 0.12 * eff_ratio)
 				if score > best_score:
 					best_score = score
 					best_tid = tid
@@ -682,7 +682,7 @@ func get_gem_combat_power() -> int:
 
 func preview_equip_cp_delta(uid: int, tower_id: String, slot_idx: int = -1) -> int:
 	var g: Dictionary = get_gem_by_uid(uid)
-	if g.is_empty() or not TOWER_ORDER.has(tower_id):
+	if g.is_empty() or not TOWER_ORDER.has(tower_id) or str(g.get("tower", "")) != tower_id:
 		return 0
 	var max_s: int = max_slots_per_tower()
 	var pd: Dictionary = presets.get(active_preset, {})
