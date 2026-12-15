@@ -408,7 +408,7 @@ func merge_three_in_one() -> int:
 	return merged_total
 
 func get_reforge_cost(rarity: int) -> int:
-	var costs: Array[int] = [6, 15, 34, 58, 82]
+	var costs: Array[int] = [6, 14, 28, 46, 64]
 	return costs[clampi(rarity, 0, costs.size() - 1)]
 
 func reforge_gem(uid: int) -> bool:
@@ -454,7 +454,18 @@ func reforge_gem(uid: int) -> bool:
 				candidates.append(af)
 	if candidates.is_empty():
 		candidates = AFFIX_POOL.duplicate()
-	var picked: Dictionary = candidates[randi() % candidates.size()]
+	var rf_crit_sum: float = float(other_raw.get("crit_rate", 0.0))
+	var total_w: float = 0.0
+	for c_af in candidates:
+		total_w += maxf(0.25, _affix_weight(str(c_af["id"]), rf_crit_sum))
+	var roll_w: float = randf() * maxf(0.001, total_w)
+	var picked: Dictionary = candidates[candidates.size() - 1]
+	var acc_w: float = 0.0
+	for c_af in candidates:
+		acc_w += maxf(0.25, _affix_weight(str(c_af["id"]), rf_crit_sum))
+		if roll_w <= acc_w:
+			picked = c_af
+			break
 	g["prev_affix"] = cur_af
 	g["affix"] = str(picked["id"])
 	g["val"] = snappedf(float(picked["base"]) + float(picked["step"]) * float(r), 0.001)

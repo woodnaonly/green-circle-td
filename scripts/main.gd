@@ -1901,6 +1901,8 @@ func _rebuild_lobby_ui() -> void:
 	var sp_h: float = 30.0 if compact_h else 40.0
 	var vault_b: Button = _make_ivory_round_btn("🪙 %s %d/2" % [I18n.t("vault_short"), GameData.vault_tickets], sp_h, 11)
 	vault_b.custom_minimum_size = Vector2(108.0, sp_h)
+	vault_b.clip_text = true
+	vault_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vault_b.tooltip_text = ("🔒 " + I18n.t("lobby_locked_tip")) if not sel_unlocked else (I18n.t("lobby_vault_tip") if GameData.vault_tickets > 0 else I18n.t("lobby_vault_empty_tip"))
 	vault_b.disabled = (not sel_unlocked) or GameData.vault_tickets <= 0
 	vault_b.pressed.connect(func () -> void:
@@ -1915,6 +1917,8 @@ func _rebuild_lobby_ui() -> void:
 
 	var mut_b: Button = _make_ivory_round_btn("☠ %s (%d)" % [I18n.t("affix_short"), GameData.active_mutators.size()], sp_h, 11)
 	mut_b.custom_minimum_size = Vector2(108.0, sp_h)
+	mut_b.clip_text = true
+	mut_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	mut_b.tooltip_text = I18n.t("lobby_mut_tip") + "\n" + comb_tip
 	if GameData.active_mutators.size() > 0:
 		mut_b.add_theme_color_override("font_color", INK_RED)
@@ -1944,6 +1948,8 @@ func _rebuild_lobby_ui() -> void:
 	play_btn.disabled = not sel_unlocked
 	if not sel_unlocked:
 		play_btn.tooltip_text = I18n.t("chapter_locked_tip")
+	else:
+		play_btn.tooltip_text = I18n.tf("lobby_play_ready_tip_fmt", [I18n.pick(GameData.CHAPTERS[selected_chapter], "name"), I18n.t("start_campaign")])
 	var sel_cap: int = selected_chapter
 	play_btn.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click")
@@ -1994,6 +2000,8 @@ func _rebuild_lobby_ui() -> void:
 		end_btn.disabled = not sel_cleared
 		if not sel_cleared:
 			end_btn.tooltip_text = I18n.t("lobby_endless_locked_tip")
+		else:
+			end_btn.tooltip_text = I18n.t("lobby_endless_ready_tip")
 		end_btn.pressed.connect(func () -> void:
 			AudioManager.play_sfx("horn")
 			_enter_battle(sel_cap, true, false)
@@ -2483,7 +2491,8 @@ func _rebuild_battle_hud() -> void:
 	dps_panel.offset_left = -float(sr + dps_w)
 	dps_panel.offset_right = -float(sr)
 	dps_panel.offset_top = float(st_top + 60)
-	dps_panel.offset_bottom = minf(float(st_top + 332), get_viewport_rect().size.y - float(sb_bot + 64))
+	var dps_bot_pad_init: int = 108 if hud_vp.x < 1180.0 else 64
+	dps_panel.offset_bottom = minf(float(st_top + 332), get_viewport_rect().size.y - float(sb_bot + dps_bot_pad_init))
 	dps_panel.set_meta("st_top", st_top)
 	dps_panel.set_meta("sb_bot", sb_bot)
 	dps_panel.visible = dps_panel_open
@@ -2795,12 +2804,13 @@ func _rebuild_battle_hud() -> void:
 	battle_layer.add_child(hud_quick_target)
 
 	# Bottom-Left Prep-Only Frost Gate Planning Row (hides during active waves)
+	var narrow_gate: bool = hud_vp.x < 1180.0
 	gate_row = HBoxContainer.new()
 	gate_row.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	gate_row.offset_left = float(sl)
-	gate_row.offset_right = float(sl + 324)
-	gate_row.offset_top = -float(sb_bot + 62)
-	gate_row.offset_bottom = -float(sb_bot + 6)
+	gate_row.offset_right = float(sl + (276 if narrow_gate else 324))
+	gate_row.offset_top = -float(sb_bot + (198 if narrow_gate else 62))
+	gate_row.offset_bottom = -float(sb_bot + (148 if narrow_gate else 6))
 	gate_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gate_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	gate_row.add_theme_constant_override("separation", 4)
@@ -3160,7 +3170,8 @@ func _build_gates(forecast: Dictionary) -> void:
 	var names := [["gate_only"], ["gate_west", "gate_east"], ["gate_west", "gate_mid", "gate_boss"]]
 	for gate: int in forecast.gates:
 		var text := I18n.t(names[arena.chapter_tier][gate]) + "\n×" + str(forecast.gates[gate])
-		var button := _make_btn(text, Vector2(68, 52), Color("317fad"), 12)
+		var narrow_gb: bool = get_viewport_rect().size.x < 1180.0
+		var button := _make_btn(text, Vector2(56, 48) if narrow_gb else Vector2(68, 52), Color("317fad"), 11 if narrow_gb else 12)
 		button.set_meta("gate", gate)
 		button.set_meta("name", text)
 		button.pressed.connect(func () -> void:
@@ -3549,7 +3560,8 @@ func _refresh_live_counters() -> void:
 		var dps_top_y: float = float(dps_st + (100 if (hud_boss_wrap.visible and dps_vp.x < 1060.0) else 60))
 		dps_panel.offset_top = dps_top_y
 		var dps_max_h: float = 132.0 if _dps_top3_only else 272.0
-		dps_panel.offset_bottom = maxf(dps_top_y + 110.0, minf(dps_top_y + dps_max_h, dps_vp.y - float(dps_sb + 64)))
+		var dps_bot_pad: int = 108 if dps_vp.x < 1180.0 else 64
+		dps_panel.offset_bottom = maxf(dps_top_y + 110.0, minf(dps_top_y + dps_max_h, dps_vp.y - float(dps_sb + dps_bot_pad)))
 
 	var ucd: float = float(arena.hero["ult_cd"])
 	var umax: float = maxf(1.0, float(arena.hero["ult_max_cd"]))
@@ -3751,8 +3763,10 @@ func _refresh_battle_hud() -> void:
 	_refresh_mythic_ready_pad()
 	if hud_dps_btn != null:
 		hud_dps_btn.modulate = Color(0.82, 1.0, 0.86) if dps_panel_open else Color.WHITE
-	if dps_panel != null and dps_panel.visible:
-		_rebuild_dps_bars()
+	if dps_panel != null:
+		dps_panel.visible = dps_panel_open
+		if dps_panel.visible:
+			_rebuild_dps_bars()
 
 func _on_boss_interrupted(_boss_id: String, _delay_sec: float) -> void:
 	_boss_interrupt_flash_until = Time.get_ticks_msec() + 650
@@ -4476,13 +4490,13 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var trait_map: Dictionary = {
 				"sniper": [["+35%RNG·+10%SPD", "+35%程·+10%速", "+35%程·+10%速", Color(0.18, 0.44, 0.72)], ["×2.45 Boss·+12Pen", "×2.45首领·+12穿", "×2.45首領·+12穿", Color(0.66, 0.24, 0.16)]],
 				"multishot": [["×3 Volley·+8Pen", "×3齐射·+8穿", "×3齊射·+8穿", Color(0.18, 0.54, 0.28)], ["×1.65 Solo", "×1.65单焦", "×1.65單焦", Color(0.56, 0.36, 0.10)]],
-				"ice_lance": [["×3.15/3.80 Shatter", "×3.15/3.80碎冰", "×3.15/3.80碎冰", Color(0.14, 0.48, 0.76)], ["+24%SPD·+10Pen", "+24%速·+10穿", "+24%速·+10穿", Color(0.46, 0.22, 0.68)]],
+				"ice_lance": [["×3.60/4.40 Shatter", "×3.60/4.40碎冰", "×3.60/4.40碎冰", Color(0.14, 0.48, 0.76)], ["+24%SPD·+12Pen", "+24%速·+12穿", "+24%速·+12穿", Color(0.46, 0.22, 0.68)]],
 				"blizzard_spire": [["+16%SPD·+6Pen", "+16%速·+6穿", "+16%速·+6穿", Color(0.14, 0.48, 0.76)], ["×1.55/1.85 Chill", "×1.55/1.85冰伤", "×1.55/1.85冰傷", Color(0.18, 0.54, 0.44)]],
 				"venom_lord": [["+18%SPD·+9Pen", "+18%速·+9穿", "+18%速·+9穿", Color(0.32, 0.56, 0.14)], ["×2.25 Boss·-18Arm", "×2.25首领·-18甲", "×2.25首領·-18甲", Color(0.66, 0.18, 0.24)]],
 				"plague_cloud": [["+14%SPD·+5Pen", "+14%速·+5穿", "+14%速·+5穿", Color(0.32, 0.56, 0.14)], ["Contagion·Shred", "毒云蔓延·破甲", "毒雲蔓延·破甲", Color(0.46, 0.22, 0.68)]],
 				"siege_breaker": [["+15%SPD·+11Pen", "+15%速·+11穿", "+15%速·+11穿", Color(0.68, 0.28, 0.12)], ["×3.10 Boss·Stun", "×3.10首领·眩晕", "×3.10首領·眩暈", Color(0.58, 0.40, 0.10)]],
 				"cluster_bomb": [["+12%SPD·+6Pen", "+12%速·+6穿", "+12%速·+6穿", Color(0.68, 0.28, 0.12)], ["Hits Air·Splash", "对空集束·破甲", "對空集束·破甲", Color(0.18, 0.46, 0.72)]],
-				"chain_storm": [["6 Chains·+15%SPD", "6连锁·+15%速", "6連鎖·+15%速", Color(0.24, 0.42, 0.78)], ["+7Pen·75% Echo", "+7穿·75%回响", "+7穿·75%迴響", Color(0.58, 0.40, 0.10)]],
+				"chain_storm": [["6 Chains·+20%SPD", "6连锁·+20%速", "6連鎖·+20%速", Color(0.24, 0.42, 0.78)], ["+10Pen·90% Echo", "+10穿·90%回响", "+10穿·90%迴響", Color(0.58, 0.40, 0.10)]],
 				"thunder_orb": [["+22% SPD·+10Pen", "+22%速·+10穿", "+22%速·+10穿", Color(0.24, 0.42, 0.78)], ["×1.58 Boss/Air", "×1.58首领/空", "×1.58首領/空", Color(0.66, 0.22, 0.18)]],
 				"war_drum": [["+38% DMG", "+38%伤害", "+38%傷害", Color(0.72, 0.24, 0.16)], ["+30% SPD·+6%Crit", "+30%速·+6%暴", "+30%速·+6%暴", Color(0.62, 0.40, 0.10)]],
 				"gold_totem": [["+24%Gold·Crit", "+24%赏金·暴击", "+24%賞金·暴擊", Color(0.62, 0.42, 0.08)], ["+22%DMG·+18%SPD", "+22%伤/+18%速", "+22%傷/+18%速", Color(0.18, 0.54, 0.28)]]
@@ -4573,6 +4587,8 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 
 				var fnl: Label = Label.new()
 				fnl.text = "❂ %s (%dG)" % [I18n.pick(fm, "name"), fcost]
+				fnl.clip_text = true
+				fnl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 				fnl.add_theme_font_size_override("font_size", 15)
 				fnl.add_theme_color_override("font_color", INK_RED)
 				f_info_vb.add_child(fnl)
@@ -4593,9 +4609,13 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 				f_info_vb.add_child(fdl)
 
 				var fb: Button = _make_btn(I18n.t("fuse_mythic"), Vector2(124.0, 50.0), Color(0.68, 0.24, 0.18), 14)
+				fb.clip_text = true
+				fb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 				fb.disabled = arena.gold < fcost
 				if fb.disabled:
 					fb.tooltip_text = I18n.tf("fusion_shortfall_tip_fmt", [maxi(1, fcost - arena.gold)])
+				else:
+					fb.tooltip_text = I18n.tf("fusion_ready_tip_fmt", [fcost, I18n.pick(fm, "name")])
 				var pidx_cap: int = pidx
 				fb.mouse_entered.connect(func () -> void:
 					arena.fusion_highlight_pad = pidx_cap
@@ -4651,11 +4671,13 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			sp_lbl.text = I18n.tf("star_progress_fmt", [cur_star_i, sp_pct])
 			sp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			sp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sp_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 			var sf_cnt_i: int = int(arena.relics_owned.get("abyss_starforge", 0))
 			if sf_cnt_i > 0:
-				sp_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 				var sf_disc_pct: int = int(round((1.0 - maxf(0.64, pow(0.92, float(sf_cnt_i)))) * 100.0))
 				sp_lbl.tooltip_text = I18n.tf("starforge_disc_tip_fmt", [sf_cnt_i, sf_disc_pct])
+			else:
+				sp_lbl.tooltip_text = I18n.t("star_progress_tip")
 			_style_outlined_label(sp_lbl, 11 if compact_insp else 12, GOLD_TEXT, 2)
 			rvb.add_child(sp_lbl)
 
@@ -8447,7 +8469,7 @@ func _open_mutator_modal(animate: bool = true) -> void:
 		sc_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sc_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		sc_card.mouse_filter = Control.MOUSE_FILTER_PASS
-		sc_card.tooltip_text = "%s\n%s: %s\n%s: %s" % [I18n.pick(m, "name"), I18n.t("mutator_risk_hdr"), I18n.t("mut_risk_" + mid), I18n.t("mutator_reward_hdr"), I18n.t("mut_rew_" + mid)]
+		sc_card.tooltip_text = "%s\n%s: %s\n%s: %s" % [I18n.pick(m, "name"), I18n.t("mutator_risk_hdr"), I18n.t("mut_risk_" + mid), I18n.t("mutator_rew_hdr"), I18n.t("mut_rew_" + mid)]
 		var m_px: int = 10 if compact_m else 16
 		var m_py: int = 8 if compact_m else 12
 		if on:

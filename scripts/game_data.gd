@@ -129,7 +129,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
 		"branches": [
 			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "攻速+16%、+6穿透，冰环50%减速+破甲，对减速/冰冻1.55/1.85倍（小群聚焦）", "desc_tw": "攻速+16%、+6穿透，冰環50%減速+破甲，對減速/冰凍1.55/1.85倍（小群聚焦）", "desc_en": "+16% SPD, +6 Pierce, 50% slow+shred, 1.55x/1.85x chill (pack focus)"},
-			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "攻速+24%、+10穿透，对减速/冰冻3.15/3.80倍碎冰伤害并破甲", "desc_tw": "攻速+24%、+10穿透，對減速/冰凍3.15/3.80倍碎冰傷害並破甲", "desc_en": "+24% SPD, +10 Pierce, 3.15x/3.80x shatter DMG + shred vs slow/frozen"}
+			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "攻速+24%、+12穿透，对减速/冰冻3.60/4.40倍必中碎冰并破甲", "desc_tw": "攻速+24%、+12穿透，對減速/冰凍3.60/4.40倍必中碎冰並破甲", "desc_en": "+24% SPD, +12 Pierce, 3.60x/4.40x shatter DMG + shred vs slow/frozen"}
 		]
 	},
 	"poison": {
@@ -162,7 +162,7 @@ const TOWERS: Dictionary = {
 		"color": Color(0.62, 0.52, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_lightning.png",
 		"branches": [
-			{"id": "chain_storm", "name": "狂雷闪电链", "name_tw": "狂雷閃電鏈", "name_en": "Tempest Chain", "desc": "攻速+15%、+7穿透，弹跳6目标并感电+20%（单目标75%回响）", "desc_tw": "攻速+15%、+7穿透，彈跳6目標並感電+20%（單目標75%迴響）", "desc_en": "+15% SPD, +7 Pierce, 6 chains + 20% shock (75% solo echo)"},
+			{"id": "chain_storm", "name": "狂雷闪电链", "name_tw": "狂雷閃電鏈", "name_en": "Tempest Chain", "desc": "攻速+20%、+10穿透，弹跳6目标并感电+20%（单目标90%回响）", "desc_tw": "攻速+20%、+10穿透，彈跳6目標並感電+20%（單目標90%迴響）", "desc_en": "+20% SPD, +10 Pierce, 6 chains +20% shock (90% solo echo)"},
 			{"id": "thunder_orb", "name": "天罚雷神", "name_tw": "天罰雷神", "name_en": "Wrath Conduit", "desc": "高频+10穿透天雷，1.58倍轰击首领/精英/飞行（单目标1.5倍聚焦）", "desc_tw": "高頻+10穿透天雷，1.58倍轟擊首領/精英/飛行（單目標1.5倍聚焦）", "desc_en": "Rapid +10 Pierce smite (1.58x vs Boss/Elite/Air, 1.5x solo focus)"}
 		]
 	},
@@ -186,9 +186,9 @@ const MYTHIC_TOWERS: Dictionary = {
 		"dmg": 385.0, "rate": 0.58, "range": 300.0,
 		"color": Color(0.38, 0.88, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_frost_dragon.png",
-		"desc": "寒冰+雷霆合体：冰雷吐息+9穿透破甲，连锁5目标并深度冻结（单首领触发回响）",
-		"desc_tw": "寒冰+雷霆合體：冰雷吐息+9穿透破甲，連鎖5目標並深度凍結（單首領觸發迴響）",
-		"desc_en": "Frost+Lightning: +9 Pierce & shred cryo-chain across 5 foes (echoes vs solo boss)"
+		"desc": "寒冰+雷霆合体：冰雷吐息+12穿透破甲，连锁5目标并深度冻结（单首领触发65%回响）",
+		"desc_tw": "寒冰+雷霆合體：冰雷吐息+12穿透破甲，連鎖5目標並深度凍結（單首領觸發65%迴響）",
+		"desc_en": "Frost+Lightning: +12 Pierce & shred cryo-chain across 5 foes (65% solo echo)"
 	},
 	"plague_doom": {
 		"p1": "poison", "p2": "cannon", "cost": 880,
@@ -301,7 +301,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +26%", "desc_tw": "全塔傷害 +26%", "desc_en": "All Towers +26% DMG"},
 	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +24%", "desc_tw": "全塔攻速 +24%", "desc_en": "All Towers +24% Attack Speed"},
 	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14%，暴击率 +12% 且暴击伤害 +30%", "desc_tw": "全塔射程 +14%，暴擊率 +12% 且暴擊傷害 +30%", "desc_en": "+14% Range, +12% Crit Chance & +30% Crit DMG"},
-	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G 且利息档位 +25%", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G 且利息檔位 +25%", "desc_en": "+20% Kill Gold, +25G Interest Cap & +25% Interest Tiers"},
+	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息收益 ×1.25、上限 +25G 且档位 +25%", "desc_tw": "擊殺賞金 +20%，每波利息收益 ×1.25、上限 +25G 且檔位 +25%", "desc_en": "+20% Kill Gold, ×1.25 Interest Rate, +25G Cap & +25% Tiers"},
 	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英最终增伤 ×1.20，穿透 +3", "desc_tw": "對首領與精英最終增傷 ×1.20，穿透 +3", "desc_en": "×1.20 Boss/Elite DMG & +3 Armor Pierce"},
 	{"id": "frost_heart", "name": "凛冬冰晶核", "name_tw": "凜冬冰晶核", "name_en": "Winter Core", "desc": "减速效果增强且对被控敌人最终增伤 ×1.20", "desc_tw": "減速效果增強且對被控敵人最終增傷 ×1.20", "desc_en": "Stronger Slow & ×1.20 DMG vs Slowed"},
 	{"id": "arcane_tome", "name": "达拉然秘典", "name_tw": "達拉然秘典", "name_en": "Dalaran Tome", "desc": "主动技伤 +55%、全塔伤 +10%、冷却 -20%（含冲刺），首领灵魂 +1", "desc_tw": "主動技傷 +55%、全塔傷 +10%、冷卻 -20%（含衝刺），首領靈魂 +1", "desc_en": "+55% Skill DMG, +10% Tower DMG, -20% CD & +1 Boss Soul"},
@@ -311,7 +311,7 @@ const RELICS: Array[Dictionary] = [
 const ABYSS_BLESSINGS: Array[Dictionary] = [
 	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全塔终伤 ×1.20（英雄 ×1.18 / 技能 ×1.16，累乘）、穿透 +3 且负甲下限 -1.5（最低 -16）", "desc_tw": "可疊加：全塔終傷 ×1.20（英雄 ×1.18 / 技能 ×1.16，累乘）、穿透 +3 且負甲下限 -1.5（最低 -16）", "desc_en": "Stackable: ×1.20 Tower DMG (×1.18 Hero / ×1.16 Skills, multiplicative), +3 Pierce & -1.5 Armor Floor (to -16)"},
 	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~4⚒ 神铸锤 + 520G+，突破费 -8%(上限-36%)，星铸塔伤 ×1.09~1.18(累乘)", "desc_tw": "可疊加：即刻獲贈 2~4⚒ 神鑄錘 + 520G+，突破費 -8%(上限-36%)，星鑄塔傷 ×1.09~1.18(累乘)", "desc_en": "Stackable: +2~4⚒ Hammers, +520G+, -8% Star Cost (max -36%) & ×1.09~1.18 Starred DMG (mult)"},
-	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +22%、暴击率 +6%、暴击伤害 +35% 且技能冷却加快 +8%", "desc_tw": "可疊加：全軍攻速 +22%、暴擊率 +6%、暴擊傷害 +35% 且技能冷卻加快 +8%", "desc_en": "Stackable: +22% Attack SPD, +6% Crit, +35% Crit DMG & +8% CD Haste"}
+	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全塔攻速 ×1.12(累乘)、英雄 +22%、暴击率 +6%、暴伤 +35% 且冷却加快 +8%", "desc_tw": "可疊加：全塔攻速 ×1.12(累乘)、英雄 +22%、暴擊率 +6%、暴傷 +35% 且冷卻加快 +8%", "desc_en": "Stackable: ×1.12 Tower SPD (mult), +22% Hero SPD, +6% Crit, +35% Crit DMG & +8% CD"}
 ]
 
 const MUTATORS: Array[Dictionary] = [

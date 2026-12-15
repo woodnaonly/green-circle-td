@@ -476,6 +476,16 @@ func play_overdrive_urgent_sfx() -> void:
 	play_sfx("aura", -9.6, 1.28)
 	vibrate(14)
 
+func play_overdrive_end_sfx() -> void:
+	play_sfx("aura", -6.8, 0.76)
+	play_sfx("bond", -9.4, 0.82)
+	vibrate(10)
+
+func play_blood_frenzy_sfx() -> void:
+	play_sfx("boss_skill", -5.8, 1.24)
+	play_sfx("aura", -8.4, 0.86)
+	vibrate(22)
+
 func play_active_skill_ready_sfx(skill_id: String) -> void:
 	if skill_id == "blizzard":
 		play_sfx("frost", -8.2, 1.34)
@@ -589,6 +599,10 @@ func play_serpent_ward_shot_sfx() -> void:
 	_last_serpent_shot_ms = now_ms
 	play_sfx("poison", -9.2, 1.22)
 	play_sfx("aura", -12.5, 1.32)
+
+func play_serpent_ward_expire_sfx() -> void:
+	play_sfx("poison", -9.8, 0.78)
+	play_sfx("aura", -12.8, 0.80)
 
 func play_tower_build_sfx(tower_id: String) -> void:
 	match tower_id:

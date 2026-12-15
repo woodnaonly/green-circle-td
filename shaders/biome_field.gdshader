@@ -12,6 +12,7 @@ uniform float tension : hint_range(0.0, 1.0) = 0.0;
 uniform float boss_focus : hint_range(0.0, 1.0) = 0.0;
 uniform float overdrive_focus : hint_range(0.0, 1.0) = 0.0;
 uniform float overdrive_urgent : hint_range(0.0, 1.0) = 0.0;
+uniform float wave_warmth : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 anomaly_tint = vec3(0.0);
 uniform float anomaly_strength : hint_range(0.0, 1.0) = 0.0;
 uniform int anomaly_kind = 0;
@@ -192,6 +193,12 @@ void fragment() {
 		ink += od_col * (0.045 + 0.075 * ley) * od_edge * overdrive_focus * od_pulse;
 		float od_center = (1.0 - od_edge) * (0.012 + 0.018 * ley) * (1.0 + 0.45 * overdrive_urgent);
 		ink += od_col * od_center * overdrive_focus * od_pulse;
+	}
+	if (wave_warmth > 0.005) {
+		float w_rad = 1.0 - smoothstep(0.08, 0.78, length(UV - vec2(0.5)));
+		vec3 w_col = (chapter == 1) ? vec3(0.11, 0.16, 0.19) : ((chapter == 2) ? vec3(0.19, 0.12, 0.05) : vec3(0.16, 0.14, 0.06));
+		float w_shimmer = 0.86 + 0.14 * sin(dot(place, vec2(0.011, -0.009)) + elapsed * 2.2);
+		ink += w_col * (0.28 + 0.72 * w_rad) * w_shimmer * wave_warmth * 0.44;
 	}
 	COLOR = vec4(ink, 1.0);
 }

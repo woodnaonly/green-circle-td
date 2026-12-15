@@ -16,6 +16,7 @@ var _tension := 0.0
 var _boss_focus := 0.0
 var _overdrive_focus := 0.0
 var _overdrive_urgent := 0.0
+var _wave_warmth := 0.0
 var _tension_vignette: Array[GradientTexture2D] = []
 var _anomaly_strength := 0.0
 var _anomaly_tint := Color(0.0, 0.0, 0.0)
@@ -52,6 +53,7 @@ func place_tile(tile: Texture2D, view: Rect2, viewport_size: Vector2, span: floa
 	_paint.set_shader_parameter("boss_focus", _boss_focus * (0.65 if quality == 1 else 1.0))
 	_paint.set_shader_parameter("overdrive_focus", _overdrive_focus * (0.60 if quality == 1 else 1.0))
 	_paint.set_shader_parameter("overdrive_urgent", _overdrive_urgent)
+	_paint.set_shader_parameter("wave_warmth", _wave_warmth * (0.60 if quality == 1 else 1.0))
 	_paint.set_shader_parameter("anomaly_tint", Vector3(_anomaly_tint.r, _anomaly_tint.g, _anomaly_tint.b))
 	_paint.set_shader_parameter("anomaly_strength", _anomaly_strength)
 	var a_kind: int = 1 if _anomaly_id == "blood" else (2 if _anomaly_id == "rift" else (3 if _anomaly_id == "soul" else 0))
@@ -63,12 +65,16 @@ func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "", 
 	_boss_focus = move_toward(_boss_focus, 1.0 if boss_active else 0.0, dt * 1.15)
 	_overdrive_focus = move_toward(_overdrive_focus, 1.0 if overdrive_rem > 0.0 else 0.0, dt * 1.65)
 	_overdrive_urgent = move_toward(_overdrive_urgent, 1.0 if (overdrive_rem > 0.0 and overdrive_rem <= 3.5) else 0.0, dt * 3.0)
+	_wave_warmth = move_toward(_wave_warmth, 0.0, dt * 0.58)
 	var target_a := 1.0 if anomaly_id != "" else 0.0
 	_anomaly_strength = move_toward(_anomaly_strength, target_a, dt * 0.65)
 	if anomaly_id != "":
 		_anomaly_id = anomaly_id
 		var goal_col := Color(0.88, 0.16, 0.22) if anomaly_id == "blood" else (Color(0.28, 0.76, 1.0) if anomaly_id == "rift" else Color(0.70, 0.34, 0.98))
 		_anomaly_tint = _anomaly_tint.lerp(goal_col, clampf(dt * 3.0, 0.0, 1.0))
+
+func pulse_wave_warmth(strength: float = 0.72) -> void:
+	_wave_warmth = maxf(_wave_warmth, clampf(strength, 0.0, 1.0))
 
 # Draw sparse folded leaves in the existing world transform, before roads,
 # pedestals or actors. A fixed sequence means no use of the battle RNG.
