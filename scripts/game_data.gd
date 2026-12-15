@@ -69,7 +69,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"world_w": 2560.0,
 		"world_h": 720.0,
 		"rec_cp": 3500,
-		"start_gold": 390,
+		"start_gold": 435,
 		"hp_mul": 6.15,
 		"monster_cap": 46
 	},
@@ -102,7 +102,7 @@ const CHAPTERS: Array[Dictionary] = [
 		"world_w": 4480.0,
 		"world_h": 720.0,
 		"rec_cp": 7800,
-		"start_gold": 480,
+		"start_gold": 560,
 		"hp_mul": 7.65,
 		"monster_cap": 52
 	}
@@ -129,7 +129,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_frost.png",
 		"branches": [
 			{"id": "blizzard_spire", "name": "极寒冰环", "name_tw": "極寒冰環", "name_en": "Glacial Nova", "desc": "范围冰环减速50%并概率冰封", "desc_tw": "範圍冰環減速50%並機率冰封", "desc_en": "AoE 50% slow & freeze proc"},
-			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "对减速/冰冻目标造成2.1倍碎冰伤害", "desc_tw": "對減速/冰凍目標造成2.1倍碎冰傷害", "desc_en": "2.1x shatter DMG vs slowed/frozen"}
+			{"id": "ice_lance", "name": "碎冰魔枪", "name_tw": "碎冰魔槍", "name_en": "Shatter Lance", "desc": "对减速/冰冻目标造成2.45/2.75倍碎冰伤害", "desc_tw": "對減速/冰凍目標造成2.45/2.75倍碎冰傷害", "desc_en": "2.45x/2.75x shatter DMG vs slowed/frozen"}
 		]
 	},
 	"poison": {
@@ -503,14 +503,14 @@ func get_patrol_elapsed_sec() -> int:
 
 func claim_patrol_rewards() -> Dictionary:
 	var sec: int = get_patrol_elapsed_sec()
-	if sec < 60:
+	if sec < 300:
 		return {}
 	var mins: float = float(sec) / 60.0
 	var ch_prog: int = int(is_chapter_cleared(0)) + int(is_chapter_cleared(1)) + int(is_chapter_cleared(2))
 	var prog_mul: float = 1.0 + float(ch_prog) * 0.18
-	var gain_souls: int = maxi(4, int(round(mins * 0.45 * prog_mul)))
-	var gain_dust: int = maxi(10, int(round(mins * 1.1 * prog_mul)))
-	var gain_silver: int = mini(4, 1 + int(mins / 180.0)) if mins >= 25.0 else 0
+	var gain_souls: int = maxi(2, int(round(mins * 0.45 * prog_mul)))
+	var gain_dust: int = maxi(5, int(round(mins * 1.1 * prog_mul)))
+	var gain_silver: int = mini(4, int(mins / 90.0))
 	souls += gain_souls
 	stardust += gain_dust
 	silver_keys += gain_silver

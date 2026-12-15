@@ -77,6 +77,12 @@ void fragment() {
 			float g2 = sin(place.x * 0.14 - place.y * 0.19 - elapsed * 0.95);
 			float glint = pow(smoothstep(0.58, 1.0, g1 * g2), 2.0);
 			ink += vec3(0.78, 0.96, 1.0) * glint * 0.22 * (1.0 + 0.35 * tension);
+			float crevasse = pow(1.0 - abs(sin(dot(place, vec2(0.019, -0.027)) + 0.55 * bend)), 8.0) * (1.0 - frost);
+			ink = mix(ink, ink * vec3(0.76, 0.90, 1.04), crevasse * 0.42);
+			float au_a = sin(dot(place, vec2(0.008, 0.013)) - elapsed * 0.34);
+			float au_b = sin(dot(place, vec2(-0.012, 0.007)) + elapsed * 0.23);
+			float aurora = smoothstep(0.42, 1.0, au_a * au_b) * (1.0 - frost);
+			ink += vec3(0.08, 0.19, 0.24) * aurora * (0.28 + 0.45 * tension);
 		}
 	} else {
 		ink = texture(TEXTURE, uv).rgb * tint;

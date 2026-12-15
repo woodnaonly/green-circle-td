@@ -359,8 +359,8 @@ func merge_three_in_one() -> int:
 					var gb: Dictionary = get_gem_by_uid(int(ub))
 					var afa: String = str(ga.get("affix", ""))
 					var afb: String = str(gb.get("affix", ""))
-					var sa: int = (2 if bool(cap_st.get(afa, {}).get("capped", false)) else 0) + (1 if BONUS_CAPS.has(afa) else 0)
-					var sb: int = (2 if bool(cap_st.get(afb, {}).get("capped", false)) else 0) + (1 if BONUS_CAPS.has(afb) else 0)
+					var sa: int = 2 if bool(cap_st.get(afa, {}).get("capped", false)) else (1 if (BONUS_CAPS.has(afa) and float(cap_st.get(afa, {}).get("raw", 0.0)) + float(ga.get("val", 0.0)) > float(BONUS_CAPS[afa]) + 0.0005) else 0)
+					var sb: int = 2 if bool(cap_st.get(afb, {}).get("capped", false)) else (1 if (BONUS_CAPS.has(afb) and float(cap_st.get(afb, {}).get("raw", 0.0)) + float(gb.get("val", 0.0)) > float(BONUS_CAPS[afb]) + 0.0005) else 0)
 					if sa != sb:
 						return sa > sb
 					var wa: float = _affix_weight(afa)

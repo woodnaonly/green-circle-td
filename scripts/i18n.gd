@@ -272,6 +272,7 @@ const DICT: Dictionary = {
 	"settle_dmg_hdr": {"zh_cn": "⚔ 伤害贡献榜", "zh_tw": "⚔ 傷害貢獻榜", "en": "⚔ Damage Breakdown"},
 	"settle_dmg_other": {"zh_cn": "其他塔", "zh_tw": "其他塔", "en": "Other"},
 	"settle_kills_fmt": {"zh_cn": "%d杀", "zh_tw": "%d殺", "en": "%dK"},
+	"settle_mvp_eff_fmt": {"zh_cn": "♛ MVP %s · %s/G", "zh_tw": "♛ MVP %s · %s/G", "en": "♛ MVP %s · %s/G"},
 	"counter_thunder_interrupt": {"zh_cn": "⚡ 雷霆打断/破冰", "zh_tw": "⚡ 雷霆打斷/破冰", "en": "⚡ Thunder Interrupt"},
 	"counter_shield_break": {"zh_cn": "🛡 点击/雷霆破盾", "zh_tw": "🛡 點擊/雷霆破盾", "en": "🛡 Break Shield"},
 	"counter_anti_heal": {"zh_cn": "☠ 剧毒禁疗", "zh_tw": "☠ 劇毒禁療", "en": "☠ Poison Anti-Heal"},
