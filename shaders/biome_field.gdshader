@@ -65,6 +65,9 @@ void fragment() {
 			float fiss_beat = 0.55 + 0.45 * sin(elapsed * 1.45 + place.y * 0.009);
 			ink += vec3(0.95, 0.34, 0.08) * fiss * (0.24 * fiss_beat) * lava_boost;
 			ink += vec3(1.0, 0.82, 0.36) * fiss * fiss * (0.14 * core_beat) * lava_boost;
+			// Storybook cold-pressed parchment weave on cooled obsidian plates
+			float lava_weave = sin(place.x * 0.24) * sin(place.y * 0.24) * (1.0 - molten) * 0.014;
+			ink += vec3(0.032, 0.020, 0.016) * lava_weave;
 		}
 		ink = mix(ink, ink * vec3(0.92, 0.90, 0.98), (1.0 - molten) * 0.18 * tension);
 		ink += vec3(0.060, 0.018, 0.0) * molten * tension;
@@ -100,6 +103,9 @@ void fragment() {
 			float ic2 = sin(place.x * 0.041 - place.y * 0.059 + elapsed * 0.42);
 			float ice_caustic = pow(smoothstep(0.35, 1.0, ic1 * ic2), 2.0) * (1.0 - frost) * (1.0 - crevasse);
 			ink += vec3(0.10, 0.22, 0.28) * ice_caustic * 0.14;
+			// Storybook cold-pressed paper weave on frost plains
+			float frost_weave = sin(place.x * 0.24) * sin(place.y * 0.24) * 0.014;
+			ink += vec3(0.020, 0.028, 0.034) * frost_weave;
 			float storm_sh = smoothstep(0.20, 0.86, sin(dot(place, vec2(0.0078, 0.0056)) - elapsed * 0.26) * 0.6 + sin(dot(place, vec2(-0.0054, 0.0082)) + elapsed * 0.18) * 0.4);
 			ink *= mix(1.0, 0.925, storm_sh * 0.62);
 		}

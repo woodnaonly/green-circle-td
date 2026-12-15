@@ -1547,7 +1547,7 @@ func _rebuild_lobby_ui() -> void:
 	var key_total_l: int = GameData.silver_keys + GameData.gold_keys
 	var has_gem_over_l: bool = false
 	for ck_l in GemSystem.get_cap_status().values():
-		if float(ck_l.get("over", 0.0)) > 0.0001:
+		if bool(ck_l.get("over", false)):
 			has_gem_over_l = true
 			break
 	var shrine_ready_l: int = 0
@@ -2071,7 +2071,7 @@ func _rebuild_battle_hud() -> void:
 	var gold_hb: HBoxContainer = HBoxContainer.new()
 	gold_hb.add_theme_constant_override("separation", 4)
 	gold_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	gold_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gold_hb.mouse_filter = Control.MOUSE_FILTER_PASS
 	top_hb.add_child(gold_hb)
 
 	var pouch_tex: Texture2D = _get_tex("res://assets/ui/kr_coin_pouch.png")
@@ -2082,7 +2082,7 @@ func _rebuild_battle_hud() -> void:
 	hud_gold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud_gold_lbl.add_theme_font_size_override("font_size", 15)
 	hud_gold_lbl.add_theme_color_override("font_color", Color(0.56, 0.31, 0.04))
-	hud_gold_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_gold_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	gold_hb.add_child(hud_gold_lbl)
 
 	_add_top_sep.call()
@@ -2151,6 +2151,7 @@ func _rebuild_battle_hud() -> void:
 	hud_bonds_btn.flat = true
 	hud_bonds_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hud_bonds_btn.focus_mode = Control.FOCUS_NONE
+	hud_bonds_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_bonds_btn.add_theme_font_size_override("font_size", 11 if _st_compact else 12)
 	hud_bonds_btn.add_theme_color_override("font_color", Color(0.18, 0.44, 0.22))
 	hud_bonds_btn.add_theme_color_override("font_hover_color", Color(0.10, 0.34, 0.14))
@@ -2165,6 +2166,7 @@ func _rebuild_battle_hud() -> void:
 	hud_relics_btn.flat = true
 	hud_relics_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hud_relics_btn.focus_mode = Control.FOCUS_NONE
+	hud_relics_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_relics_btn.add_theme_font_size_override("font_size", 11 if _st_compact else 12)
 	hud_relics_btn.add_theme_color_override("font_color", Color(0.58, 0.34, 0.06))
 	hud_relics_btn.add_theme_color_override("font_hover_color", Color(0.42, 0.22, 0.02))
@@ -2196,11 +2198,13 @@ func _rebuild_battle_hud() -> void:
 	hud_anomaly_lbl.flat = true
 	hud_anomaly_lbl.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	hud_anomaly_lbl.focus_mode = Control.FOCUS_NONE
+	hud_anomaly_lbl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hud_anomaly_lbl.clip_text = _st_compact
 	if _st_compact:
 		hud_anomaly_lbl.custom_minimum_size = Vector2(148.0, 0.0)
 	hud_anomaly_lbl.add_theme_font_size_override("font_size", 11 if _st_compact else 12)
 	hud_anomaly_lbl.add_theme_color_override("font_color", INK_RED)
+	hud_anomaly_lbl.add_theme_color_override("font_hover_color", INK_RED.darkened(0.18))
 	hud_anomaly_lbl.visible = false
 	hud_anomaly_lbl.pressed.connect(func () -> void:
 		AudioManager.play_sfx("click", -4.0)
@@ -2936,7 +2940,6 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 			rel_k_idx = 2
 		if rel_k_idx >= 0 and rel_k_idx < _relic_modal_ids.size():
 			var chosen_rid: String = _relic_modal_ids[rel_k_idx]
-			AudioManager.play_sfx("upgrade")
 			_clear_modals()
 			arena.apply_relic_choice(chosen_rid)
 			get_viewport().set_input_as_handled()
@@ -3146,7 +3149,7 @@ func _refresh_spell_orb(orb: SpellOrbWidget, skill_id: String) -> void:
 				break
 	if (skill_id == "thunder" or skill_id == "blizzard") and orb.cd_rem <= 0.0:
 		var ab_th: Dictionary = arena.get_active_boss()
-		if not ab_th.is_empty() and not bool(ab_th.get("bounty_boss", false)) and not bool(ab_th.get("xp_boss", false)):
+		if not ab_th.is_empty() and arena._has_threat_boss_cast(ab_th):
 			var b_ccd: float = float(ab_th.get("cast_cd", 99.0))
 			if b_ccd > 0.0 and b_ccd < 2.5:
 				has_boss_windup = true
@@ -3202,8 +3205,20 @@ func _refresh_live_counters() -> void:
 
 	if arena.vault_mode:
 		hud_gold_lbl.text = "%dG (+%d)" % [arena.gold, arena.vault_gold_earned]
+		hud_gold_lbl.tooltip_text = ""
 	else:
 		hud_gold_lbl.text = str(arena.gold)
+		if arena.gold != _last_hud_gold:
+			var econ_lv_t: int = GameData.get_talent_level("econ_mastery")
+			var gl_add_t: int = (25 + (maxi(0, arena.wave - 30) * 2 if arena.endless_mode else 0)) if arena.relics_owned.has("goblin_ledger") else 0
+			var end_m_t: float = (1.0 + float(maxi(0, arena.wave - 30)) * 0.08) if (arena.endless_mode and arena.wave > 30) else 1.0
+			var cap_t: int = int(round(float(45 + econ_lv_t * 6 + gl_add_t) * end_m_t))
+			var br_m_t: float = end_m_t * (1.0 + float(econ_lv_t) * 0.04 + (0.25 if arena.relics_owned.has("goblin_ledger") else 0.0))
+			var t1_t: float = 200.0 * br_m_t
+			var t2_t: float = 300.0 * br_m_t
+			var b3_r: float = 0.055 if (arena.endless_mode and arena.wave > 30) else 0.045
+			var est_int: int = mini(cap_t, int(round(minf(float(arena.gold), t1_t) * 0.1 + clampf(float(arena.gold) - t1_t, 0.0, t2_t) * 0.06 + maxf(0.0, float(arena.gold) - (t1_t + t2_t)) * b3_r)))
+			hud_gold_lbl.tooltip_text = I18n.tf("hud_gold_interest_tip_fmt", [est_int, cap_t])
 	if _last_hud_gold >= 0 and arena.gold - _last_hud_gold >= 25 and hud_gold_lbl != null and is_inside_tree():
 		if _gold_pop_tween != null and _gold_pop_tween.is_valid():
 			_gold_pop_tween.kill()
@@ -4265,7 +4280,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 				"ice_lance": [["×2.75 Shatter", "×2.75碎冰", "×2.75碎冰", Color(0.14, 0.48, 0.76)], ["+7 Pen·Shred", "+7穿·破甲", "+7穿·破甲", Color(0.46, 0.22, 0.68)]],
 				"blizzard_spire": [["Wide AoE", "大范围AoE", "大範圍AoE", Color(0.14, 0.48, 0.76)], ["Heavy Slow", "强力群控", "強力群控", Color(0.18, 0.54, 0.44)]],
 				"venom_lord": [["-18 Armor", "-18破甲", "-18破甲", Color(0.32, 0.56, 0.14)], ["Anti-Heal", "14s禁疗", "14s禁療", Color(0.66, 0.18, 0.24)]],
-				"plague_cloud": [["Contagion", "死后蔓延", "死後蔓延", Color(0.32, 0.56, 0.14)], ["AoE DoT", "群体毒雾", "群體毒霧", Color(0.46, 0.22, 0.68)]],
+				"plague_cloud": [["Contagion", "死后蔓延", "死後蔓延", Color(0.32, 0.56, 0.14)], ["AoE DoT·Shred", "群体毒·破甲", "群體毒·破甲", Color(0.46, 0.22, 0.68)]],
 				"siege_breaker": [["+105% DMG·+7Pen", "+105%伤·+7穿", "+105%傷·+7穿", Color(0.68, 0.28, 0.12)], ["28% Stun", "28%眩晕", "28%眩暈", Color(0.58, 0.40, 0.10)]],
 				"cluster_bomb": [["+35% Splash", "超大溅射", "超大濺射", Color(0.68, 0.28, 0.12)], ["Hits Air", "对空集束", "對空集束", Color(0.18, 0.46, 0.72)]],
 				"chain_storm": [["6 Chains", "6段连锁", "6段連鎖", Color(0.24, 0.42, 0.78)], ["Shock +20%", "感电+20%", "感電+20%", Color(0.58, 0.40, 0.10)]],
@@ -5614,14 +5629,33 @@ func _open_gem_workshop_modal(animate: bool = true) -> void:
 	var auto_b: Button = _make_btn(I18n.t("auto_equip"), Vector2(68.0 if compact_gw else 106.0, gw_btn_h), Color(0.20, 0.46, 0.74), gw_btn_fs)
 	auto_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	auto_b.pressed.connect(func () -> void:
-		GemSystem.auto_equip_best()
-		AudioManager.play_sfx("upgrade")
+		var chg_n: int = GemSystem.auto_equip_best()
+		if chg_n > 0:
+			AudioManager.play_sfx("upgrade")
+			_show_toast(I18n.tf("auto_equip_done_fmt", [chg_n]), GOLD_TEXT)
+		else:
+			AudioManager.play_sfx("click")
+			_show_toast(I18n.t("auto_equip_same_toast"))
 		_open_gem_workshop_modal(false)
 	)
 	preset_row.add_child(auto_b)
 
-	var mrg_b: Button = _make_btn(I18n.t("merge_3"), Vector2(72.0 if compact_gw else 114.0, gw_btn_h), Color(0.62, 0.42, 0.12), gw_btn_fs)
+	var merge_buckets: Dictionary = {}
+	for mg in GemSystem.inventory:
+		var m_uid: int = int(mg.get("uid", 0))
+		var m_r: int = int(mg.get("rarity", 0))
+		if m_r >= 4 or bool(mg.get("locked", false)) or GemSystem.is_gem_equipped_anywhere(m_uid):
+			continue
+		var m_k: String = "%s_%d" % [str(mg.get("tower", "archer")), m_r]
+		merge_buckets[m_k] = int(merge_buckets.get(m_k, 0)) + 1
+	var merge_ready: int = 0
+	for mv in merge_buckets.values():
+		merge_ready += int(mv) / 3
+	var mrg_lbl: String = ("%s (%d)" % [I18n.t("merge_3"), merge_ready]) if merge_ready > 0 else I18n.t("merge_3")
+	var mrg_b: Button = _make_btn(mrg_lbl, Vector2(72.0 if compact_gw else 114.0, gw_btn_h), Color(0.66, 0.44, 0.12) if merge_ready > 0 else Color(0.36, 0.24, 0.14), gw_btn_fs)
 	mrg_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mrg_b.clip_text = true
+	mrg_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	mrg_b.pressed.connect(func () -> void:
 		var merged_n: int = GemSystem.merge_three_in_one()
 		if merged_n > 0:

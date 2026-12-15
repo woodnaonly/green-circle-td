@@ -140,7 +140,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_poison.png",
 		"branches": [
 			{"id": "venom_lord", "name": "腐化蚀骨", "name_tw": "腐化蝕骨", "name_en": "Corrosive Venom", "desc": "叠毒破甲并施加14秒强效禁疗", "desc_tw": "疊毒破甲並施加14秒強效禁療", "desc_en": "Armor shred DoT + 14s Anti-Heal"},
-			{"id": "plague_cloud", "name": "瘟疫毒雾", "name_tw": "瘟疫毒霧", "name_en": "Plague Miasma", "desc": "溅射毒云，死亡怪物引爆传染", "desc_tw": "濺射毒雲，死亡怪物引爆傳染", "desc_en": "Splash poison & death contagion"}
+			{"id": "plague_cloud", "name": "瘟疫毒雾", "name_tw": "瘟疫毒霧", "name_en": "Plague Miasma", "desc": "溅射毒云破甲+禁疗，死亡怪物引爆传染", "desc_tw": "濺射毒雲破甲+禁療，死亡怪物引爆傳染", "desc_en": "Splash poison, armor shred & death contagion"}
 		]
 	},
 	"cannon": {
@@ -151,7 +151,7 @@ const TOWERS: Dictionary = {
 		"sprite": "res://assets/sprites/towers/tower_cannon.png",
 		"turret": "res://assets/sprites/towers/turret_cannon.png",
 		"branches": [
-			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "超大溅射半径并分裂子炸弹", "desc_tw": "超大濺射半徑並分裂子炸彈", "desc_en": "Huge AoE splash + cluster bombs"},
+			{"id": "cluster_bomb", "name": "集束轰炸", "name_tw": "集束轟炸", "name_en": "Cluster Mortar", "desc": "可对空超大溅射半径并分裂子炸弹", "desc_tw": "可對空超大濺射半徑並分裂子炸彈", "desc_en": "Anti-air huge AoE splash + cluster bombs"},
 			{"id": "siege_breaker", "name": "震地巨炮", "name_tw": "震地巨砲", "name_en": "Earthshaker", "desc": "高额破甲重击并概率震晕目标", "desc_tw": "高額破甲重擊並機率震暈目標", "desc_en": "Heavy armor crush + stun proc"}
 		]
 	},
@@ -216,14 +216,14 @@ const MYTHIC_TOWERS: Dictionary = {
 		"dmg": 250.0, "rate": 0.46, "range": 310.0,
 		"color": Color(0.56, 0.68, 1.0),
 		"sprite": "res://assets/sprites/towers/tower_storm_shrine.png",
-		"desc": "神箭+雷霆合体：4连齐射×4次跳跃闪电箭雨清场",
-		"desc_tw": "神箭+雷霆合體：4連齊射×4次跳躍閃電箭雨清場",
-		"desc_en": "Archer+Lightning: 4-arrow volley × 4-chain storm arcs"
+		"desc": "神箭+雷霆合体：4连齐射×4次跳跃闪电箭雨，+14穿透且单目标高额聚焦",
+		"desc_tw": "神箭+雷霆合體：4連齊射×4次跳躍閃電箭雨，+14穿透且單目標高額聚焦",
+		"desc_en": "Archer+Lightning: 4-arrow volley × 4-chain storm arcs, +14 pierce & single-target focus"
 	},
 	"cryo_fortress": {
 		"p1": "cannon", "p2": "frost", "cost": 880,
 		"name": "极寒冰爆要塞", "name_tw": "極寒冰爆要塞", "name_en": "Absolute Zero Fortress",
-		"dmg": 415.0, "rate": 0.72, "range": 290.0,
+		"dmg": 460.0, "rate": 0.72, "range": 290.0,
 		"color": Color(0.45, 0.84, 0.98),
 		"sprite": "res://assets/sprites/towers/tower_cryo_fortress.png",
 		"desc": "重炮+寒冰合体：绝对零度重炮轰击，范围冰封、破甲与1.55倍碎冰",
@@ -301,7 +301,7 @@ const RELICS: Array[Dictionary] = [
 	{"id": "sharp_blades", "name": "锋锐奥金刃", "name_tw": "鋒銳奧金刃", "name_en": "Arcanite Blades", "desc": "全塔伤害 +22%", "desc_tw": "全塔傷害 +22%", "desc_en": "All Towers +22% DMG"},
 	{"id": "haste_drums", "name": "疾风战鼓", "name_tw": "疾風戰鼓", "name_en": "Windfury Drums", "desc": "全塔攻速 +20%", "desc_tw": "全塔攻速 +20%", "desc_en": "All Towers +20% Attack Speed"},
 	{"id": "eagle_lens", "name": "鹰眼望远镜", "name_tw": "鷹眼望遠鏡", "name_en": "Eagle Scope", "desc": "全塔射程 +14%，暴击率 +12% 且暴击伤害 +20%", "desc_tw": "全塔射程 +14%，暴擊率 +12% 且暴擊傷害 +20%", "desc_en": "+14% Range, +12% Crit Chance & +20% Crit DMG"},
-	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G", "desc_en": "+20% Kill Gold & +25G Interest Cap"},
+	{"id": "goblin_ledger", "name": "地精黄金账本", "name_tw": "地精黃金賬本", "name_en": "Goblin Gold Ledger", "desc": "击杀赏金 +20%，每波利息上限 +25G 且利息档位 +25%", "desc_tw": "擊殺賞金 +20%，每波利息上限 +25G 且利息檔位 +25%", "desc_en": "+20% Kill Gold, +25G Interest Cap & +25% Interest Tiers"},
 	{"id": "giant_slayer", "name": "弑神破甲矛", "name_tw": "弒神破甲矛", "name_en": "Titan Slayer Spear", "desc": "对首领与精英最终增伤 ×1.25，穿透 +4", "desc_tw": "對首領與精英最終增傷 ×1.25，穿透 +4", "desc_en": "×1.25 Boss/Elite DMG & +4 Armor Pierce"},
 	{"id": "frost_heart", "name": "凛冬冰晶核", "name_tw": "凜冬冰晶核", "name_en": "Winter Core", "desc": "减速效果增强且对被控敌人最终增伤 ×1.20", "desc_tw": "減速效果增強且對被控敵人最終增傷 ×1.20", "desc_en": "Stronger Slow & ×1.20 DMG vs Slowed"},
 	{"id": "arcane_tome", "name": "达拉然秘典", "name_tw": "達拉然秘典", "name_en": "Dalaran Tome", "desc": "主动技伤 +55%、全塔伤 +10%、冷却 -20%（含冲刺），首领灵魂 +1", "desc_tw": "主動技傷 +55%、全塔傷 +10%、冷卻 -20%（含衝刺），首領靈魂 +1", "desc_en": "+55% Skill DMG, +10% Tower DMG, -20% CD & +1 Boss Soul"},
@@ -322,7 +322,7 @@ const MUTATORS: Array[Dictionary] = [
 
 const TALENTS: Array[Dictionary] = [
 	{"id": "atk_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "火力专精", "name_tw": "火力專精", "name_en": "Firepower Mastery", "desc": "每级全塔伤害 +7.5% 且护甲穿透 +0.4", "desc_tw": "每級全塔傷害 +7.5% 且護甲穿透 +0.4", "desc_en": "+7.5% Tower DMG & +0.4 Pierce/lv"},
-	{"id": "econ_mastery", "max": 10, "base_cost": 16, "step_cost": 10, "name": "黄金储备", "name_tw": "黃金儲備", "name_en": "War Chest", "desc": "每级开局金币 +25G、利息上限 +6G 且击杀赏金 +1.5%", "desc_tw": "每級開局金幣 +25G、利息上限 +6G 且擊殺賞金 +1.5%", "desc_en": "+25 Start Gold, +6 Interest Cap & +1.5% Kill Bounty/lv"},
+	{"id": "econ_mastery", "max": 10, "base_cost": 16, "step_cost": 10, "name": "黄金储备", "name_tw": "黃金儲備", "name_en": "War Chest", "desc": "每级开局金币 +25G、利息上限 +6G、档位 +4% 且赏金 +1.5%", "desc_tw": "每級開局金幣 +25G、利息上限 +6G、檔位 +4% 且賞金 +1.5%", "desc_en": "+25 Start Gold, +6 Interest Cap, +4% Tiers & +1.5% Bounty/lv"},
 	{"id": "mythic_mastery", "max": 10, "base_cost": 18, "step_cost": 14, "name": "神话共鸣", "name_tw": "神話共鳴", "name_en": "Mythic Resonance", "desc": "每级神话神塔伤害 +9% 且暴击 +2%", "desc_tw": "每級神話神塔傷害 +9% 且暴擊 +2%", "desc_en": "+9% Mythic DMG & +2% Crit/lv"},
 	{"id": "cap_mastery", "max": 8, "base_cost": 12, "step_cost": 8, "name": "环阵扩容", "name_tw": "環陣擴容", "name_en": "Ring Capacity", "desc": "每级怪物上限 +2 且全塔攻速 +2.5%", "desc_tw": "每級怪物上限 +2 且全塔攻速 +2.5%", "desc_en": "+2 Monster Cap & +2.5% Tower SPD/lv"}
 ]

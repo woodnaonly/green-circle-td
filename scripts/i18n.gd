@@ -457,7 +457,10 @@ const DICT: Dictionary = {
 	"patrol_bonus_ready_fmt": {"zh_cn": "✦ 额外战利品就绪：%s", "zh_tw": "✦ 額外戰利品就緒：%s", "en": "✦ Bonus loot ready: %s"},
 	"settle_build_summary_fmt": {"zh_cn": "❂ 神话塔 %d  ·  ✦ 羁绊 %d/6  ·  🏺 遗物 %d", "zh_tw": "❂ 神話塔 %d  ·  ✦ 羈絆 %d/6  ·  🏺 遺物 %d", "en": "❂ %d Mythics  ·  ✦ %d/6 Bonds  ·  🏺 %d Relics"},
 	"settle_anom_fmt": {"zh_cn": "异象：%s", "zh_tw": "異象：%s", "en": "Anomaly: %s"},
-	"codex_armor_tip_fmt": {"zh_cn": "物理护甲 %d：约减免 %d%% 物理伤害（穿透与真伤可无视）", "zh_tw": "物理護甲 %d：約減免 %d%% 物理傷害（穿透與真傷可無視）", "en": "Armor %d: ~%d%% physical reduction (bypassed by Pen & True DMG)"}
+	"codex_armor_tip_fmt": {"zh_cn": "物理护甲 %d：约减免 %d%% 物理伤害（穿透与真伤可无视）", "zh_tw": "物理護甲 %d：約減免 %d%% 物理傷害（穿透與真傷可無視）", "en": "Armor %d: ~%d%% physical reduction (bypassed by Pen & True DMG)"},
+	"auto_equip_done_fmt": {"zh_cn": "✦ 一键装备完成：优化了 %d 个宝石槽位", "zh_tw": "✦ 一鍵裝備完成：優化了 %d 個寶石槽位", "en": "✦ Auto-Equip updated %d gem slots"},
+	"auto_equip_same_toast": {"zh_cn": "✓ 当前方案已是最优宝石配置", "zh_tw": "✓ 當前方案已是最優寶石配置", "en": "✓ Current preset already uses your best gems"},
+	"hud_gold_interest_tip_fmt": {"zh_cn": "下波结算预计利息：+%dG（上限 %dG）", "zh_tw": "下波結算預計利息：+%dG（上限 %dG）", "en": "Next wave clear interest: +%dG (cap %dG)"}
 }
 
 func _ready() -> void:

@@ -237,6 +237,8 @@ func play_ice_seal_shatter_sfx() -> void:
 	vibrate(25)
 
 var _last_ward_sfx_ms: int = -1000
+var _last_serpent_shot_ms: int = -1000
+var _last_bond_sfx_ms: int = -1000
 var _last_proc_sfx_ms: Dictionary = {}
 
 func play_status_proc_sfx(kind: String) -> void:
@@ -426,6 +428,32 @@ func play_bladestorm_tick_sfx(is_crit: bool = false) -> void:
 	play_sfx("arrow", -7.2 if is_crit else -8.4, 0.82 if is_crit else 0.90)
 	if is_crit:
 		play_sfx("cannon", -11.5, 1.28)
+
+func play_relic_pick_sfx(is_abyss: bool = false) -> void:
+	play_sfx("bond", -2.8, 1.14 if is_abyss else 1.06)
+	if is_abyss:
+		play_sfx("gacha_legend", -4.4, 1.08)
+		vibrate(30)
+	else:
+		play_sfx("pickup", -3.6, 1.18)
+		vibrate(18)
+
+func play_bond_activate_sfx() -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - _last_bond_sfx_ms < 400:
+		return
+	_last_bond_sfx_ms = now_ms
+	play_sfx("bond", -3.0, 1.16)
+	play_sfx("aura", -5.8, 1.24)
+	vibrate(16)
+
+func play_serpent_ward_shot_sfx() -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - _last_serpent_shot_ms < 260:
+		return
+	_last_serpent_shot_ms = now_ms
+	play_sfx("poison", -9.2, 1.22)
+	play_sfx("aura", -12.5, 1.32)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
