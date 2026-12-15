@@ -222,16 +222,20 @@ func draw_paper_light(surface: CanvasItem, view_size: Vector2, chapter: int, qua
 	if quality <= 0:
 		return
 	if _paper_light.is_empty():
-		for glow: Color in [Color(1.00,0.91,0.53,0.038), Color(0.76,0.94,1.00,0.036), Color(1.00,0.60,0.27,0.048)]:
+		var glows: Array[Color] = [Color(1.00,0.91,0.53,0.038), Color(0.76,0.94,1.00,0.036), Color(1.00,0.60,0.27,0.048)]
+		var edges: Array[Color] = [Color(0.14,0.09,0.04,0.115), Color(0.05,0.11,0.19,0.115), Color(0.15,0.06,0.05,0.125)]
+		for ci in range(3):
+			var glow: Color = glows[ci]
+			var edge: Color = edges[ci]
 			var curve := Gradient.new()
 			curve.offsets = PackedFloat32Array([0.0, 0.36, 0.61, 1.0])
-			curve.colors = PackedColorArray([glow, Color(glow, 0.0), Color(0.08,0.06,0.12,0.0), Color(0.08,0.06,0.12,0.105)])
+			curve.colors = PackedColorArray([glow, Color(glow, 0.0), Color(edge, 0.0), edge])
 			var paper := GradientTexture2D.new()
 			paper.gradient = curve
 			paper.width = 112
 			paper.height = 96
 			paper.fill = GradientTexture2D.FILL_RADIAL
-			paper.fill_from = Vector2(0.50, 0.53)
+			paper.fill_from = Vector2(0.43, 0.44)
 			paper.fill_to = Vector2(1.0, 1.0)
 			_paper_light.append(paper)
 	surface.draw_texture_rect(_paper_light[clampi(chapter, 0, 2)], Rect2(Vector2.ZERO, view_size),

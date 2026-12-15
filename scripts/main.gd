@@ -3203,10 +3203,14 @@ func _refresh_live_counters() -> void:
 	var has_anom: bool = arena.active_anomaly != ""
 	if has_combo:
 		var bonus_p: int = 15 if arena.combo_count >= 50 else (10 if arena.combo_count >= 30 else 5)
-		hud_combo_lbl.text = I18n.tf("combo_fmt", [arena.combo_count, bonus_p])
+		var blood_on: bool = (arena.active_anomaly == "blood")
+		hud_combo_lbl.text = I18n.tf("combo_fmt", [arena.combo_count, bonus_p]) + (" 🩸+12%" if blood_on else "")
+		hud_combo_lbl.tooltip_text = I18n.t("bloodlust_combo_tip") if blood_on else ""
+		hud_combo_lbl.add_theme_color_override("font_color", Color(0.72, 0.14, 0.12) if blood_on else INK_RED)
 		hud_combo_lbl.visible = true
 	else:
 		hud_combo_lbl.text = ""
+		hud_combo_lbl.tooltip_text = ""
 		hud_combo_lbl.visible = false
 	var bond_cnt: int = arena.active_bonds.size()
 	var has_bonds: bool = bond_cnt > 0
@@ -3348,16 +3352,19 @@ func _refresh_live_counters() -> void:
 	if hud_overdrive_orb != null:
 		var od_t: float = arena.soul_overdrive_timer
 		hud_overdrive_orb.active_rem = od_t
-		hud_overdrive_orb.active_max = 16.0 if od_t > 10.0 else 10.0
+		hud_overdrive_orb.active_max = 24.0 if od_t > 16.0 else (16.0 if od_t > 10.0 else 10.0)
 		hud_overdrive_orb.charge_ratio = clampf(float(arena.run_souls) / 3.0, 0.0, 1.0) if od_t <= 0.0 else -1.0
 		hud_overdrive_orb.dimmed = (arena.run_souls < 3 and od_t <= 0.0)
 		if od_t > 0.0:
-			hud_overdrive_orb.badge_txt = "+10s" if arena.run_souls >= 3 else I18n.t("overdrive_active_tag")
+			var od_sec_i: int = int(ceil(od_t))
+			hud_overdrive_orb.badge_txt = "+10s·%ds" % od_sec_i if arena.run_souls >= 3 else "%ds" % od_sec_i
+			hud_overdrive_orb.tooltip_text = I18n.tf("overdrive_rem_fmt", [od_sec_i])
 		elif arena.run_souls < 3:
 			hud_overdrive_orb.badge_txt = "%d/3◈" % arena.run_souls
+			hud_overdrive_orb.tooltip_text = I18n.t("overdrive_tip")
 		else:
 			hud_overdrive_orb.badge_txt = "3◈"
-		hud_overdrive_orb.tooltip_text = I18n.t("overdrive_tip")
+			hud_overdrive_orb.tooltip_text = I18n.t("overdrive_tip")
 		hud_overdrive_orb.queue_redraw()
 
 	if hud_zoom_btn != null:
@@ -4015,12 +4022,15 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 	var dps_str: String = "%d → %d (+%d)" % [cur_dps, nxt_dps, dps_delta] if dps_delta > 0 else str(cur_dps)
 	var pen_v: float = float(st.get("pierce", 0.0))
 	var crit_pct: int = int(round(float(st.get("crit_rate", 0.08)) * 100.0))
+	var over_crit_v: float = float(st.get("over_crit", 0.0))
+	var pen_crit_str: String = I18n.tf("inspector_crit_over_fmt", [pen_v, I18n.t("stat_crit"), int(round(over_crit_v * 150.0))]) if over_crit_v > 0.005 else ("%.1f  (%s %d%%)" % [pen_v, I18n.t("stat_crit"), crit_pct])
+	var pen_crit_col: Color = Color(0.72, 0.38, 0.04) if over_crit_v > 0.005 else INK_BLUE
 	var stat_rows: Array = [
 		[I18n.t("stat_dmg"), dmg_str, INK_GREEN if nxt_dmg > cur_dmg else INK_DARK],
 		[I18n.t("stat_dps"), dps_str, INK_GREEN if nxt_dps > cur_dps else INK_DARK],
 		[I18n.t("stat_rate"), "%.2fs" % float(st.get("rate", 0.5)), INK_DARK],
 		[I18n.t("stat_range"), "%d" % int(round(float(st.get("range", 220.0)))), INK_DARK],
-		[I18n.t("stat_pen"), "%.1f  (%s %d%%)" % [pen_v, I18n.t("stat_crit"), crit_pct], INK_BLUE],
+		[I18n.t("stat_pen"), pen_crit_str, pen_crit_col],
 		[I18n.t("stat_dealt"), "%s  (%s %d)" % [_fmt_compact_num(float(st.get("dealt", 0.0))), I18n.t("stat_kills"), int(st.get("kills", 0))], INK_RED]
 	]
 	var dup_sc_v: float = float(st.get("dup_scale", 1.0))
@@ -4041,17 +4051,37 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		vl.add_theme_color_override("font_color", sr_row[2])
 		s_grid.add_child(vl)
 
-	var matching_bonds: Array[String] = []
+	var matching_bonds: Array[Dictionary] = []
+	var near_bonds: Array[Dictionary] = []
 	var my_tags: Array = [tid] if not is_mythic else [str(p.get("p1", "")), str(p.get("p2", ""))]
+	var board_tags: Dictionary = {}
+	for bp in arena.pads:
+		var btid: String = str(bp.get("tower_id", ""))
+		if btid != "":
+			board_tags[btid] = true
+			if str(bp.get("mythic_id", "")) != "":
+				board_tags[str(bp.get("p1", ""))] = true
+				board_tags[str(bp.get("p2", ""))] = true
 	for b_meta in GameData.BONDS:
 		var bid: String = str(b_meta["id"])
+		var reqs: Array = b_meta.get("req", [])
+		var touches: bool = false
+		for tg in my_tags:
+			if tg != "" and reqs.has(tg):
+				touches = true
+				break
+		if not touches:
+			continue
 		if arena.active_bonds.has(bid):
-			var reqs: Array = b_meta.get("req", [])
-			for tg in my_tags:
-				if tg != "" and reqs.has(tg):
-					matching_bonds.append(I18n.pick(b_meta, "name"))
-					break
-	if not matching_bonds.is_empty():
+			matching_bonds.append({"name": I18n.pick(b_meta, "name"), "desc": I18n.pick(b_meta, "desc")})
+		elif not compact_insp and (is_mythic or str(p["branch"]) != "") and near_bonds.size() < 2:
+			var miss_cnt: int = 0
+			for rq in reqs:
+				if not board_tags.has(str(rq)):
+					miss_cnt += 1
+			if miss_cnt == 1:
+				near_bonds.append({"name": I18n.pick(b_meta, "name"), "desc": I18n.pick(b_meta, "desc")})
+	if not matching_bonds.is_empty() or not near_bonds.is_empty():
 		var b_chips_hb: HFlowContainer = HFlowContainer.new()
 		b_chips_hb.add_theme_constant_override("h_separation", 4)
 		b_chips_hb.add_theme_constant_override("v_separation", 4)
@@ -4061,14 +4091,24 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 		b_hdr_l.add_theme_font_size_override("font_size", 11)
 		b_hdr_l.add_theme_color_override("font_color", INK_MID)
 		b_chips_hb.add_child(b_hdr_l)
-		for b_nm in matching_bonds:
+		for bm_d in matching_bonds:
 			var b_pc: PanelContainer = PanelContainer.new()
 			b_pc.add_theme_stylebox_override("panel", _make_style(Color(0.18, 0.50, 0.26), Color(0.54, 0.86, 0.56), 6, 1, 6, 1))
+			b_pc.tooltip_text = str(bm_d["desc"])
 			b_chips_hb.add_child(b_pc)
 			var b_lb: Label = Label.new()
-			b_lb.text = "✦ " + b_nm
+			b_lb.text = "✦ " + str(bm_d["name"])
 			_style_outlined_label(b_lb, 10, Color.WHITE, 2)
 			b_pc.add_child(b_lb)
+		for nb_d in near_bonds:
+			var nb_pc: PanelContainer = PanelContainer.new()
+			nb_pc.add_theme_stylebox_override("panel", _make_style(Color(0.58, 0.42, 0.16, 0.82), Color(0.94, 0.78, 0.36), 6, 1, 6, 1))
+			nb_pc.tooltip_text = str(nb_d["desc"])
+			b_chips_hb.add_child(nb_pc)
+			var nb_lb: Label = Label.new()
+			nb_lb.text = I18n.tf("inspector_bond_near_fmt", [str(nb_d["name"])])
+			_style_outlined_label(nb_lb, 10, Color(1.0, 0.94, 0.76), 2)
+			nb_pc.add_child(nb_lb)
 
 	var pd_gems: Dictionary = GemSystem.presets.get(GemSystem.active_preset, {})
 	var g_slots: Array = pd_gems.get(tid, [0, 0])
@@ -4879,6 +4919,17 @@ func _open_pause_modal(animate: bool = true) -> void:
 			_open_pause_modal(false)
 		)
 		p_body.add_child(quality_b)
+
+	var hk_strip: PanelContainer = PanelContainer.new()
+	hk_strip.add_theme_stylebox_override("panel", _make_style(Color(0.86, 0.76, 0.56, 0.56), Color(0.56, 0.38, 0.18, 0.72), 6, 1, 10, 5))
+	p_body.add_child(hk_strip)
+	var hk_lbl: Label = Label.new()
+	hk_lbl.text = I18n.t("pause_hotkeys_hint")
+	hk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hk_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hk_lbl.add_theme_font_size_override("font_size", 11)
+	hk_lbl.add_theme_color_override("font_color", INK_MID)
+	hk_strip.add_child(hk_lbl)
 
 	# Bottom Wide Action Row
 	var bot_hb: HBoxContainer = HBoxContainer.new()

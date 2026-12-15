@@ -5,34 +5,37 @@ signal gems_updated
 const BONUS_CAPS: Dictionary = {
 	"frost_freeze": 0.30,
 	"cannon_stun": 0.22,
-	"frost_slow": 0.28,
+	"frost_slow": 0.22,
 	"bounty_pct": 0.45,
 	"crit_rate": 0.45,
 	"range_pct": 0.35,
 	"armor_pen": 24.0,
 	"lightning_chain": 7.0,
-	"archer_crit": 0.35
+	"archer_crit": 0.35,
+	"archer_multishot": 0.45,
+	"cannon_splash": 0.42,
+	"poison_dot": 0.72
 }
 
 const TOWER_ORDER: Array[String] = ["archer", "frost", "poison", "cannon", "lightning", "aura"]
 
 const AFFIX_WEIGHTS: Dictionary = {
-	"mythic_dmg": 1.15,
-	"dmg_pct": 1.12,
+	"mythic_dmg": 1.18,
+	"dmg_pct": 1.16,
 	"spd_pct": 1.12,
-	"boss_dmg": 1.06,
-	"aura_buff": 1.06,
-	"archer_multishot": 1.05,
+	"boss_dmg": 1.08,
+	"aura_buff": 1.08,
+	"archer_multishot": 0.92,
 	"poison_dot": 1.04,
 	"lightning_chain": 1.04,
 	"cannon_splash": 1.02,
-	"crit_rate": 0.98,
-	"armor_pen": 0.98,
+	"crit_rate": 1.04,
+	"armor_pen": 1.02,
 	"bounty_pct": 0.98,
-	"frost_slow": 0.96,
+	"frost_slow": 0.88,
 	"frost_freeze": 0.96,
 	"cannon_stun": 0.94,
-	"crit_dmg": 1.04,
+	"crit_dmg": 0.96,
 	"range_pct": 0.88,
 	"archer_crit": 0.96,
 	"archer_dmg": 0.92,
@@ -44,8 +47,8 @@ const AFFIX_WEIGHTS: Dictionary = {
 }
 
 func _affix_weight(af_id: String, crit_rate_sum: float = 0.0) -> float:
-	if af_id == "crit_dmg" and crit_rate_sum >= 0.12:
-		return 1.12
+	if af_id == "crit_dmg" and crit_rate_sum >= 0.28:
+		return 1.06
 	return float(AFFIX_WEIGHTS.get(af_id, 1.0))
 
 const RARITY_NAMES: Dictionary = {
@@ -595,8 +598,12 @@ func get_gem_combat_power() -> int:
 		var slots_c: Array = pd.get(tid_c, [0, 0])
 		for si_c in range(min(max_s, slots_c.size())):
 			var gc: Dictionary = get_gem_by_uid(int(slots_c[si_c]))
-			if not gc.is_empty() and str(gc.get("affix", "")) == "crit_rate":
-				crit_rate_sum += float(gc.get("val", 0.0))
+			if not gc.is_empty():
+				var g_af_c: String = str(gc.get("affix", ""))
+				if g_af_c == "crit_rate":
+					crit_rate_sum += float(gc.get("val", 0.0))
+				elif g_af_c == "archer_crit":
+					crit_rate_sum += float(gc.get("val", 0.0)) * 0.35
 	for tid in TOWER_ORDER:
 		var slots: Array = pd.get(tid, [0, 0])
 		for si in range(min(max_s, slots.size())):

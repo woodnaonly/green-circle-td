@@ -201,7 +201,7 @@ const MYTHIC_TOWERS: Dictionary = {
 		"desc_en": "Poison+Cannon: Massive corrosive blast, armor shred & 14s anti-heal"
 	},
 	"lunar_temple": {
-		"p1": "archer", "p2": "aura", "cost": 920,
+		"p1": "archer", "p2": "aura", "cost": 890,
 		"name": "月神裁决圣殿", "name_tw": "月神裁決聖殿", "name_en": "Lunar Judgment Temple",
 		"dmg": 305.0, "rate": 0.54, "range": 320.0,
 		"color": Color(0.95, 0.88, 1.0),
