@@ -14,6 +14,8 @@ var _paint := ShaderMaterial.new()
 var _paper_light: Array[GradientTexture2D] = []
 var _tension := 0.0
 var _boss_focus := 0.0
+var _overdrive_focus := 0.0
+var _overdrive_urgent := 0.0
 var _tension_vignette: Array[GradientTexture2D] = []
 var _anomaly_strength := 0.0
 var _anomaly_tint := Color(0.0, 0.0, 0.0)
@@ -48,15 +50,19 @@ func place_tile(tile: Texture2D, view: Rect2, viewport_size: Vector2, span: floa
 	_paint.set_shader_parameter("high_detail", quality == 2)
 	_paint.set_shader_parameter("tension", _tension)
 	_paint.set_shader_parameter("boss_focus", _boss_focus * (0.65 if quality == 1 else 1.0))
+	_paint.set_shader_parameter("overdrive_focus", _overdrive_focus * (0.60 if quality == 1 else 1.0))
+	_paint.set_shader_parameter("overdrive_urgent", _overdrive_urgent)
 	_paint.set_shader_parameter("anomaly_tint", Vector3(_anomaly_tint.r, _anomaly_tint.g, _anomaly_tint.b))
 	_paint.set_shader_parameter("anomaly_strength", _anomaly_strength)
 	var a_kind: int = 1 if _anomaly_id == "blood" else (2 if _anomaly_id == "rift" else (3 if _anomaly_id == "soul" else 0))
 	_paint.set_shader_parameter("anomaly_kind", a_kind)
 	return true
 
-func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "", boss_active: bool = false) -> void:
+func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "", boss_active: bool = false, overdrive_rem: float = 0.0) -> void:
 	_tension = move_toward(_tension, clampf(target_tension, 0.0, 1.0), dt * 0.85)
 	_boss_focus = move_toward(_boss_focus, 1.0 if boss_active else 0.0, dt * 1.15)
+	_overdrive_focus = move_toward(_overdrive_focus, 1.0 if overdrive_rem > 0.0 else 0.0, dt * 1.65)
+	_overdrive_urgent = move_toward(_overdrive_urgent, 1.0 if (overdrive_rem > 0.0 and overdrive_rem <= 3.5) else 0.0, dt * 3.0)
 	var target_a := 1.0 if anomaly_id != "" else 0.0
 	_anomaly_strength = move_toward(_anomaly_strength, target_a, dt * 0.65)
 	if anomaly_id != "":

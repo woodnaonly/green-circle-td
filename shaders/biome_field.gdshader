@@ -10,6 +10,8 @@ uniform int chapter;
 uniform bool high_detail;
 uniform float tension : hint_range(0.0, 1.0) = 0.0;
 uniform float boss_focus : hint_range(0.0, 1.0) = 0.0;
+uniform float overdrive_focus : hint_range(0.0, 1.0) = 0.0;
+uniform float overdrive_urgent : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 anomaly_tint = vec3(0.0);
 uniform float anomaly_strength : hint_range(0.0, 1.0) = 0.0;
 uniform int anomaly_kind = 0;
@@ -160,6 +162,18 @@ void fragment() {
 		float b_pulse = 0.88 + 0.12 * sin(elapsed * 2.4);
 		vec3 vig_tint = (chapter == 1) ? vec3(0.76, 0.86, 0.98) : ((chapter == 2) ? vec3(0.92, 0.74, 0.72) : vec3(0.84, 0.78, 0.70));
 		ink = mix(ink, ink * vig_tint * 0.82, edge_r * boss_focus * b_pulse * 0.42);
+	}
+	if (overdrive_focus > 0.01) {
+		float od_spd = mix(2.2, 6.4, overdrive_urgent);
+		float od_edge = smoothstep(0.24, 0.72, length(UV - vec2(0.5)));
+		float od_pulse = 0.76 + 0.24 * sin(elapsed * od_spd);
+		float ley = 0.5 + 0.5 * sin(dot(place, vec2(0.022, 0.016)) - elapsed * 1.45);
+		if (high_detail) {
+			float ley_b = pow(1.0 - abs(sin(dot(place, vec2(-0.015, 0.021)) + elapsed * 1.1)), 6.0);
+			ley = mix(ley, ley_b, 0.55);
+		}
+		vec3 od_col = mix(vec3(0.28, 0.86, 0.96), vec3(1.0, 0.86, 0.36), 0.45 + 0.35 * sin(elapsed * 1.8 + place.x * 0.008));
+		ink += od_col * (0.045 + 0.075 * ley) * od_edge * overdrive_focus * od_pulse;
 	}
 	COLOR = vec4(ink, 1.0);
 }

@@ -204,6 +204,28 @@ func play_mythic_attack_sfx(mid: String) -> void:
 		_:
 			play_sfx("mythic", -7.5, 1.0)
 
+func play_tower_attack_sfx(tid: String, br: String = "", is_crit: bool = false) -> void:
+	match tid:
+		"archer":
+			var p: float = 0.86 if br == "sniper" else (1.14 if br == "multishot" else 1.0)
+			play_sfx("arrow", -6.8 if br == "sniper" else -7.5, p + (0.06 if is_crit else 0.0))
+			if is_crit and br == "sniper":
+				play_sfx("bond", -12.0, 1.28)
+		"frost":
+			var p: float = 1.18 if br == "ice_lance" else (0.88 if br == "blizzard_spire" else 1.0)
+			play_sfx("frost", -7.2 if br != "" else -7.5, p)
+		"poison":
+			var p: float = 1.12 if br == "venom_lord" else (0.84 if br == "plague_cloud" else 1.0)
+			play_sfx("poison", -7.5, p)
+		"cannon":
+			var p: float = 0.82 if br == "siege_breaker" else (1.12 if br == "cluster_bomb" else 1.0)
+			play_sfx("cannon", -5.8 if br == "siege_breaker" else -6.6, p)
+		"lightning":
+			var p: float = 0.86 if br == "thunder_orb" else (1.16 if br == "chain_storm" else 1.0)
+			play_sfx("lightning", -6.6 if br == "thunder_orb" else -7.0, p)
+		_:
+			play_sfx(tid, -7.5, 1.0)
+
 func play_boss_defeat_sfx() -> void:
 	play_sfx("bounty", -2.0, 1.0)
 	play_sfx("shield_break", -3.5, 0.82)

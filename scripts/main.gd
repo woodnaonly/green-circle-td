@@ -2766,6 +2766,19 @@ func _rebuild_battle_hud() -> void:
 
 	_refresh_quick_offer()
 
+func _refresh_mythic_ready_pad() -> void:
+	_mythic_ready_pad = -1
+	if arena == null or arena.vault_mode:
+		return
+	for mp_i in range(arena.pads.size()):
+		var mp_d: Dictionary = arena.pads[mp_i]
+		if str(mp_d.get("mythic_id", "")) == "" and int(mp_d.get("level", 0)) >= 5 and int(mp_d.get("ice_seal_hp", 0)) <= 0:
+			var cands_m: Array[Dictionary] = arena.get_fusion_candidates(mp_i)
+			for cm_d in cands_m:
+				if arena.gold >= int(cm_d.get("cost", 999999)):
+					_mythic_ready_pad = mp_i
+					return
+
 func _refresh_quick_offer() -> void:
 	if hud_quick_btn == null:
 		return
@@ -2940,19 +2953,17 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 	if not battle_layer.visible or arena == null or (modal_layer != null and modal_layer.get_child_count() > 0):
 		return
 	match ke.keycode:
-		KEY_1:
-			var best_b: Dictionary = arena.best_skill_cluster("blizzard")
-			if bool(best_b["ok"]):
-				arena.cast_skill_at("blizzard", best_b["pos"])
-			else:
-				_show_toast(I18n.t("skill_miss"))
-			get_viewport().set_input_as_handled()
-		KEY_2:
-			var best_t: Dictionary = arena.best_skill_cluster("thunder")
-			if bool(best_t["ok"]):
-				arena.cast_skill_at("thunder", best_t["pos"])
-			else:
-				_show_toast(I18n.t("skill_miss"))
+		KEY_1, KEY_2:
+			var hk_sid: String = "blizzard" if ke.keycode == KEY_1 else "thunder"
+			if float(arena.skill_cds[hk_sid]) <= 0.0:
+				if not arena.has_skill_target(hk_sid):
+					_show_toast(I18n.t("skill_wait_" + hk_sid), Color.WHITE)
+				else:
+					var best_hk: Dictionary = arena.best_skill_cluster(hk_sid)
+					if bool(best_hk["ok"]):
+						arena.cast_skill_at(hk_sid, best_hk["pos"])
+					else:
+						_show_toast(I18n.t("skill_miss"))
 			get_viewport().set_input_as_handled()
 		KEY_3:
 			arena.cast_hero_ultimate()
@@ -3140,6 +3151,7 @@ func _refresh_live_counters() -> void:
 	_refresh_gates()
 	if arena.gold != _quick_gold:
 		_refresh_quick_offer()
+		_refresh_mythic_ready_pad()
 	if arena.vault_mode:
 		hud_wave_lbl.text = I18n.tf("vault_timer_fmt", [int(ceil(arena.vault_timer))])
 	elif arena.endless_mode:
@@ -3220,7 +3232,7 @@ func _refresh_live_counters() -> void:
 	if arena.holy_grace_ready:
 		hud_holy_lbl.tooltip_text = I18n.t("holy_ready_tip")
 	elif arena.endless_mode:
-		var next_rech: int = 50 if arena.wave < 50 else (50 + ((arena.wave - 50) / 20 + 1) * 20)
+		var next_rech: int = 45 if arena.wave < 45 else (45 + ((arena.wave - 45) / 15 + 1) * 15)
 		hud_holy_lbl.tooltip_text = I18n.tf("holy_recharge_fmt", [next_rech])
 	else:
 		hud_holy_lbl.tooltip_text = I18n.t("holy_used_tip")
@@ -3294,12 +3306,14 @@ func _refresh_live_counters() -> void:
 		var casting_soon: bool = (cast_cd > 0.0 and cast_cd < 2.5 and is_wave_boss)
 		var interrupt_flash: bool = Time.get_ticks_msec() < _boss_interrupt_flash_until
 		var badge_on: bool = casting_soon or interrupt_flash
+		var sh_taps: int = int(boss.get("shield_taps", 0))
+		var sh_tag: String = ("🛡×%d " % sh_taps) if sh_taps > 0 else ""
 		hud_boss_btn.offset_right = -116.0 if badge_on else 0.0
 		hud_boss_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT if badge_on else HORIZONTAL_ALIGNMENT_CENTER
 		if badge_on:
-			hud_boss_btn.text = "%s %d%% (%s)" % [I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"]))]
+			hud_boss_btn.text = "%s%s %d%% (%s)" % [sh_tag, I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"]))]
 		else:
-			hud_boss_btn.text = "%s  %d%% (%s / %s)" % [I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"])), _fmt_compact_num(float(boss["max_hp"]))]
+			hud_boss_btn.text = "%s%s  %d%% (%s / %s)" % [sh_tag, I18n.pick(bmeta, "name"), int(round(ratio)), _fmt_compact_num(float(boss["hp"])), _fmt_compact_num(float(boss["max_hp"]))]
 		if hud_boss_cast_badge != null:
 			hud_boss_cast_badge.visible = casting_soon or interrupt_flash
 			if interrupt_flash:
@@ -3490,7 +3504,8 @@ func _refresh_live_counters() -> void:
 			var show_eb: bool = (not arena.vault_mode and arena.in_wave and arena.spawn_queue.is_empty() and arena.wave % 5 != 0 and arena.can_call_next_wave())
 			hud_early_bar.visible = show_eb
 			if show_eb:
-				hud_early_bar.size.x = maxf(4.0, 52.0 * clampf(arena.wave_overtime / 20.0, 0.0, 1.0))
+				var eb_max: float = maxf(1.0, 30.0 + float(arena.chapter_tier) * 8.0)
+				hud_early_bar.size.x = maxf(4.0, 52.0 * clampf(arena.wave_overtime / eb_max, 0.0, 1.0))
 				hud_early_bar.color = Color(1.0, 0.45, 0.36) if ec_urgent else GOLD_TEXT
 		if hud_next_wave_btn.get_parent() is Control:
 			var nw_p: Control = hud_next_wave_btn.get_parent() as Control
@@ -3537,18 +3552,7 @@ func _refresh_battle_hud() -> void:
 	else:
 		hud_anomaly_lbl.text = ""
 		hud_anomaly_lbl.tooltip_text = ""
-	_mythic_ready_pad = -1
-	if arena != null and not arena.vault_mode:
-		for mp_i in range(arena.pads.size()):
-			var mp_d: Dictionary = arena.pads[mp_i]
-			if str(mp_d.get("mythic_id", "")) == "" and int(mp_d.get("level", 0)) >= 5 and int(mp_d.get("ice_seal_hp", 0)) <= 0:
-				var cands_m: Array[Dictionary] = arena.get_fusion_candidates(mp_i)
-				for cm_d in cands_m:
-					if arena.gold >= int(cm_d.get("cost", 999999)):
-						_mythic_ready_pad = mp_i
-						break
-				if _mythic_ready_pad >= 0:
-					break
+	_refresh_mythic_ready_pad()
 	if hud_dps_btn != null:
 		hud_dps_btn.modulate = Color(0.82, 1.0, 0.86) if dps_panel_open else Color.WHITE
 	if dps_panel != null and dps_panel.visible:
@@ -4414,8 +4418,7 @@ func _build_tower_inspector_dialog(pad_idx: int, p: Dictionary, animate: bool = 
 			var sp_pct: String = "24" if str(arena.pads[pad_idx].get("mythic_id", "")) != "" else "21.5"
 			sp_lbl.text = I18n.tf("star_progress_fmt", [cur_star, sp_pct])
 			sp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			sp_lbl.add_theme_font_size_override("font_size", 12)
-			sp_lbl.add_theme_color_override("font_color", Color(0.58, 0.36, 0.06))
+			_style_outlined_label(sp_lbl, 12, GOLD_TEXT, 2)
 			rvb.add_child(sp_lbl)
 
 			var sb_row: HBoxContainer = HBoxContainer.new()
@@ -5002,14 +5005,14 @@ func _open_pause_modal(animate: bool = true) -> void:
 		p_body.add_child(quality_b)
 
 	var hk_strip: PanelContainer = PanelContainer.new()
-	hk_strip.add_theme_stylebox_override("panel", _make_style(Color(0.86, 0.76, 0.56, 0.56), Color(0.56, 0.38, 0.18, 0.72), 6, 1, 10, 5))
+	hk_strip.add_theme_stylebox_override("panel", _make_style(Color(0.94, 0.88, 0.74, 0.92), Color(0.56, 0.38, 0.18, 0.85), 6, 1, 10, 5))
 	p_body.add_child(hk_strip)
 	var hk_lbl: Label = Label.new()
 	hk_lbl.text = I18n.t("pause_hotkeys_hint")
 	hk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hk_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hk_lbl.add_theme_font_size_override("font_size", 11)
-	hk_lbl.add_theme_color_override("font_color", INK_MID)
+	hk_lbl.add_theme_color_override("font_color", INK_DARK)
 	hk_strip.add_child(hk_lbl)
 
 	# Bottom Wide Action Row

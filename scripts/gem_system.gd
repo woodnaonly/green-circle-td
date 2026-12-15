@@ -3,9 +3,9 @@ extends Node
 signal gems_updated
 
 const BONUS_CAPS: Dictionary = {
-	"frost_freeze": 0.30,
-	"cannon_stun": 0.28,
-	"frost_slow": 0.28,
+	"frost_freeze": 0.38,
+	"cannon_stun": 0.35,
+	"frost_slow": 0.36,
 	"bounty_pct": 0.45,
 	"crit_rate": 0.45,
 	"range_pct": 0.35,
@@ -14,7 +14,7 @@ const BONUS_CAPS: Dictionary = {
 	"archer_crit": 0.48,
 	"archer_multishot": 0.58,
 	"cannon_splash": 0.50,
-	"poison_dot": 0.72
+	"poison_dot": 0.84
 }
 
 const TOWER_ORDER: Array[String] = ["archer", "frost", "poison", "cannon", "lightning", "aura"]
