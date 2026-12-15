@@ -4,13 +4,14 @@ signal gems_updated
 
 const BONUS_CAPS: Dictionary = {
 	"frost_freeze": 0.30,
-	"cannon_stun": 0.28,
+	"cannon_stun": 0.22,
 	"frost_slow": 0.28,
 	"bounty_pct": 0.45,
 	"crit_rate": 0.45,
 	"range_pct": 0.35,
 	"armor_pen": 24.0,
-	"lightning_chain": 7.0
+	"lightning_chain": 7.0,
+	"archer_crit": 0.35
 }
 
 const TOWER_ORDER: Array[String] = ["archer", "frost", "poison", "cannon", "lightning", "aura"]

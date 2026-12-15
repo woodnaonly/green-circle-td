@@ -55,6 +55,11 @@ void fragment() {
 			float og2 = sin(place.x * 0.13 - place.y * 0.18 - elapsed * 0.85);
 			float o_glint = pow(smoothstep(0.64, 1.0, og1 * og2), 2.0) * (1.0 - molten);
 			ink += vec3(1.0, 0.78, 0.36) * o_glint * 0.18 * (1.0 + 0.30 * tension);
+			// World-anchored glowing magma crust fissures on cooled basalt plates
+			float fiss = pow(1.0 - abs(sin(dot(place, vec2(0.017, -0.024)) + 0.55 * ripple)), 10.0) * (1.0 - molten);
+			float fiss_beat = 0.55 + 0.45 * sin(elapsed * 1.45 + place.y * 0.009);
+			ink += vec3(0.95, 0.34, 0.08) * fiss * (0.24 * fiss_beat) * lava_boost;
+			ink += vec3(1.0, 0.82, 0.36) * fiss * fiss * (0.14 * core_beat) * lava_boost;
 		}
 		ink += vec3(0.055, 0.014, 0.0) * tension;
 	} else if (chapter == 1) {

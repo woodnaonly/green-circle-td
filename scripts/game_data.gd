@@ -173,7 +173,7 @@ const TOWERS: Dictionary = {
 		"color": Color(1.0, 0.82, 0.28),
 		"sprite": "res://assets/sprites/towers/tower_aura.png",
 		"branches": [
-			{"id": "war_drum", "name": "嗜血战鼓", "name_tw": "嗜血戰鼓", "name_en": "Bloodlust Drums", "desc": "周围友塔伤害+28%、攻速+22%", "desc_tw": "周圍友塔傷害+28%、攻速+22%", "desc_en": "Nearby towers +28% DMG & +22% SPD"},
+			{"id": "war_drum", "name": "嗜血战鼓", "name_tw": "嗜血戰鼓", "name_en": "Bloodlust Drums", "desc": "周围友塔伤害+34%、攻速+26%", "desc_tw": "周圍友塔傷害+34%、攻速+26%", "desc_en": "Nearby towers +34% DMG & +26% SPD"},
 			{"id": "gold_totem", "name": "财神圣坛", "name_tw": "財神聖壇", "name_en": "Fortune Totem", "desc": "周围击杀赏金+24%，攻击暴击率+12%", "desc_tw": "周圍擊殺賞金+24%，攻擊暴擊率+12%", "desc_en": "Nearby +24% Bounty & +12% Crit"}
 		]
 	}
@@ -310,7 +310,7 @@ const RELICS: Array[Dictionary] = [
 
 const ABYSS_BLESSINGS: Array[Dictionary] = [
 	{"id": "abyss_wrath", "abyss": true, "name": "❂深渊赐福 · 弑神狂怒", "name_tw": "❂深淵賜福 · 弒神狂怒", "name_en": "❂Abyss Blessing: Godslayer", "desc": "可叠加：全神塔终伤 +24% 且穿透 +3", "desc_tw": "可疊加：全神塔終傷 +24% 且穿透 +3", "desc_en": "Stackable: +24% Final DMG & +3 Pierce"},
-	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~3⚒ 神铸锤 + 750G+，突破费 -10%", "desc_tw": "可疊加：即刻獲贈 2~3⚒ 神鑄錘 + 750G+，突破費 -10%", "desc_en": "Stackable: +2~3⚒ Hammers, +750G+ & -10% Star Cost"},
+	{"id": "abyss_starforge", "abyss": true, "name": "❂深渊赐福 · 星铸神威", "name_tw": "❂深淵賜福 · 星鑄神威", "name_en": "❂Abyss Blessing: Starforge", "desc": "可叠加：即刻获赠 2~3⚒ 神铸锤 + 520G+，突破费 -8%", "desc_tw": "可疊加：即刻獲贈 2~3⚒ 神鑄錘 + 520G+，突破費 -8%", "desc_en": "Stackable: +2~3⚒ Hammers, +520G+ & -8% Star Cost"},
 	{"id": "abyss_chrono", "abyss": true, "name": "❂深渊赐福 · 永恒极速", "name_tw": "❂深淵賜福 · 永恆極速", "name_en": "❂Abyss Blessing: Eternal Haste", "desc": "可叠加：全军攻速 +18% 且暴击伤害 +35%", "desc_tw": "可疊加：全軍攻速 +18% 且暴擊傷害 +35%", "desc_en": "Stackable: +18% Attack SPD & +35% Crit DMG"}
 ]
 

@@ -172,6 +172,18 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 				_snow_glint[3] = ap + Vector2(-ar * 0.9, 0.0)
 				surface.draw_colored_polygon(_snow_glint, Color(0.16, 0.11, 0.14, 0.42 * af))
 				surface.draw_circle(ap + Vector2(ar * 0.5, -0.5), 1.0, Color(1.0, 0.56, 0.18, 0.45 * af))
+			for hi in 4:
+				var hc: float = fposmod(elapsed * (0.09 + 0.018 * float(hi)) + float(hi) * 0.25, 1.0)
+				var hx: float = view.position.x + fposmod(float(hi * 313 + 97) + sin(elapsed * 1.6 + float(hi) * 2.1) * 18.0, span_w)
+				var hy: float = view.end.y - hc * span_h
+				var hp: Vector2 = Vector2(hx, hy)
+				if not reach.has_point(hp):
+					continue
+				var hf: float = smoothstep(0.0, 0.24, minf(hc, 1.0 - hc))
+				var sway_dx: float = sin(elapsed * 2.1 + float(hi) * 1.9) * 10.0
+				var h_tail: Vector2 = hp + Vector2(sway_dx, 26.0 + float(hi % 2) * 10.0)
+				surface.draw_line(hp, h_tail, Color(0.24, 0.12, 0.10, 0.16 * hf), 3.2, true)
+				surface.draw_line(hp, h_tail, Color(1.0, 0.54, 0.16, 0.18 * hf), 1.2, true)
 	if _anomaly_strength > 0.1 and quality == 2 and _anomaly_id != "":
 		for mi in 6:
 			var mc: float = fposmod(elapsed * (0.18 + 0.025 * float(mi % 3)) + float(mi) * 0.173, 1.0)
