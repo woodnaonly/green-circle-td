@@ -1,485 +1,1128 @@
-"""Build all 5 Bosses (15 strips) & 7 Regular Enemies (7 strips) = 22 strips (132 frames)
-with anatomically connected Blender 3.4.1 Armatures & PBR smart materials.
+"""Build all 5 Bosses (15 strips + 5 .blend files) and 7 Regular Enemies (7 strips + 7 .blend files)
+in Blender 5.3.1 using EL4CTEO/blender-skills (toon_setup + Line Art + bind_mesh + rig_check).
 
-Exact target dimensions:
-  - 672x112 (6x112): grunt_walk, ghoul_walk, troll_walk, knight_walk, shade_walk, gargoyle_walk,
-    abomination_walk, boss_lich_lord_walk, infernal_walk, boss_frost_wyrm_walk, goblin_bounty_walk
-  - 864x144 (6x144): boss_abom_walk, boss_abom_cast, boss_abom_death, boss_lich_lord_cast,
-    boss_lich_lord_death, infernal_roar, infernal_death, boss_frost_wyrm_cast,
-    boss_frost_wyrm_death, goblin_bounty_cast, goblin_bounty_death
+Exact target dimensions verified against existing Godot assets:
+  Bosses:
+    - boss_abom_walk.png        864x144 (6x144)
+    - boss_abom_cast.png        864x144 (6x144)
+    - boss_abom_death.png       864x144 (6x144)
+    - boss_frost_wyrm_walk.png  672x112 (6x112)
+    - boss_frost_wyrm_cast.png  864x144 (6x144)
+    - boss_frost_wyrm_death.png 864x144 (6x144)
+    - boss_lich_lord_walk.png   672x112 (6x112)
+    - boss_lich_lord_cast.png   864x144 (6x144)
+    - boss_lich_lord_death.png  864x144 (6x144)
+    - goblin_bounty_walk.png    672x112 (6x112)
+    - goblin_bounty_cast.png    864x144 (6x144)
+    - goblin_bounty_death.png   864x144 (6x144)
+    - infernal_walk.png         672x112 (6x112)
+    - infernal_roar.png         672x112 (6x112)
+    - infernal_death.png        864x144 (6x144)
+  Regular Enemies (all 672x112, 6x112):
+    - grunt_walk.png, ghoul_walk.png, troll_walk.png, knight_walk.png,
+      shade_walk.png, gargoyle_walk.png, abomination_walk.png
 """
 
-import hashlib
 import math
 import os
 import sys
+import time
+
 import bpy
-from PIL import Image
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 OUT_DIR = os.path.join(REPO_ROOT, "assets", "sprites", "enemies")
+SCENE_DIR = os.path.join(SCRIPT_DIR, "scenes")
 sys.path.insert(0, SCRIPT_DIR)
 
-from blender_kit import (
-    PBR_METALS,
-    clear_meshes_and_rigs,
+from blender_kit import (  # noqa: E402
+    apply_storybook_npr,
     create_armature,
-    make_gem_mat,
-    make_smart_pbr,
-    mk_box,
+    hex_srgb,
+    join_meshes,
+    make_emissive_mat,
+    make_gem_glow_mat,
+    make_painted_mat,
+    mk_blade,
+    mk_cape,
+    mk_capsule,
+    mk_chibi_eyes,
     mk_crystal,
-    mk_cyl,
-    mk_icosphere,
+    mk_lathe,
+    mk_rounded_box,
     mk_sphere,
     mk_torus,
-    pose_armature,
-    render_cell,
+    mk_tube,
+    mk_wing_mesh,
+    pack_strip_from_renders,
+    render_frame_u8,
     reset_scene,
-    setup_isometric_camera,
-    setup_studio_lighting,
+    save_blend,
+    save_rgba_u8,
+    setup_game_camera,
+    setup_storybook_lights,
+    skin_meshes_smooth,
+    write_action_poses,
 )
 
 
 def _mats():
     return {
-        "gold": make_smart_pbr("E_Gold", PBR_METALS["gold"], metallic=1.0, roughness=0.22, bump_strength=0.05),
-        "steel": make_smart_pbr("E_Steel", PBR_METALS["steel"], metallic=1.0, roughness=0.26, bump_strength=0.05),
-        "dark_iron": make_smart_pbr("E_Iron", PBR_METALS["dark_iron"], metallic=1.0, roughness=0.40, bump_strength=0.08),
-        "obsidian": make_smart_pbr("E_Obsidian", (0.10, 0.09, 0.12), metallic=0.15, roughness=0.35, coat=0.4, bump_strength=0.10),
-        "stone": make_smart_pbr("E_Stone", (0.34, 0.36, 0.40), metallic=0.0, roughness=0.72, bump_strength=0.12),
-        "bone": make_smart_pbr("E_Bone", (0.82, 0.78, 0.68), metallic=0.0, roughness=0.48, bump_strength=0.08),
-        "oak": make_smart_pbr("E_Oak", (0.28, 0.16, 0.08), metallic=0.0, roughness=0.58, bump_strength=0.10),
-        "leather": make_smart_pbr("E_Leather", (0.20, 0.12, 0.07), metallic=0.0, roughness=0.54, bump_strength=0.08),
-        "orc_green": make_smart_pbr("E_OrcGreen", (0.22, 0.44, 0.16), metallic=0.0, roughness=0.55, bump_strength=0.06),
-        "goblin_green": make_smart_pbr("E_GobGreen", (0.32, 0.56, 0.18), metallic=0.0, roughness=0.52, bump_strength=0.05),
-        "ghoul_pale": make_smart_pbr("E_GhoulPale", (0.48, 0.54, 0.46), metallic=0.0, roughness=0.62, bump_strength=0.08),
-        "troll_teal": make_smart_pbr("E_TrollTeal", (0.14, 0.44, 0.48), metallic=0.0, roughness=0.54, bump_strength=0.06),
-        "flesh_rotten": make_smart_pbr("E_FleshRot", (0.42, 0.48, 0.34), metallic=0.0, roughness=0.60, bump_strength=0.10),
-        "crimson": make_smart_pbr("E_Crimson", (0.64, 0.10, 0.10), metallic=0.0, roughness=0.58, sheen=0.5),
-        "lich_cloak": make_smart_pbr("E_LichCloak", (0.10, 0.16, 0.34), metallic=0.0, roughness=0.56, sheen=0.6),
-        "shade_cloak": make_smart_pbr("E_ShadeCloak", (0.16, 0.08, 0.28), metallic=0.0, roughness=0.52, sheen=0.7),
-        "glow_ice": make_gem_mat("E_GlowIce", (0.35, 0.85, 1.0), emission_strength=3.6),
-        "glow_fel": make_gem_mat("E_GlowFel", (0.28, 0.96, 0.30), emission_strength=3.6),
-        "glow_magma": make_gem_mat("E_GlowMagma", (1.0, 0.36, 0.06), emission_strength=4.2),
-        "glow_void": make_gem_mat("E_GlowVoid", (0.72, 0.24, 1.0), emission_strength=3.6),
-        "glow_gold": make_gem_mat("E_GlowGold", (1.0, 0.82, 0.22), emission_strength=2.8),
-        "glow_red": make_gem_mat("E_GlowRed", (1.0, 0.18, 0.12), emission_strength=3.4),
+        "gold": make_painted_mat("E_Gold", hex_srgb("#F5BE32"), hex_srgb("#985610"), hex_srgb("#FFF29A"), ao_strength=0.34),
+        "steel": make_painted_mat("E_Steel", hex_srgb("#A4B8CE"), hex_srgb("#4A5C72"), hex_srgb("#E4F2FF"), ao_strength=0.34),
+        "steel_blue": make_painted_mat("E_SteelBlue", hex_srgb("#6C7AA0"), hex_srgb("#2A324C"), hex_srgb("#A8B8E0"), ao_strength=0.38),
+        "dark_iron": make_painted_mat("E_DarkIron", hex_srgb("#3C3848"), hex_srgb("#181522"), hex_srgb("#68627C"), ao_strength=0.40),
+        "obsidian": make_painted_mat("E_Obsidian", hex_srgb("#3A3446"), hex_srgb("#181422"), hex_srgb("#625A74"), ao_strength=0.42),
+        "stone_grey": make_painted_mat("E_StoneGrey", hex_srgb("#7C7E98"), hex_srgb("#3E3E54"), hex_srgb("#B0B4CE"), ao_strength=0.38),
+        "stone_belly": make_painted_mat("E_StoneBelly", hex_srgb("#A2A6C0"), hex_srgb("#585C76"), hex_srgb("#D2D6EE"), ao_strength=0.30),
+        "bone": make_painted_mat("E_Bone", hex_srgb("#EDE4C8"), hex_srgb("#968868"), hex_srgb("#FFFBF0"), ao_strength=0.34),
+        "wood": make_painted_mat("E_Wood", hex_srgb("#7A4A24"), hex_srgb("#3C200E"), hex_srgb("#AE723E"), ao_strength=0.38),
+        "leather": make_painted_mat("E_Leather", hex_srgb("#8C5026"), hex_srgb("#4A240E"), hex_srgb("#C27C46"), ao_strength=0.38),
+        "sack": make_painted_mat("E_Sack", hex_srgb("#B87E46"), hex_srgb("#683E1A"), hex_srgb("#E6B072"), ao_strength=0.36),
+        "orc_green": make_painted_mat("E_OrcGreen", hex_srgb("#68BE32"), hex_srgb("#326C12"), hex_srgb("#9EE858"), ao_strength=0.35),
+        "goblin_green": make_painted_mat("E_GobGreen", hex_srgb("#58CE3C"), hex_srgb("#287416"), hex_srgb("#94F26E"), ao_strength=0.34),
+        "abom_green": make_painted_mat("E_AbomGreen", hex_srgb("#82AC5C"), hex_srgb("#44642C"), hex_srgb("#B4DC84"), ao_strength=0.38),
+        "ghoul_green": make_painted_mat("E_GhoulGreen", hex_srgb("#7A9E74"), hex_srgb("#3A5238"), hex_srgb("#AACCA0"), ao_strength=0.40),
+        "troll_cyan": make_painted_mat("E_TrollCyan", hex_srgb("#2EB8C4"), hex_srgb("#12606C"), hex_srgb("#6AEAF2"), ao_strength=0.35),
+        "wyrm_blue": make_painted_mat("E_WyrmBlue", hex_srgb("#2C86EA"), hex_srgb("#12428C"), hex_srgb("#68BEFF"), ao_strength=0.35),
+        "wyrm_belly": make_painted_mat("E_WyrmBelly", hex_srgb("#9EEBFF"), hex_srgb("#489CC8"), hex_srgb("#DCFAFF"), ao_strength=0.25),
+        "lich_navy": make_painted_mat("E_LichNavy", hex_srgb("#364B7A"), hex_srgb("#162244"), hex_srgb("#6682BC"), ao_strength=0.38),
+        "lich_ice": make_painted_mat("E_LichIce", hex_srgb("#B8D2EC"), hex_srgb("#5E789C"), hex_srgb("#E8F6FF"), ao_strength=0.30),
+        "crimson": make_painted_mat("E_Crimson", hex_srgb("#D62C2E"), hex_srgb("#721016"), hex_srgb("#FA6258"), ao_strength=0.38),
+        "purple": make_painted_mat("E_Purple", hex_srgb("#6C36B2"), hex_srgb("#30145C"), hex_srgb("#A46CE6"), ao_strength=0.38),
+        "garg_wing": make_painted_mat("E_GargWing", hex_srgb("#6C5898"), hex_srgb("#342656"), hex_srgb("#9E88CC"), ao_strength=0.34),
+        "hood_shadow": make_emissive_mat("E_HoodShadow", hex_srgb("#141828"), 1.0),
+        "mouth_dark": make_emissive_mat("E_MouthDark", hex_srgb("#241218"), 1.0),
+        "white_eye": make_emissive_mat("E_WhiteEye", hex_srgb("#FFFDF8"), 1.0),
+        "pupil": make_emissive_mat("E_Pupil", hex_srgb("#181018"), 1.0),
+        "shine": make_emissive_mat("E_Shine", hex_srgb("#FFFFFF"), 1.25),
+        "tooth": make_emissive_mat("E_Tooth", hex_srgb("#FFFBF0"), 1.05),
+        "glow_yellow": make_gem_glow_mat("E_GlowYellow", hex_srgb("#FFFF80"), hex_srgb("#E6B810"), 1.15),
+        "glow_orange": make_gem_glow_mat("E_GlowOrange", hex_srgb("#FFE266"), hex_srgb("#E86814"), 1.15),
+        "glow_fel": make_gem_glow_mat("E_GlowFel", hex_srgb("#C6FF64"), hex_srgb("#18E03C"), 1.22),
+        "glow_ice": make_gem_glow_mat("E_GlowIce", hex_srgb("#D8FFFF"), hex_srgb("#22C4FF"), 1.22),
+        "glow_ruby": make_gem_glow_mat("E_GlowRuby", hex_srgb("#FFD878"), hex_srgb("#E82228"), 1.18),
+        "glow_ghost": make_gem_glow_mat("E_GlowGhost", hex_srgb("#C8FFFF"), hex_srgb("#2CE0F0"), 1.20),
+        "glow_gold": make_gem_glow_mat("E_GlowGold", hex_srgb("#FFF6A4"), hex_srgb("#F0AC18"), 1.20),
     }
 
 
-def _biped_rig(name, scale=1.0):
+def _biped_bones(scale=1.0, extra=None):
     s = scale
-    return create_armature(name, [
-        ("root", (0, 0, 0), (0, 0, 0.25 * s), None),
-        ("pelvis", (0, 0, 0.58 * s), (0, 0, 0.78 * s), "root"),
-        ("spine", (0, 0, 0.78 * s), (0, 0, 1.15 * s), "pelvis"),
-        ("chest", (0, 0, 1.15 * s), (0, 0, 1.45 * s), "spine"),
-        ("head", (0, 0, 1.45 * s), (0, 0, 1.80 * s), "chest"),
-        ("arm_l", (-0.42 * s, 0, 1.34 * s), (-0.74 * s, -0.06 * s, 0.96 * s), "chest"),
-        ("arm_r", (0.42 * s, 0, 1.34 * s), (0.74 * s, -0.06 * s, 0.96 * s), "chest"),
-        ("leg_l", (-0.20 * s, 0, 0.56 * s), (-0.22 * s, 0, 0.06 * s), "pelvis"),
-        ("leg_r", (0.20 * s, 0, 0.56 * s), (0.22 * s, 0, 0.06 * s), "pelvis"),
-    ])
+    bones = [
+        ("root", (0, 0, 0.0), (0, 0, 0.20 * s), None, False),
+        ("pelvis", (0, 0, 0.42 * s), (0, 0, 0.64 * s), "root", False),
+        ("spine", (0, 0, 0.64 * s), (0, 0, 0.94 * s), "pelvis", True),
+        ("chest", (0, 0, 0.94 * s), (0, 0, 1.18 * s), "spine", True),
+        ("head", (0, 0, 1.18 * s), (0, 0, 1.72 * s), "chest", True),
+        ("arm_l", (-0.38 * s, 0, 1.04 * s), (-0.64 * s, -0.06 * s, 0.72 * s), "chest", False),
+        ("arm_r", (0.38 * s, 0, 1.04 * s), (0.64 * s, -0.06 * s, 0.72 * s), "chest", False),
+        ("leg_l", (-0.20 * s, 0, 0.44 * s), (-0.22 * s, 0, 0.08 * s), "pelvis", False),
+        ("leg_r", (0.20 * s, 0, 0.44 * s), (0.22 * s, 0, 0.08 * s), "pelvis", False),
+    ]
+    if extra:
+        bones.extend(extra)
+    return bones
 
 
-def _wing_rig(name):
-    return create_armature(name, [
-        ("root", (0, 0, 0), (0, 0, 0.25), None),
-        ("pelvis", (0, 0, 0.65), (0, 0, 0.95), "root"),
-        ("chest", (0, 0, 0.95), (0, 0, 1.35), "pelvis"),
-        ("head", (0, -0.20, 1.35), (0, -0.65, 1.62), "chest"),
-        ("wing_l", (-0.30, 0.10, 1.25), (-1.25, 0.22, 1.55), "chest"),
-        ("wing_r", (0.30, 0.10, 1.25), (1.25, 0.22, 1.55), "chest"),
-        ("tail", (0, 0.30, 0.80), (0, 1.10, 0.55), "pelvis"),
-    ])
+def _wing_bones(scale=1.0, extra=None):
+    s = scale
+    bones = [
+        ("root", (0, 0, 0.0), (0, 0, 0.20 * s), None, False),
+        ("pelvis", (0, 0, 0.50 * s), (0, 0, 0.78 * s), "root", False),
+        ("chest", (0, 0, 0.78 * s), (0, 0, 1.15 * s), "pelvis", True),
+        ("head", (0, -0.10 * s, 1.15 * s), (0, -0.22 * s, 1.68 * s), "chest", True),
+        ("wing_l", (-0.32 * s, 0.14 * s, 1.02 * s), (-1.15 * s, 0.22 * s, 1.38 * s), "chest", False),
+        ("wing_r", (0.32 * s, 0.14 * s, 1.02 * s), (1.15 * s, 0.22 * s, 1.38 * s), "chest", False),
+        ("tail", (0, 0.30 * s, 0.62 * s), (0, 1.05 * s, 0.38 * s), "pelvis", False),
+        ("leg_l", (-0.18 * s, -0.06 * s, 0.50 * s), (-0.20 * s, -0.10 * s, 0.16 * s), "pelvis", False),
+        ("leg_r", (0.18 * s, -0.06 * s, 0.50 * s), (0.20 * s, -0.10 * s, 0.16 * s), "pelvis", False),
+    ]
+    if extra:
+        bones.extend(extra)
+    return bones
 
 
-# --- Regular Enemies ---
-
-def build_grunt(M):
-    arm = _biped_rig("GruntRig")
-    for sx, bn in [(-0.20, "leg_l"), (0.20, "leg_r")]:
-        mk_cyl(f"Gr_Leg_{bn}", 0.13, 0.12, 0.44, 10, M["orc_green"], (sx, 0, 0.30), parent=arm, bone=bn)
-        mk_box(f"Gr_Boot_{bn}", (0.20, 0.28, 0.14), M["leather"], (sx, -0.04, 0.07), parent=arm, bone=bn)
-    mk_cyl("Gr_Loin", 0.36, 0.30, 0.32, 12, M["leather"], (0, 0, 0.62), parent=arm, bone="pelvis")
-    mk_box("Gr_Torso", (0.62, 0.40, 0.54), M["orc_green"], (0, 0, 1.08), bevel=0.05, parent=arm, bone="chest")
-    mk_box("Gr_Strap", (0.14, 0.44, 0.56), M["leather"], (0, 0, 1.10), rot=(0, 0.45, 0), parent=arm, bone="chest")
-    for side, bn in [(-1, "arm_l"), (1, "arm_r")]:
-        mk_sphere(f"Gr_Sh_{bn}", 0.19, mat=M["dark_iron"], loc=(side * 0.44, 0, 1.32), parent=arm, bone=bn)
-        mk_cyl(f"Gr_Arm_{bn}", 0.11, 0.10, 0.42, 10, M["orc_green"], (side * 0.58, -0.04, 1.08), rot=(0.1, side * 0.45, 0), parent=arm, bone=bn)
-    mk_sphere("Gr_Head", 0.22, mat=M["orc_green"], loc=(0, -0.04, 1.56), parent=arm, bone="head")
-    mk_cyl("Gr_Helm", 0.24, 0.18, 0.18, 12, M["dark_iron"], (0, -0.04, 1.68), parent=arm, bone="head")
-    for sx in (-0.22, 0.22):
-        mk_cyl(f"Gr_Horn_{sx}", 0.045, 0.01, 0.24, 8, M["bone"], (sx, -0.04, 1.76), rot=(0, -sx * 2.4, 0), parent=arm, bone="head")
-    for sx in (-0.08, 0.08):
-        mk_sphere(f"Gr_Eye_{sx}", 0.036, mat=M["glow_red"], loc=(sx, -0.24, 1.56), parent=arm, bone="head")
-    # Heavy Battle Axe in right hand
-    mk_cyl("Gr_AxeHaft", 0.04, 0.04, 1.15, 8, M["oak"], (0.76, -0.08, 1.10), rot=(0.15, 0.30, 0), parent=arm, bone="arm_r")
-    mk_box("Gr_AxeBlade", (0.36, 0.06, 0.42), M["steel"], (0.94, -0.14, 1.56), rot=(0.15, 0.30, 0), bevel=0.015, parent=arm, bone="arm_r")
-    return arm
-
-
-def build_ghoul(M):
-    arm = _biped_rig("GhoulRig", scale=0.92)
-    for sx, bn in [(-0.18, "leg_l"), (0.18, "leg_r")]:
-        mk_cyl(f"Gh_Leg_{bn}", 0.10, 0.08, 0.44, 10, M["ghoul_pale"], (sx, 0, 0.28), parent=arm, bone=bn)
-    mk_sphere("Gh_Pelvis", 0.24, scale=(1.1, 0.9, 0.9), mat=M["ghoul_pale"], loc=(0, 0, 0.56), parent=arm, bone="pelvis")
-    mk_sphere("Gh_Torso", 0.32, scale=(1.1, 0.85, 1.15), mat=M["ghoul_pale"], loc=(0, -0.06, 0.96), parent=arm, bone="chest")
-    for z in (0.86, 0.98, 1.10):
-        mk_torus(f"Gh_Rib_{z}", 0.26, 0.028, 14, 6, M["bone"], (0, -0.08, z), parent=arm, bone="chest")
-    for side, bn in [(-1, "arm_l"), (1, "arm_r")]:
-        mk_cyl(f"Gh_Arm_{bn}", 0.09, 0.07, 0.56, 10, M["ghoul_pale"], (side * 0.44, -0.16, 0.96), rot=(0.55, side * 0.35, 0), parent=arm, bone=bn)
-        for ci in (-0.06, 0.0, 0.06):
-            mk_cyl(f"Gh_Claw_{bn}_{ci}", 0.025, 0.005, 0.26, 6, M["bone"], (side * 0.56 + ci, -0.36, 0.66), rot=(0.8, 0, 0), parent=arm, bone=bn)
-    mk_sphere("Gh_Head", 0.21, scale=(0.95, 1.1, 0.95), mat=M["ghoul_pale"], loc=(0, -0.18, 1.36), parent=arm, bone="head")
-    for sx in (-0.07, 0.07):
-        mk_sphere(f"Gh_Eye_{sx}", 0.042, mat=M["glow_fel"], loc=(sx, -0.36, 1.38), parent=arm, bone="head")
-    return arm
+def _std_walk_poses(amp=1.0, bob=0.05, lean=4.0, has_cape=False, has_extra_bone=None):
+    """Smooth 6-frame cyclic walk poses (upright chibi readability, crisp leg & arm arcs)."""
+    poses = []
+    for i in range(6):
+        ph = math.tau * i / 6.0
+        sw = math.sin(ph)
+        cw = math.cos(ph)
+        up = abs(math.sin(ph)) * bob
+        p = {
+            "pelvis": {"loc": (cw * 0.022 * amp, 0, up), "rot": (lean, cw * 4.5 * amp, sw * 8.0 * amp)},
+            "chest": {"rot": (2.0 + cw * 2.0, -cw * 3.0 * amp, -sw * 6.0 * amp)},
+            "head": {"rot": (-2.0, cw * 2.0 * amp, sw * 4.0 * amp)},
+            "leg_l": {"rot": (sw * 28.0 * amp + cw * 4.0, 0, 0)},
+            "leg_r": {"rot": (-sw * 28.0 * amp - cw * 4.0, 0, 0)},
+            "arm_l": {"rot": (-sw * 22.0 * amp + cw * 3.0, 0, -6.0 * amp)},
+            "arm_r": {"rot": (sw * 22.0 * amp - cw * 3.0, 0, 6.0 * amp)},
+        }
+        if has_cape:
+            p["cape"] = {"rot": (10.0 + cw * 8.0, 0, -sw * 8.0)}
+        if has_extra_bone:
+            p[has_extra_bone] = {"rot": (cw * 8.0, 0, sw * 10.0)}
+        poses.append((i + 1, p))
+    return poses
 
 
-def build_troll(M):
-    arm = _biped_rig("TrollRig")
-    for sx, bn in [(-0.20, "leg_l"), (0.20, "leg_r")]:
-        mk_cyl(f"Tr_Leg_{bn}", 0.11, 0.09, 0.52, 10, M["troll_teal"], (sx, 0, 0.28), parent=arm, bone=bn)
-    mk_cyl("Tr_Kilt", 0.34, 0.26, 0.34, 12, M["leather"], (0, 0, 0.60), parent=arm, bone="pelvis")
-    mk_cyl("Tr_Torso", 0.26, 0.34, 0.58, 12, M["troll_teal"], (0, 0, 1.06), parent=arm, bone="chest")
-    for side, bn in [(-1, "arm_l"), (1, "arm_r")]:
-        mk_sphere(f"Tr_Sh_{bn}", 0.16, mat=M["bone"], loc=(side * 0.40, 0, 1.32), parent=arm, bone=bn)
-        mk_cyl(f"Tr_Arm_{bn}", 0.09, 0.08, 0.46, 10, M["troll_teal"], (side * 0.54, -0.06, 1.08), rot=(0.2, side * 0.45, 0), parent=arm, bone=bn)
-    mk_sphere("Tr_Head", 0.20, mat=M["troll_teal"], loc=(0, -0.04, 1.56), parent=arm, bone="head")
-    mk_box("Tr_Mohawk", (0.09, 0.34, 0.26), M["crimson"], (0, 0.02, 1.78), bevel=0.02, parent=arm, bone="head")
-    for sx in (-0.07, 0.07):
-        mk_sphere(f"Tr_Eye_{sx}", 0.036, mat=M["glow_gold"], loc=(sx, -0.22, 1.58), parent=arm, bone="head")
-    # Throwing Spear
-    mk_cyl("Tr_Spear", 0.032, 0.032, 1.55, 8, M["oak"], (0.72, -0.10, 1.15), rot=(0.25, 0.22, 0), parent=arm, bone="arm_r")
-    mk_crystal("Tr_Tip", 0.09, 0.36, 4, M["steel"], (0.86, -0.26, 1.92), rot=(0.25, 0.22, 0), parent=arm, bone="arm_r")
-    return arm
+def _std_cast_poses(vfx_bone=None, raise_arms=True):
+    """6-frame dramatic boss cast / roar sequence."""
+    poses = [
+        (1, {"pelvis": {"loc": (0, 0, -0.02), "rot": (4, 0, 0)}, "chest": {"rot": (4, 0, 0)}, "arm_l": {"rot": (-18, 0, -10)}, "arm_r": {"rot": (-18, 0, 10)}}),
+        (2, {"pelvis": {"loc": (0, 0, 0.04), "rot": (-4, 0, 0)}, "chest": {"rot": (-6, 0, 0)}, "head": {"rot": (-4, 0, 0)}, "arm_l": {"rot": (-48 if raise_arms else -24, 14, -18)}, "arm_r": {"rot": (-48 if raise_arms else -24, -14, 18)}}),
+        (3, {"pelvis": {"loc": (0, 0, 0.12), "rot": (-6, 0, 0)}, "chest": {"rot": (-8, 0, 0)}, "head": {"rot": (-8, 0, 0)}, "arm_l": {"rot": (-72 if raise_arms else -36, 18, -22)}, "arm_r": {"rot": (-72 if raise_arms else -36, -18, 22)}}),
+        (4, {"pelvis": {"loc": (0, 0, 0.06), "rot": (4, 0, 0)}, "chest": {"rot": (4, 0, 0)}, "head": {"rot": (-2, 0, 0)}, "arm_l": {"rot": (-50, -14, 20)}, "arm_r": {"rot": (-50, 14, -20)}}),
+        (5, {"pelvis": {"loc": (0, 0, 0.02), "rot": (2, 0, 0)}, "chest": {"rot": (2, 0, 0)}, "arm_l": {"rot": (-32, -8, 12)}, "arm_r": {"rot": (-32, 8, -12)}}),
+        (6, {"pelvis": {"loc": (0, 0, 0.00), "rot": (0, 0, 0)}, "arm_l": {"rot": (-10, 0, 0)}, "arm_r": {"rot": (-10, 0, 0)}}),
+    ]
+    if vfx_bone:
+        scales = [0.05, 0.55, 1.05, 1.25, 0.90, 0.30]
+        for idx, (_, p) in enumerate(poses):
+            s = scales[idx]
+            p[vfx_bone] = {"scale": (s, s, s), "rot": (0, idx * 24, 0)}
+    return poses
 
 
-def build_knight(M):
-    arm = _biped_rig("KnightRig", scale=1.05)
-    for sx, bn in [(-0.22, "leg_l"), (0.22, "leg_r")]:
-        mk_cyl(f"Kn_Leg_{bn}", 0.15, 0.13, 0.52, 12, M["steel"], (sx, 0, 0.30), parent=arm, bone=bn)
-        mk_box(f"Kn_Boot_{bn}", (0.22, 0.32, 0.16), M["dark_iron"], (sx, -0.06, 0.08), parent=arm, bone=bn)
-    mk_cyl("Kn_Skirt", 0.42, 0.34, 0.38, 12, M["crimson"], (0, 0, 0.64), parent=arm, bone="pelvis")
-    mk_box("Kn_Chest", (0.68, 0.46, 0.56), M["steel"], (0, 0, 1.14), bevel=0.05, parent=arm, bone="chest")
-    mk_torus("Kn_Trim", 0.36, 0.045, 16, 8, M["gold"], (0, 0, 1.40), parent=arm, bone="chest")
-    for side, bn in [(-1, "arm_l"), (1, "arm_r")]:
-        mk_sphere(f"Kn_Pauld_{bn}", 0.24, mat=M["steel"], loc=(side * 0.48, 0, 1.38), parent=arm, bone=bn)
-        mk_cyl(f"Kn_Arm_{bn}", 0.12, 0.11, 0.42, 10, M["dark_iron"], (side * 0.60, -0.06, 1.10), rot=(0.15, side * 0.40, 0), parent=arm, bone=bn)
-    # Greathelm + plume
-    mk_cyl("Kn_Helm", 0.23, 0.22, 0.36, 14, M["steel"], (0, -0.02, 1.66), parent=arm, bone="head")
-    mk_box("Kn_Visor", (0.26, 0.08, 0.07), M["glow_ice"], (0, -0.22, 1.66), parent=arm, bone="head")
-    mk_box("Kn_Plume", (0.10, 0.42, 0.28), M["crimson"], (0, 0.08, 1.94), bevel=0.02, parent=arm, bone="head")
-    # Tower Shield (left) + Broadsword (right)
-    mk_box("Kn_Shield", (0.12, 0.54, 0.86), M["steel"], (-0.72, -0.20, 1.02), rot=(0, 0, 0.35), bevel=0.025, parent=arm, bone="arm_l")
-    mk_box("Kn_ShieldGold", (0.14, 0.30, 0.56), M["gold"], (-0.74, -0.22, 1.02), rot=(0, 0, 0.35), bevel=0.015, parent=arm, bone="arm_l")
-    mk_box("Kn_Sword", (0.12, 0.05, 1.05), M["steel"], (0.82, -0.18, 1.48), rot=(0.20, 0.28, 0), bevel=0.012, parent=arm, bone="arm_r")
-    mk_box("Kn_Guard", (0.34, 0.08, 0.08), M["gold"], (0.72, -0.12, 1.00), rot=(0.20, 0.28, 0), parent=arm, bone="arm_r")
-    return arm
-
-
-def build_shade(M):
-    arm = _biped_rig("ShadeRig")
-    # Floating spectral cloak (no legs)
-    mk_cyl("Sh_CloakBot", 0.48, 0.26, 0.78, 16, M["shade_cloak"], (0, 0, 0.62), parent=arm, bone="pelvis")
-    mk_cyl("Sh_CloakTop", 0.44, 0.30, 0.52, 16, M["shade_cloak"], (0, 0, 1.18), parent=arm, bone="chest")
-    mk_icosphere("Sh_Core", 0.22, subdiv=2, mat=M["glow_void"], loc=(0, -0.18, 1.10), parent=arm, bone="chest")
-    for side, bn in [(-1, "arm_l"), (1, "arm_r")]:
-        mk_cyl(f"Sh_Sleeve_{bn}", 0.16, 0.10, 0.44, 12, M["shade_cloak"], (side * 0.50, -0.06, 1.18), rot=(0.2, side * 0.55, 0), parent=arm, bone=bn)
-        mk_crystal(f"Sh_Scythe_{bn}", 0.11, 0.64, 4, M["glow_void"], (side * 0.78, -0.18, 1.02), rot=(0.3, side * 0.75, 0), parent=arm, bone=bn)
-    mk_cyl("Sh_Hood", 0.28, 0.08, 0.46, 14, M["shade_cloak"], (0, 0.02, 1.66), rot=(-0.18, 0, 0), parent=arm, bone="head")
-    for sx in (-0.08, 0.08):
-        mk_sphere(f"Sh_Eye_{sx}", 0.044, mat=M["glow_void"], loc=(sx, -0.22, 1.56), parent=arm, bone="head")
-    return arm
-
-
-def build_gargoyle(M):
-    arm = _wing_rig("GargoyleRig")
-    mk_sphere("Ga_Torso", 0.34, scale=(1.05, 0.90, 1.15), mat=M["stone"], loc=(0, 0, 1.05), parent=arm, bone="chest")
-    mk_sphere("Ga_Pelvis", 0.24, mat=M["obsidian"], loc=(0, 0.06, 0.66), parent=arm, bone="pelvis")
-    mk_sphere("Ga_Head", 0.22, mat=M["stone"], loc=(0, -0.22, 1.46), parent=arm, bone="head")
-    for sx in (-0.18, 0.18):
-        mk_cyl(f"Ga_Horn_{sx}", 0.045, 0.008, 0.32, 8, M["obsidian"], (sx, -0.18, 1.68), rot=(-0.3, -sx * 2.2, 0), parent=arm, bone="head")
-    for sx in (-0.08, 0.08):
-        mk_sphere(f"Ga_Eye_{sx}", 0.042, mat=M["glow_magma"], loc=(sx, -0.40, 1.48), parent=arm, bone="head")
-    for side, bn in [(-1, "wing_l"), (1, "wing_r")]:
-        mk_box(f"Ga_WingArm_{bn}", (0.86, 0.08, 0.12), M["obsidian"], (side * 0.72, 0.14, 1.38), rot=(0, side * -0.25, side * -0.18), parent=arm, bone=bn)
-        mk_box(f"Ga_WingMem_{bn}", (0.92, 0.04, 0.56), M["stone"], (side * 0.76, 0.18, 1.14), rot=(0, side * -0.25, side * -0.18), bevel=0.015, parent=arm, bone=bn)
-    mk_cyl("Ga_Tail", 0.09, 0.03, 0.70, 8, M["obsidian"], (0, 0.52, 0.62), rot=(1.15, 0, 0), parent=arm, bone="tail")
-    return arm
-
-
-def build_abomination(M, boss=False):
-    sc = 1.25 if boss else 1.0
-    arm = _biped_rig("BossAbomRig" if boss else "AbomRig", scale=sc)
-    for sx, bn in [(-0.28 * sc, "leg_l"), (0.28 * sc, "leg_r")]:
-        mk_cyl(f"Ab_Leg_{bn}", 0.19 * sc, 0.17 * sc, 0.48 * sc, 12, M["flesh_rotten"], (sx, 0, 0.28 * sc), parent=arm, bone=bn)
-    # Huge rotund stitched belly with glowing plague core
-    mk_sphere("Ab_Belly", 0.52 * sc, scale=(1.15, 0.96, 1.0), mat=M["flesh_rotten"], loc=(0, 0, 0.88 * sc), parent=arm, bone="pelvis")
-    mk_sphere("Ab_PlagueGut", 0.30 * sc, mat=M["glow_fel"], loc=(0, -0.34 * sc, 0.86 * sc), parent=arm, bone="pelvis")
-    mk_box("Ab_Chest", (0.86 * sc, 0.56 * sc, 0.48 * sc), M["flesh_rotten"], (0, 0, 1.30 * sc), bevel=0.08 * sc, parent=arm, bone="chest")
-    if boss:
-        # Toxic plague vats on Boss Abomination's back
-        for sx in (-0.34 * sc, 0.34 * sc):
-            mk_cyl(f"Ab_Vat_{sx}", 0.16 * sc, 0.16 * sc, 0.52 * sc, 12, M["dark_iron"], (sx, 0.28 * sc, 1.56 * sc), parent=arm, bone="chest")
-            mk_sphere(f"Ab_VatGlow_{sx}", 0.14 * sc, mat=M["glow_fel"], loc=(sx, 0.28 * sc, 1.84 * sc), parent=arm, bone="chest")
-    for side, bn in [(-1, "arm_l"), (1, "arm_r")]:
-        mk_sphere(f"Ab_Sh_{bn}", 0.24 * sc, mat=M["dark_iron"] if boss else M["flesh_rotten"], loc=(side * 0.56 * sc, 0, 1.36 * sc), parent=arm, bone=bn)
-        mk_cyl(f"Ab_Arm_{bn}", 0.15 * sc, 0.13 * sc, 0.52 * sc, 10, M["flesh_rotten"], (side * 0.72 * sc, -0.06 * sc, 1.04 * sc), rot=(0.18, side * 0.42, 0), parent=arm, bone=bn)
-    # Giant Meat Cleaver (right) & Iron Hook (left)
-    mk_box("Ab_Cleaver", (0.28 * sc, 0.06 * sc, 0.76 * sc), M["steel"], (0.94 * sc, -0.18 * sc, 0.92 * sc), rot=(0.3, 0.35, 0), bevel=0.015, parent=arm, bone="arm_r")
-    mk_torus("Ab_Hook", 0.22 * sc, 0.055 * sc, 16, 8, M["dark_iron"], (-0.86 * sc, -0.18 * sc, 0.78 * sc), rot=(0, math.pi / 2, 0), parent=arm, bone="arm_l")
-    mk_sphere("Ab_Head", 0.24 * sc, mat=M["flesh_rotten"], loc=(0, -0.12 * sc, 1.62 * sc), parent=arm, bone="head")
-    for sx in (-0.08 * sc, 0.08 * sc):
-        mk_sphere(f"Ab_Eye_{sx}", 0.045 * sc, mat=M["glow_fel"], loc=(sx, -0.34 * sc, 1.64 * sc), parent=arm, bone="head")
-    return arm
-
-
-# --- 4 Other Bosses ---
-
-def build_boss_lich(M):
-    arm = _biped_rig("LichLordRig", scale=1.18)
-    # Floating tattered frost robe
-    mk_cyl("Li_Robe", 0.56, 0.30, 0.92, 16, M["lich_cloak"], (0, 0, 0.66), parent=arm, bone="pelvis")
-    mk_torus("Li_RobeTrim", 0.56, 0.045, 20, 8, M["glow_ice"], (0, 0, 0.22), parent=arm, bone="pelvis")
-    mk_box("Li_Chest", (0.64, 0.42, 0.54), M["dark_iron"], (0, 0, 1.30), bevel=0.04, parent=arm, bone="chest")
-    mk_crystal("Li_Phylactery", 0.16, 0.38, 6, M["glow_ice"], (0, -0.28, 1.28), parent=arm, bone="chest")
-    mk_torus("Li_Halo", 0.58, 0.04, 24, 8, M["glow_ice"], (0, 0.26, 1.72), rot=(math.pi / 2, 0, 0), parent=arm, bone="chest")
-    for side, bn in [(-1, "arm_l"), (1, "arm_r")]:
-        mk_crystal(f"Li_Pauld_{bn}", 0.18, 0.46, 5, M["glow_ice"], (side * 0.54, 0, 1.56), rot=(0, side * 0.45, 0), parent=arm, bone=bn)
-        mk_cyl(f"Li_Arm_{bn}", 0.12, 0.09, 0.48, 10, M["lich_cloak"], (side * 0.66, -0.08, 1.24), rot=(0.2, side * 0.48, 0), parent=arm, bone=bn)
-    # Skull + Tall Horned Frost Crown
-    mk_sphere("Li_Skull", 0.24, mat=M["bone"], loc=(0, -0.04, 1.78), parent=arm, bone="head")
-    mk_torus("Li_CrownBase", 0.25, 0.045, 16, 8, M["dark_iron"], (0, -0.04, 1.94), parent=arm, bone="head")
-    for sx in (-0.18, 0.0, 0.18):
-        mk_crystal(f"Li_Spike_{sx}", 0.07, 0.40 if sx == 0 else 0.32, 4, M["glow_ice"], (sx, -0.04, 2.12), rot=(0, -sx * 1.4, 0), parent=arm, bone="head")
-    for sx in (-0.08, 0.08):
-        mk_sphere(f"Li_Eye_{sx}", 0.048, mat=M["glow_ice"], loc=(sx, -0.26, 1.80), parent=arm, bone="head")
-    # Frost Staff
-    mk_cyl("Li_Staff", 0.045, 0.04, 1.90, 10, M["dark_iron"], (0.86, -0.14, 1.24), rot=(0.08, 0.15, 0), parent=arm, bone="arm_r")
-    mk_crystal("Li_StaffGem", 0.18, 0.50, 6, M["glow_ice"], (1.00, -0.20, 2.22), parent=arm, bone="arm_r")
-    return arm
-
-
-def build_boss_infernal(M):
-    arm = _biped_rig("InfernalRig", scale=1.22)
-    for sx, bn in [(-0.28, "leg_l"), (0.28, "leg_r")]:
-        mk_box(f"In_Leg_{bn}", (0.30, 0.32, 0.58), M["obsidian"], (sx, 0, 0.32), bevel=0.05, parent=arm, bone=bn)
-    mk_icosphere("In_Core", 0.44, subdiv=2, mat=M["glow_magma"], loc=(0, 0, 1.18), parent=arm, bone="chest")
-    mk_box("In_ChestL", (0.44, 0.52, 0.56), M["obsidian"], (-0.30, 0, 1.26), rot=(0, 0.15, 0), bevel=0.06, parent=arm, bone="chest")
-    mk_box("In_ChestR", (0.44, 0.52, 0.56), M["obsidian"], (0.30, 0, 1.26), rot=(0, -0.15, 0), bevel=0.06, parent=arm, bone="chest")
-    mk_box("In_Waist", (0.56, 0.44, 0.36), M["obsidian"], (0, 0, 0.74), bevel=0.05, parent=arm, bone="pelvis")
-    for side, bn in [(-1, "arm_l"), (1, "arm_r")]:
-        mk_icosphere(f"In_Sh_{bn}", 0.32, subdiv=1, mat=M["obsidian"], loc=(side * 0.66, 0, 1.54), parent=arm, bone=bn)
-        mk_icosphere(f"In_ShGlow_{bn}", 0.18, subdiv=1, mat=M["glow_magma"], loc=(side * 0.66, -0.14, 1.54), parent=arm, bone=bn)
-        mk_box(f"In_Fist_{bn}", (0.34, 0.36, 0.56), M["obsidian"], (side * 0.84, -0.12, 0.96), rot=(0.2, side * 0.25, 0), bevel=0.05, parent=arm, bone=bn)
-        mk_icosphere(f"In_FistGlow_{bn}", 0.16, subdiv=1, mat=M["glow_magma"], loc=(side * 0.88, -0.26, 0.76), parent=arm, bone=bn)
-    mk_icosphere("In_Head", 0.26, subdiv=1, mat=M["obsidian"], loc=(0, -0.06, 1.76), parent=arm, bone="head")
-    for sx in (-0.09, 0.09):
-        mk_sphere(f"In_Eye_{sx}", 0.055, mat=M["glow_magma"], loc=(sx, -0.28, 1.78), parent=arm, bone="head")
-    return arm
-
-
-def build_boss_frost_wyrm(M):
-    arm = _wing_rig("FrostWyrmRig")
-    # Ribcage body + glowing frost heart
-    mk_sphere("Wy_Core", 0.34, scale=(1.1, 1.4, 0.9), mat=M["glow_ice"], loc=(0, 0, 1.05), parent=arm, bone="chest")
-    for y in (-0.22, 0.0, 0.22):
-        mk_torus(f"Wy_Rib_{y}", 0.36, 0.05, 16, 8, M["bone"], (0, y, 1.05), rot=(math.pi / 2, 0, 0), parent=arm, bone="chest")
-    # Dragon skull + swept horns
-    mk_box("Wy_Skull", (0.36, 0.58, 0.28), M["bone"], (0, -0.58, 1.50), rot=(0.20, 0, 0), bevel=0.04, parent=arm, bone="head")
-    for sx in (-0.18, 0.18):
-        mk_crystal(f"Wy_Horn_{sx}", 0.07, 0.44, 5, M["glow_ice"], (sx, -0.34, 1.74), rot=(-0.65, -sx * 1.2, 0), parent=arm, bone="head")
-    for sx in (-0.11, 0.11):
-        mk_sphere(f"Wy_Eye_{sx}", 0.052, mat=M["glow_ice"], loc=(sx, -0.78, 1.56), parent=arm, bone="head")
-    # Wide Skeletal Crystal Wings
-    for side, bn in [(-1, "wing_l"), (1, "wing_r")]:
-        mk_cyl(f"Wy_WingBone_{bn}", 0.06, 0.04, 1.28, 8, M["bone"], (side * 0.86, 0.14, 1.46), rot=(0, math.pi / 2 - side * 0.28, 0), parent=arm, bone=bn)
-        for wi, xoff in enumerate((0.54, 0.88, 1.22)):
-            mk_crystal(f"Wy_WingShard_{bn}_{wi}", 0.14, 0.72 - wi * 0.08, 4, M["glow_ice"],
-                       (side * xoff, 0.20, 1.12 + wi * 0.10), rot=(0.15, side * 0.22, 0), parent=arm, bone=bn)
-    # Skeletal Frost Tail
-    for ti in range(3):
-        mk_cyl(f"Wy_Tail_{ti}", 0.12 - ti * 0.025, 0.09 - ti * 0.02, 0.34, 8, M["bone"],
-               (0, 0.48 + ti * 0.28, 0.86 - ti * 0.12), rot=(1.2, 0, 0), parent=arm, bone="tail")
-    return arm
-
-
-def build_boss_goblin_bounty(M):
-    arm = _biped_rig("GoblinBountyRig", scale=1.08)
-    for sx, bn in [(-0.20, "leg_l"), (0.20, "leg_r")]:
-        mk_cyl(f"Gb_Leg_{bn}", 0.13, 0.11, 0.44, 10, M["goblin_green"], (sx, 0, 0.28), parent=arm, bone=bn)
-        mk_box(f"Gb_Boot_{bn}", (0.20, 0.30, 0.14), M["gold"], (sx, -0.05, 0.07), parent=arm, bone=bn)
-    mk_cyl("Gb_Coat", 0.46, 0.34, 0.46, 14, M["crimson"], (0, 0, 0.66), parent=arm, bone="pelvis")
-    mk_torus("Gb_Belt", 0.36, 0.05, 16, 8, M["gold"], (0, 0, 0.84), parent=arm, bone="pelvis")
-    mk_box("Gb_Torso", (0.62, 0.44, 0.48), M["crimson"], (0, 0, 1.14), bevel=0.05, parent=arm, bone="chest")
-    # Overflowing Golden Treasure Chest on back!
-    mk_box("Gb_ChestBox", (0.68, 0.42, 0.46), M["oak"], (0, 0.36, 1.32), bevel=0.03, parent=arm, bone="chest")
-    mk_box("Gb_ChestGold", (0.72, 0.46, 0.10), M["gold"], (0, 0.36, 1.50), bevel=0.015, parent=arm, bone="chest")
-    for ci, cx in enumerate((-0.20, 0.0, 0.20)):
-        mk_sphere(f"Gb_Coin_{ci}", 0.13, mat=M["glow_gold"], loc=(cx, 0.34, 1.62 + (0.06 if ci == 1 else 0)), parent=arm, bone="chest")
-    for side, bn in [(-1, "arm_l"), (1, "arm_r")]:
-        mk_sphere(f"Gb_Sh_{bn}", 0.18, mat=M["gold"], loc=(side * 0.44, 0, 1.36), parent=arm, bone=bn)
-        mk_cyl(f"Gb_Arm_{bn}", 0.10, 0.09, 0.42, 10, M["goblin_green"], (side * 0.58, -0.06, 1.10), rot=(0.2, side * 0.45, 0), parent=arm, bone=bn)
-    # Jeweled Scepter
-    mk_cyl("Gb_Scepter", 0.04, 0.04, 1.12, 10, M["gold"], (0.78, -0.14, 1.24), rot=(0.15, 0.25, 0), parent=arm, bone="arm_r")
-    mk_crystal("Gb_ScepterGem", 0.16, 0.32, 6, M["glow_gold"], (0.90, -0.22, 1.82), parent=arm, bone="arm_r")
-    # Big-eared Goblin King Head + Crown
-    mk_sphere("Gb_Head", 0.24, mat=M["goblin_green"], loc=(0, -0.06, 1.60), parent=arm, bone="head")
-    for sx in (-0.30, 0.30):
-        mk_cyl(f"Gb_Ear_{sx}", 0.07, 0.015, 0.28, 8, M["goblin_green"], (sx, -0.04, 1.62), rot=(0, -sx * 3.8, 0), parent=arm, bone="head")
-    mk_torus("Gb_Crown", 0.22, 0.055, 16, 8, M["gold"], (0, -0.06, 1.80), parent=arm, bone="head")
-    for sx in (-0.08, 0.08):
-        mk_sphere(f"Gb_Eye_{sx}", 0.044, mat=M["glow_gold"], loc=(sx, -0.28, 1.62), parent=arm, bone="head")
-    return arm
-
-
-# --- 6-Frame Skeletal Poses ---
-
-def _biped_walk():
+def _std_death_poses():
+    """6-frame dramatic collapse / defeat sequence."""
     return [
-        {"pelvis": {"loc": (0, 0, 0.00)}, "chest": {"rot": (6, 0, -8)}, "leg_l": {"rot": (24, 0, 0)}, "leg_r": {"rot": (-22, 0, 0)}, "arm_l": {"rot": (-22, 0, -8)}, "arm_r": {"rot": (20, 0, 8)}},
-        {"pelvis": {"loc": (0, 0, 0.05)}, "chest": {"rot": (10, 0, -4)}, "leg_l": {"rot": (12, 0, 0)}, "leg_r": {"rot": (-10, 0, 0)}, "arm_l": {"rot": (-10, 0, -6)}, "arm_r": {"rot": (12, 0, 6)}},
-        {"pelvis": {"loc": (0, 0, 0.02)}, "chest": {"rot": (4, 0, 4)}, "leg_l": {"rot": (-10, 0, 0)}, "leg_r": {"rot": (12, 0, 0)}, "arm_l": {"rot": (10, 0, -4)}, "arm_r": {"rot": (-10, 0, 4)}},
-        {"pelvis": {"loc": (0, 0, 0.00)}, "chest": {"rot": (6, 0, 8)}, "leg_l": {"rot": (-22, 0, 0)}, "leg_r": {"rot": (24, 0, 0)}, "arm_l": {"rot": (20, 0, -8)}, "arm_r": {"rot": (-22, 0, 8)}},
-        {"pelvis": {"loc": (0, 0, 0.05)}, "chest": {"rot": (10, 0, 4)}, "leg_l": {"rot": (-12, 0, 0)}, "leg_r": {"rot": (10, 0, 0)}, "arm_l": {"rot": (12, 0, -6)}, "arm_r": {"rot": (-12, 0, 6)}},
-        {"pelvis": {"loc": (0, 0, 0.02)}, "chest": {"rot": (4, 0, -4)}, "leg_l": {"rot": (10, 0, 0)}, "leg_r": {"rot": (-8, 0, 0)}, "arm_l": {"rot": (-12, 0, -4)}, "arm_r": {"rot": (8, 0, 4)}},
+        (1, {"pelvis": {"loc": (0, 0, 0.04), "rot": (-10, 0, 6)}, "chest": {"rot": (-8, 0, 8)}, "head": {"rot": (-12, 0, -10)}, "arm_l": {"rot": (-32, 0, -24)}, "arm_r": {"rot": (-36, 0, 24)}}),
+        (2, {"pelvis": {"loc": (0, 0.08, -0.06), "rot": (-26, 0, 12)}, "chest": {"rot": (-16, 0, 10)}, "head": {"rot": (-18, 0, -14)}, "arm_l": {"rot": (-52, 0, -34)}, "arm_r": {"rot": (-48, 0, 34)}, "leg_l": {"rot": (22, 0, 0)}}),
+        (3, {"pelvis": {"loc": (0, 0.18, -0.18), "rot": (-48, 0, 14)}, "chest": {"rot": (-18, 0, 10)}, "arm_l": {"rot": (-62, 0, -40)}, "arm_r": {"rot": (-60, 0, 40)}, "leg_l": {"rot": (38, 0, 0)}, "leg_r": {"rot": (28, 0, 0)}}),
+        (4, {"pelvis": {"loc": (0, 0.28, -0.32), "rot": (-72, 0, 12)}, "chest": {"rot": (-12, 0, 6)}, "arm_l": {"rot": (-56, 0, -46)}, "arm_r": {"rot": (-56, 0, 46)}, "leg_l": {"rot": (48, 0, 0)}, "leg_r": {"rot": (42, 0, 0)}}),
+        (5, {"pelvis": {"loc": (0, 0.34, -0.38), "rot": (-84, 0, 8)}, "arm_l": {"rot": (-42, 0, -52)}, "arm_r": {"rot": (-42, 0, 52)}, "leg_l": {"rot": (52, 0, 0)}, "leg_r": {"rot": (48, 0, 0)}}),
+        (6, {"pelvis": {"loc": (0, 0.36, -0.40), "rot": (-88, 0, 6), "scale": (0.94, 0.94, 0.94)}, "arm_l": {"rot": (-36, 0, -56)}, "arm_r": {"rot": (-36, 0, 56)}, "leg_l": {"rot": (54, 0, 0)}, "leg_r": {"rot": (50, 0, 0)}}),
     ]
 
 
-def _biped_cast():
-    return [
-        {"pelvis": {"loc": (0, 0, 0.02)}, "chest": {"rot": (-8, 0, -10)}, "arm_l": {"rot": (-24, 0, -18)}, "arm_r": {"rot": (-28, 0, 18)}, "head": {"rot": (-6, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.06)}, "chest": {"rot": (-16, 0, -4)}, "arm_l": {"rot": (-46, 0, -30)}, "arm_r": {"rot": (-50, 0, 30)}, "head": {"rot": (-14, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.10)}, "chest": {"rot": (-22, 0, 0)}, "arm_l": {"rot": (-64, 0, -38)}, "arm_r": {"rot": (-64, 0, 38)}, "head": {"rot": (-18, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.04)}, "chest": {"rot": (10, 0, 12)}, "arm_l": {"rot": (16, 0, -28)}, "arm_r": {"rot": (22, 0, 28)}, "head": {"rot": (8, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, -0.02)}, "chest": {"rot": (20, 0, 18)}, "arm_l": {"rot": (34, 0, -22)}, "arm_r": {"rot": (38, 0, 22)}, "head": {"rot": (14, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.00)}, "chest": {"rot": (6, 0, 6)}, "arm_l": {"rot": (8, 0, -10)}, "arm_r": {"rot": (10, 0, 10)}, "head": {"rot": (4, 0, 0)}},
+def _set_vis(objs, visible):
+    for o in objs:
+        o.hide_render = not visible
+        o.hide_viewport = not visible
+
+
+def _render_action_strip(arm, action, cell_w, cell_h, out_path, res_px=300, vfx_objs=None, vfx_frames=None, outline_px=2.2):
+    arm.animation_data.action = action
+    if action.slots:
+        arm.animation_data.action_slot = action.slots[0]
+    raw_frames = []
+    for f in range(1, 7):
+        bpy.context.scene.frame_set(f)
+        if vfx_objs:
+            show = (vfx_frames is not None and f in vfx_frames)
+            _set_vis(vfx_objs, show)
+        raw_frames.append(render_frame_u8(res_px=res_px))
+    strip = pack_strip_from_renders(raw_frames, cell_w=cell_w, cell_h=cell_h, pad_px=4, outline_px=outline_px, fill_ratio=0.92)
+    save_rgba_u8(strip, out_path)
+
+
+# ===========================================================================
+# BOSS 1: BOSS ABOMINATION (瘟疫憎恶)
+# ===========================================================================
+
+def build_boss_abom():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=320, res_y=320)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.95, pitch_deg=15.0, yaw_deg=-22.0, target=(0.0, 0.0, 0.98))
+    M = _mats()
+
+    arm = create_armature("BossAbomRig", _biped_bones(scale=1.05, extra=[
+        ("vfx_cast", (0.0, -0.3, 1.45), (0.0, -0.3, 1.85), "chest", False),
+    ]))
+
+    deform = []
+    # Heavy stumpy legs
+    for side in (-1, 1):
+        deform.append(mk_capsule(f"BA_Leg_{side}", radius=0.17, height=0.22, segs=18, mat=M["dark_iron"], loc=(side * 0.28, 0.0, 0.28)))
+        deform.append(mk_lathe(f"BA_Boot_{side}", [(0.0, 0.0), (0.20, 0.0), (0.18, 0.14), (0.0, 0.14)], segs=16, mat=M["dark_iron"], loc=(side * 0.28, -0.05, 0.0), oval_xy=(1.0, 1.25)))
+    # Wide rotund hulking stitched belly & chest
+    deform.append(mk_lathe(
+        "BA_Body",
+        [(0.0, 0.34), (0.56, 0.42), (0.64, 0.68), (0.60, 1.00), (0.48, 1.22), (0.0, 1.26)],
+        segs=26, mat=M["abom_green"], loc=(0.0, 0.0, 0.0), oval_xy=(1.12, 0.92), subsurf=1,
+    ))
+    deform.append(mk_torus("BA_Belt", major_r=0.58, minor_r=0.085, mat=M["leather"], loc=(0.0, 0.0, 0.56), scale=(1.10, 0.92, 1.0)))
+    # Massive hulking arms
+    for side in (-1, 1):
+        deform.append(mk_tube(
+            f"BA_Arm_{side}",
+            [(side * 0.52, 0.0, 1.06, 0.21), (side * 0.72, -0.08, 0.84, 0.18), (side * 0.76, -0.18, 0.64, 0.17)],
+            segs=16, mat=M["abom_green"],
+        ))
+    body_mesh = join_meshes(deform, "BA_BodyMesh")
+
+    # Head with golden crown, glowing green pustule, fierce yellow eyes & jagged fangs
+    hc = (0.04, -0.06, 1.48)
+    hr = 0.42
+    head_parts = [
+        mk_sphere("BA_Head", radius=hr, segs=26, rings=18, mat=M["abom_green"], loc=hc, scale=(1.08, 0.96, 0.96)),
+        mk_sphere("BA_Mouth", radius=0.18, segs=16, rings=10, mat=M["mouth_dark"], loc=(hc[0], hc[1] - hr * 0.80, hc[2] - 0.18), scale=(1.30, 0.45, 0.58)),
+        mk_sphere("BA_Pustule", radius=0.10, segs=14, rings=10, mat=M["glow_fel"], loc=(hc[0] + 0.24, hc[1] - 0.22, hc[2] + 0.22)),
+    ]
+    for sx in (-0.15, 0.15):
+        head_parts.append(mk_tube(f"BA_Fang_{sx}", [(hc[0] + sx, hc[1] - hr * 0.88, hc[2] - 0.23, 0.036), (hc[0] + sx, hc[1] - hr * 0.94, hc[2] - 0.12, 0.01)], segs=8, mat=M["tooth"]))
+    # Golden jagged mini-crown on top
+    head_parts.append(mk_torus("BA_CrownBase", major_r=0.22, minor_r=0.045, mat=M["gold"], loc=(hc[0], hc[1], hc[2] + 0.38)))
+    for i in range(5):
+        a = math.tau * i / 5.0
+        head_parts.append(mk_tube(f"BA_CrownSp_{i}", [(hc[0] + math.cos(a) * 0.21, hc[1] + math.sin(a) * 0.21, hc[2] + 0.40, 0.055), (hc[0] + math.cos(a) * 0.23, hc[1] + math.sin(a) * 0.23, hc[2] + 0.62, 0.012)], segs=8, mat=M["gold"]))
+    # Stitch scar lines on forehead
+    head_parts.append(mk_tube("BA_Scar", [(hc[0] - 0.18, hc[1] - hr * 0.90, hc[2] + 0.24, 0.020), (hc[0] + 0.14, hc[1] - hr * 0.92, hc[2] + 0.14, 0.020)], segs=8, mat=M["dark_iron"]))
+    head_parts.extend(mk_chibi_eyes(
+        "BA", hc, hr, eye_sep=0.155, eye_z_off=0.00, eye_scale=1.08,
+        iris_mat=M["glow_yellow"], white_mat=M["glow_yellow"], pupil_mat=M["pupil"],
+        shine_mat=M["shine"], brow_mat=M["dark_iron"], brow_angle=0.38,
+    ))
+
+    # Back glowing plague vat canister + chest scar + belt fel orb
+    chest_parts = [
+        mk_sphere("BA_BeltOrb", radius=0.12, segs=16, rings=12, mat=M["glow_fel"], loc=(0.0, -0.58, 0.56)),
+        mk_torus("BA_BeltOrbRim", major_r=0.12, minor_r=0.032, mat=M["gold"], loc=(0.0, -0.55, 0.56), rot=(math.radians(90), 0, 0)),
+        # Plague tank strapped to back-left!
+        mk_lathe("BA_VatGlass", [(0.0, 0.0), (0.26, 0.0), (0.28, 0.64), (0.0, 0.64)], segs=20, mat=M["glow_fel"], loc=(-0.54, 0.22, 1.05), rot=(0.15, -0.22, 0)),
+        mk_lathe("BA_VatCap", [(0.0, 0.0), (0.30, 0.0), (0.30, 0.12), (0.0, 0.12)], segs=20, mat=M["leather"], loc=(-0.62, 0.24, 1.66), rot=(0.15, -0.22, 0)),
+        mk_torus("BA_VatRim", major_r=0.29, minor_r=0.045, mat=M["dark_iron"], loc=(-0.56, 0.23, 1.15), rot=(0.15, -0.22, 0)),
+        mk_tube("BA_ChestScar", [(-0.22, -0.54, 1.06, 0.028), (0.22, -0.54, 0.78, 0.028)], segs=8, mat=M["crimson"]),
     ]
 
-
-def _biped_death():
-    return [
-        {"root": {"rot": (8, 0, -4)}, "chest": {"rot": (-12, 0, -8)}, "arm_l": {"rot": (-20, 0, -22)}, "arm_r": {"rot": (-18, 0, 22)}},
-        {"root": {"rot": (24, 0, -10)}, "chest": {"rot": (10, 0, -12)}, "arm_l": {"rot": (10, 0, -32)}, "arm_r": {"rot": (12, 0, 32)}},
-        {"root": {"rot": (44, 0, -14)}, "chest": {"rot": (18, 0, -8)}, "arm_l": {"rot": (28, 0, -42)}, "arm_r": {"rot": (30, 0, 42)}},
-        {"root": {"rot": (64, 0, -18)}, "chest": {"rot": (22, 0, 0)}, "arm_l": {"rot": (40, 0, -48)}, "arm_r": {"rot": (42, 0, 48)}},
-        {"root": {"rot": (78, 0, -20)}, "chest": {"rot": (24, 0, 4)}, "arm_l": {"rot": (48, 0, -52)}, "arm_r": {"rot": (48, 0, 52)}},
-        {"root": {"rot": (86, 0, -22)}, "chest": {"rot": (26, 0, 6)}, "arm_l": {"rot": (52, 0, -56)}, "arm_r": {"rot": (52, 0, 56)}},
+    # Spiked Iron Gauntlet on viewer-left arm (`arm_l`)
+    arm_l_parts = [
+        mk_sphere("BA_Gauntlet", radius=0.24, segs=18, rings=12, mat=M["dark_iron"], loc=(-0.78, -0.20, 0.62), scale=(1.1, 1.0, 0.95)),
+        mk_sphere("BA_GauntOrb", radius=0.10, segs=14, rings=10, mat=M["glow_fel"], loc=(-0.82, -0.40, 0.64)),
+        mk_tube("BA_GSpike1", [(-0.92, -0.20, 0.74, 0.055), (-1.16, -0.22, 0.92, 0.01)], segs=8, mat=M["steel"]),
+        mk_tube("BA_GSpike2", [(-0.78, -0.22, 0.80, 0.055), (-0.86, -0.26, 1.06, 0.01)], segs=8, mat=M["steel"]),
+    ]
+    # Twin Steel Claw Hook on viewer-right arm (`arm_r`)
+    arm_r_parts = [
+        mk_sphere("BA_ClawHub", radius=0.20, segs=16, rings=12, mat=M["leather"], loc=(0.78, -0.20, 0.62)),
+        mk_sphere("BA_ClawOrb", radius=0.10, segs=14, rings=10, mat=M["glow_fel"], loc=(0.80, -0.38, 0.64)),
+        mk_tube("BA_Hook1", [(0.74, -0.22, 0.56, 0.065), (0.98, -0.32, 0.44, 0.055), (0.94, -0.38, 0.16, 0.014)], segs=10, mat=M["steel"]),
+        mk_tube("BA_Hook2", [(0.62, -0.22, 0.56, 0.060), (0.56, -0.36, 0.40, 0.050), (0.68, -0.40, 0.18, 0.014)], segs=10, mat=M["steel"]),
     ]
 
-
-def _wing_walk():
-    return [
-        {"pelvis": {"loc": (0, 0, 0.00)}, "wing_l": {"rot": (0, 28, 0)}, "wing_r": {"rot": (0, -28, 0)}, "head": {"rot": (4, 0, -4)}, "tail": {"rot": (6, 0, 6)}},
-        {"pelvis": {"loc": (0, 0, 0.08)}, "wing_l": {"rot": (0, 10, 0)}, "wing_r": {"rot": (0, -10, 0)}, "head": {"rot": (0, 0, -2)}, "tail": {"rot": (-4, 0, 3)}},
-        {"pelvis": {"loc": (0, 0, 0.14)}, "wing_l": {"rot": (0, -18, 0)}, "wing_r": {"rot": (0, 18, 0)}, "head": {"rot": (-6, 0, 0)}, "tail": {"rot": (-12, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.10)}, "wing_l": {"rot": (0, -28, 0)}, "wing_r": {"rot": (0, 28, 0)}, "head": {"rot": (-4, 0, 4)}, "tail": {"rot": (-6, 0, -6)}},
-        {"pelvis": {"loc": (0, 0, 0.04)}, "wing_l": {"rot": (0, -6, 0)}, "wing_r": {"rot": (0, 6, 0)}, "head": {"rot": (2, 0, 2)}, "tail": {"rot": (4, 0, -3)}},
-        {"pelvis": {"loc": (0, 0, -0.02)}, "wing_l": {"rot": (0, 18, 0)}, "wing_r": {"rot": (0, -18, 0)}, "head": {"rot": (6, 0, 0)}, "tail": {"rot": (10, 0, 0)}},
+    # Toxic burst cloud VFX for Cast animation
+    vfx_parts = [
+        mk_sphere("BA_PlagueBall1", radius=0.32, segs=16, rings=12, mat=M["glow_fel"], loc=(0.0, -0.42, 1.72)),
+        mk_sphere("BA_PlagueBall2", radius=0.22, segs=14, rings=10, mat=M["glow_fel"], loc=(-0.38, -0.36, 1.56)),
+        mk_sphere("BA_PlagueBall3", radius=0.24, segs=14, rings=10, mat=M["glow_fel"], loc=(0.38, -0.36, 1.62)),
     ]
 
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "chest": chest_parts, "arm_l": arm_l_parts, "arm_r": arm_r_parts, "vfx_cast": vfx_parts})
+    print(f"[BossAbom] skin QA: unweighted={qa['bind']['meshes']['BA_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.56, 0.58, 0.66), rim=0.20, spec=0.0, line_radius=0.0085)
 
-def _wing_cast():
-    return [
-        {"pelvis": {"loc": (0, 0, 0.06)}, "chest": {"rot": (-10, 0, 0)}, "wing_l": {"rot": (0, 32, -12)}, "wing_r": {"rot": (0, -32, 12)}, "head": {"rot": (-14, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.14)}, "chest": {"rot": (-22, 0, 0)}, "wing_l": {"rot": (0, 46, -20)}, "wing_r": {"rot": (0, -46, 20)}, "head": {"rot": (-24, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.18)}, "chest": {"rot": (-28, 0, 0)}, "wing_l": {"rot": (0, 52, -26)}, "wing_r": {"rot": (0, -52, 26)}, "head": {"rot": (-30, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.08)}, "chest": {"rot": (14, 0, 0)}, "wing_l": {"rot": (0, -24, 14)}, "wing_r": {"rot": (0, 24, -14)}, "head": {"rot": (18, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.02)}, "chest": {"rot": (22, 0, 0)}, "wing_l": {"rot": (0, -36, 18)}, "wing_r": {"rot": (0, 36, -18)}, "head": {"rot": (24, 0, 0)}},
-        {"pelvis": {"loc": (0, 0, 0.04)}, "chest": {"rot": (6, 0, 0)}, "wing_l": {"rot": (0, -10, 6)}, "wing_r": {"rot": (0, 10, -6)}, "head": {"rot": (6, 0, 0)}},
+    act_walk = write_action_poses(arm, "BossAbom_Walk", _std_walk_poses(amp=0.85, bob=0.04, lean=3.0), make_active=True)
+    act_cast = write_action_poses(arm, "BossAbom_Cast", _std_cast_poses("vfx_cast", raise_arms=True), make_active=False)
+    act_death = write_action_poses(arm, "BossAbom_Death", _std_death_poses(), make_active=False)
+
+    arm.animation_data.action = act_walk
+    _set_vis(vfx_parts, False)
+    save_blend(os.path.join(SCENE_DIR, "boss_abom.blend"))
+
+    _render_action_strip(arm, act_walk, 144, 144, os.path.join(OUT_DIR, "boss_abom_walk.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.4)
+    _render_action_strip(arm, act_cast, 144, 144, os.path.join(OUT_DIR, "boss_abom_cast.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames={2, 3, 4, 5}, outline_px=2.4)
+    _render_action_strip(arm, act_death, 144, 144, os.path.join(OUT_DIR, "boss_abom_death.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.4)
+    print(f"[BossAbom] done in {time.time() - t0:.1f}s")
+
+
+# ===========================================================================
+# BOSS 2: BOSS FROST WYRM (冰霜巨龙)
+# ===========================================================================
+
+def build_boss_frost_wyrm():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=320, res_y=320)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=3.15, pitch_deg=15.0, yaw_deg=-22.0, target=(0.0, 0.0, 1.00))
+    M = _mats()
+
+    arm = create_armature("BossFrostWyrmRig", _wing_bones(scale=1.05, extra=[
+        ("vfx_breath", (0.18, -0.82, 1.38), (0.35, -1.45, 1.30), "head", False),
+    ]))
+
+    deform = []
+    # Plump storybook blue dragon torso & icy belly!
+    deform.append(mk_sphere("FW_Torso", radius=0.44, segs=26, rings=18, mat=M["wyrm_blue"], loc=(0.0, 0.02, 0.88), scale=(0.98, 1.05, 1.12)))
+    deform.append(mk_sphere("FW_Belly", radius=0.34, segs=22, rings=16, mat=M["wyrm_belly"], loc=(0.0, -0.18, 0.80), scale=(0.92, 0.72, 1.02)))
+    # Cute clawed dragon legs & arms
+    for side in (-1, 1):
+        deform.append(mk_capsule(f"FW_Leg_{side}", radius=0.14, height=0.30, segs=16, mat=M["wyrm_blue"], loc=(side * 0.22, -0.06, 0.36)))
+        deform.append(mk_sphere(f"FW_Arm_{side}", radius=0.13, segs=16, rings=12, mat=M["wyrm_blue"], loc=(side * 0.34, -0.24, 0.96), scale=(0.95, 1.15, 0.85)))
+    # Long sweeping dragon tail
+    deform.append(mk_tube(
+        "FW_Tail",
+        [(0.0, 0.24, 0.62, 0.22), (-0.18, 0.56, 0.44, 0.16), (-0.48, 0.84, 0.30, 0.10), (-0.78, 0.92, 0.34, 0.04)],
+        segs=14, mat=M["wyrm_blue"],
+    ))
+    body_mesh = join_meshes(deform, "FW_BodyMesh")
+
+    # Iconic Dragon Head with snout, fangs, big icy eyes, golden brows & twin golden horns!
+    hc = (0.04, -0.12, 1.46)
+    hr = 0.40
+    head_parts = [
+        mk_sphere("FW_Head", radius=hr, segs=26, rings=18, mat=M["wyrm_blue"], loc=hc, scale=(1.04, 1.02, 0.95)),
+        # Dragon snout protruding forward-right
+        mk_rounded_box("FW_Snout", size=(0.34, 0.36, 0.24), mat=M["wyrm_blue"], loc=(hc[0] + 0.08, hc[1] - 0.36, hc[2] - 0.08), bevel=0.06),
+        mk_tube("FW_FangL", [(hc[0] - 0.02, hc[1] - 0.48, hc[2] - 0.18, 0.042), (hc[0] - 0.02, hc[1] - 0.50, hc[2] - 0.32, 0.01)], segs=8, mat=M["tooth"]),
+        mk_tube("FW_FangR", [(hc[0] + 0.18, hc[1] - 0.48, hc[2] - 0.18, 0.042), (hc[0] + 0.18, hc[1] - 0.50, hc[2] - 0.32, 0.01)], segs=8, mat=M["tooth"]),
+        # Twin sweeping golden horns + central ice crest
+        mk_tube("FW_HornL", [(hc[0] - 0.18, hc[1] + 0.02, hc[2] + 0.30, 0.095), (hc[0] - 0.38, hc[1] + 0.14, hc[2] + 0.72, 0.018)], segs=10, mat=M["gold"]),
+        mk_tube("FW_HornR", [(hc[0] + 0.18, hc[1] + 0.02, hc[2] + 0.30, 0.095), (hc[0] + 0.36, hc[1] + 0.14, hc[2] + 0.72, 0.018)], segs=10, mat=M["gold"]),
+        mk_crystal("FW_Crest", radius=0.085, height=0.34, segs=4, mat=M["glow_ice"], loc=(hc[0], hc[1] + 0.06, hc[2] + 0.46)),
+    ]
+    head_parts.extend(mk_chibi_eyes(
+        "FW", hc, hr, eye_sep=0.145, eye_z_off=0.05, eye_scale=1.12,
+        iris_mat=M["glow_ice"], white_mat=M["glow_ice"], pupil_mat=M["pupil"],
+        shine_mat=M["shine"], brow_mat=M["gold"], brow_angle=0.30,
+    ))
+
+    # Sweeping wide Frost Dragon Wings! (`wing_l`, `wing_r`)
+    wing_l_parts = mk_wing_mesh("FW_WingL", side=-1, span=1.32, chord=0.72, mat_bone=M["wyrm_blue"], mat_mem=M["wyrm_belly"], loc=(-0.30, 0.14, 1.04))
+    wing_r_parts = mk_wing_mesh("FW_WingR", side=1, span=1.32, chord=0.72, mat_bone=M["wyrm_blue"], mat_mem=M["wyrm_belly"], loc=(0.30, 0.14, 1.04))
+    tail_tip = [mk_crystal("FW_TailSpade", radius=0.14, height=0.28, segs=4, mat=M["glow_ice"], loc=(-0.82, 0.94, 0.36), rot=(0, math.radians(65), 0))]
+
+    # Frost breath burst for Cast
+    vfx_parts = [
+        mk_crystal("FW_Breath1", radius=0.24, height=0.56, segs=6, mat=M["glow_ice"], loc=(0.24, -0.92, 1.32), rot=(math.radians(82), 0, -0.3)),
+        mk_sphere("FW_Breath2", radius=0.26, segs=16, rings=12, mat=M["glow_ice"], loc=(0.34, -1.16, 1.28)),
     ]
 
+    qa = skin_meshes_smooth(arm, [body_mesh], {
+        "head": head_parts, "wing_l": wing_l_parts, "wing_r": wing_r_parts, "tail": tail_tip, "vfx_breath": vfx_parts,
+    })
+    print(f"[FrostWyrm] skin QA: unweighted={qa['bind']['meshes']['FW_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.48, 0.56, 0.86), rim=0.24, spec=0.0, line_radius=0.0085)
 
-def _wing_death():
-    return [
-        {"root": {"rot": (10, 0, 0)}, "wing_l": {"rot": (0, -14, -10)}, "wing_r": {"rot": (0, 14, 10)}, "head": {"rot": (14, 0, 0)}},
-        {"root": {"rot": (28, 0, -6)}, "wing_l": {"rot": (0, -30, -22)}, "wing_r": {"rot": (0, 30, 22)}, "head": {"rot": (24, 0, 0)}},
-        {"root": {"rot": (48, 0, -12)}, "wing_l": {"rot": (0, -44, -34)}, "wing_r": {"rot": (0, 44, 34)}, "head": {"rot": (34, 0, 0)}},
-        {"root": {"rot": (66, 0, -16)}, "wing_l": {"rot": (0, -54, -42)}, "wing_r": {"rot": (0, 54, 42)}, "head": {"rot": (42, 0, 0)}},
-        {"root": {"rot": (78, 0, -20)}, "wing_l": {"rot": (0, -60, -48)}, "wing_r": {"rot": (0, 60, 48)}, "head": {"rot": (46, 0, 0)}},
-        {"root": {"rot": (86, 0, -22)}, "wing_l": {"rot": (0, -64, -52)}, "wing_r": {"rot": (0, 64, 52)}, "head": {"rot": (50, 0, 0)}},
+    # Smooth flying wing-flap cycle!
+    walk_poses = []
+    for i in range(6):
+        ph = math.tau * i / 6.0
+        fl = math.sin(ph)
+        bob = math.cos(ph) * 0.10
+        walk_poses.append((i + 1, {
+            "pelvis": {"loc": (0, 0, bob), "rot": (4, 0, 0)},
+            "head": {"rot": (-4 + fl * 4, 0, 0)},
+            "wing_l": {"rot": (fl * 12, fl * 32, -fl * 10)},
+            "wing_r": {"rot": (fl * 12, -fl * 32, fl * 10)},
+            "tail": {"rot": (-fl * 10, 0, fl * 14)},
+            "leg_l": {"rot": (12 + fl * 8, 0, 0)},
+            "leg_r": {"rot": (12 - fl * 8, 0, 0)},
+        }))
+    cast_poses = [
+        (1, {"pelvis": {"loc": (0, 0, 0.04)}, "head": {"rot": (-10, 0, 0)}, "wing_l": {"rot": (0, -24, 0)}, "wing_r": {"rot": (0, 24, 0)}, "vfx_breath": {"scale": (0.05, 0.05, 0.05)}}),
+        (2, {"pelvis": {"loc": (0, 0, 0.14)}, "head": {"rot": (-18, 0, 0)}, "wing_l": {"rot": (12, -38, 0)}, "wing_r": {"rot": (12, 38, 0)}, "vfx_breath": {"scale": (0.65, 0.65, 0.65)}}),
+        (3, {"pelvis": {"loc": (0, 0, 0.10), "rot": (8, 0, 0)}, "head": {"rot": (8, 0, 0)}, "wing_l": {"rot": (-10, 32, 0)}, "wing_r": {"rot": (-10, -32, 0)}, "vfx_breath": {"scale": (1.20, 1.20, 1.20)}}),
+        (4, {"pelvis": {"loc": (0, 0, 0.06), "rot": (6, 0, 0)}, "head": {"rot": (6, 0, 0)}, "wing_l": {"rot": (-6, 20, 0)}, "wing_r": {"rot": (-6, -20, 0)}, "vfx_breath": {"scale": (1.35, 1.35, 1.35)}}),
+        (5, {"pelvis": {"loc": (0, 0, 0.04)}, "head": {"rot": (2, 0, 0)}, "wing_l": {"rot": (0, -10, 0)}, "wing_r": {"rot": (0, 10, 0)}, "vfx_breath": {"scale": (0.75, 0.75, 0.75)}}),
+        (6, {"pelvis": {"loc": (0, 0, 0.00)}, "wing_l": {"rot": (0, 0, 0)}, "wing_r": {"rot": (0, 0, 0)}, "vfx_breath": {"scale": (0.05, 0.05, 0.05)}}),
+    ]
+    death_poses = [
+        (1, {"pelvis": {"loc": (0, 0, 0.06), "rot": (-14, 10, 0)}, "wing_l": {"rot": (18, -32, 0)}, "wing_r": {"rot": (-14, 24, 0)}}),
+        (2, {"pelvis": {"loc": (0, 0.06, -0.08), "rot": (-32, 22, 0)}, "wing_l": {"rot": (28, -46, 0)}, "wing_r": {"rot": (24, 42, 0)}}),
+        (3, {"pelvis": {"loc": (0, 0.14, -0.22), "rot": (-54, 34, 0)}, "wing_l": {"rot": (38, -56, 0)}, "wing_r": {"rot": (38, 56, 0)}}),
+        (4, {"pelvis": {"loc": (0, 0.22, -0.34), "rot": (-74, 42, 0)}, "wing_l": {"rot": (44, -64, 0)}, "wing_r": {"rot": (44, 64, 0)}}),
+        (5, {"pelvis": {"loc": (0, 0.26, -0.40), "rot": (-84, 46, 0)}, "wing_l": {"rot": (48, -68, 0)}, "wing_r": {"rot": (48, 68, 0)}}),
+        (6, {"pelvis": {"loc": (0, 0.28, -0.42), "rot": (-88, 48, 0), "scale": (0.94, 0.94, 0.94)}, "wing_l": {"rot": (50, -70, 0)}, "wing_r": {"rot": (50, 70, 0)}}),
     ]
 
+    act_walk = write_action_poses(arm, "FrostWyrm_Walk", walk_poses, make_active=True)
+    act_cast = write_action_poses(arm, "FrostWyrm_Cast", cast_poses, make_active=False)
+    act_death = write_action_poses(arm, "FrostWyrm_Death", death_poses, make_active=False)
 
-def render_strip(arm, poses, cell_sz, out_path, tmp_path):
-    sc = bpy.context.scene
-    sc.render.resolution_x = cell_sz * 2
-    sc.render.resolution_y = cell_sz * 2
-    strip = Image.new("RGBA", (cell_sz * 6, cell_sz), (0, 0, 0, 0))
-    hashes = set()
-    for fi, pose in enumerate(poses):
-        pose_armature(arm, pose)
-        frame = render_cell(tmp_path, cell_sz, cell_sz, outline_px=2, pad_px=9, anchor_bottom=True, fill_ratio=0.92)
-        bbox = frame.getbbox()
-        assert bbox is not None, f"{out_path} frame {fi} empty!"
-        x0, y0, x1, y1 = bbox
-        assert x0 >= 4 and y0 >= 4 and x1 <= cell_sz - 4 and y1 <= cell_sz - 4, \
-            f"{out_path} frame {fi} clips gutter 4: {bbox} in {cell_sz}x{cell_sz}"
-        hashes.add(hashlib.sha256(frame.tobytes()).hexdigest())
-        strip.paste(frame, (fi * cell_sz, 0))
-    assert len(hashes) == 6, f"{out_path} only {len(hashes)}/6 distinct frames!"
-    strip.save(out_path, "PNG")
-    print(f"Saved {os.path.basename(out_path)} {strip.size} (6/6 distinct)")
+    arm.animation_data.action = act_walk
+    _set_vis(vfx_parts, False)
+    save_blend(os.path.join(SCENE_DIR, "boss_frost_wyrm.blend"))
+
+    _render_action_strip(arm, act_walk, 112, 112, os.path.join(OUT_DIR, "boss_frost_wyrm_walk.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.2)
+    _render_action_strip(arm, act_cast, 144, 144, os.path.join(OUT_DIR, "boss_frost_wyrm_cast.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames={2, 3, 4, 5}, outline_px=2.4)
+    _render_action_strip(arm, act_death, 144, 144, os.path.join(OUT_DIR, "boss_frost_wyrm_death.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.4)
+    print(f"[FrostWyrm] done in {time.time() - t0:.1f}s")
+
+
+# ===========================================================================
+# BOSS 3: BOSS LICH LORD (巫妖王)
+# ===========================================================================
+
+def build_boss_lich_lord():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=320, res_y=320)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.90, pitch_deg=15.0, yaw_deg=-22.0, target=(0.0, 0.0, 1.05))
+    M = _mats()
+
+    arm = create_armature("BossLichLordRig", _biped_bones(scale=1.02, extra=[
+        ("cape", (0.0, 0.24, 1.10), (0.0, 0.44, 0.25), "chest", False),
+        ("ice_ring", (0.0, 0.0, 0.14), (0.0, 0.0, 0.35), "root", False),
+        ("vfx_nova", (0.0, -0.1, 1.85), (0.0, -0.1, 2.35), "chest", False),
+    ]))
+
+    deform = []
+    # Floating armored lich robe tapering gracefully above ice halo
+    deform.append(mk_lathe(
+        "LL_Robe",
+        [(0.0, 0.32), (0.34, 0.36), (0.36, 0.62), (0.40, 0.90), (0.36, 1.14), (0.0, 1.18)],
+        segs=24, mat=M["lich_navy"], loc=(0.0, 0.0, 0.0), oval_xy=(1.06, 0.92), subsurf=1,
+    ))
+    deform.append(mk_torus("LL_Belt", major_r=0.38, minor_r=0.058, mat=M["lich_ice"], loc=(0.0, 0.0, 0.72), scale=(1.06, 0.92, 1.0)))
+    # Armored sleeves + purple grand cape
+    for side in (-1, 1):
+        deform.append(mk_tube(
+            f"LL_Arm_{side}",
+            [(side * 0.36, 0.0, 1.06, 0.13), (side * 0.56, -0.08, 0.90, 0.12), (side * 0.68, -0.18, 0.80, 0.11)],
+            segs=14, mat=M["lich_navy"],
+        ))
+        deform.append(mk_sphere(f"LL_Paud_{side}", radius=0.20, segs=18, rings=12, mat=M["lich_ice"], loc=(side * 0.42, 0.0, 1.10), scale=(1.1, 0.95, 0.78)))
+        deform.append(mk_sphere(f"LL_Hand_{side}", radius=0.115, segs=14, rings=10, mat=M["lich_ice"], loc=(side * 0.72, -0.22, 0.80)))
+    deform.append(mk_cape("LL_Cape", top_w=0.68, bot_w=1.18, height=0.98, depth_curve=0.30, thickness=0.036, mat=M["purple"], loc=(0.0, 0.22, 1.14)))
+    body_mesh = join_meshes(deform, "LL_BodyMesh")
+
+    # Hooded Shadow Face + Glowing Cyan Eyes + Tall Jagged Silver Frost Crown!
+    hc = (0.0, -0.02, 1.48)
+    hr = 0.40
+    head_parts = [
+        mk_sphere("LL_FaceVoid", radius=hr * 0.95, segs=24, rings=16, mat=M["hood_shadow"], loc=hc, scale=(1.0, 0.94, 1.0)),
+        mk_lathe("LL_HelmCheek", [(0.34, -0.24), (0.43, -0.10), (0.44, 0.18), (0.38, 0.32), (0.0, 0.34)], segs=24, mat=M["lich_navy"], loc=(0.0, 0.05, hc[2]), oval_xy=(1.08, 1.04)),
+        # Tall jagged ice crown
+        mk_torus("LL_CrownBand", major_r=0.41, minor_r=0.065, mat=M["lich_ice"], loc=(0.0, 0.0, hc[2] + 0.24), scale=(1.08, 0.98, 1.0)),
+        mk_crystal("LL_CrownGem", radius=0.10, height=0.26, segs=4, mat=M["glow_ice"], loc=(0.0, -0.44, hc[2] + 0.30), rot=(0, 0, math.radians(45))),
+    ]
+    for i in range(6):
+        a = math.tau * i / 6.0 - math.pi * 0.5
+        h_sp = 0.42 if i in (0, 1, 5) else 0.32
+        head_parts.append(mk_tube(
+            f"LL_CrownSp_{i}",
+            [(math.cos(a) * 0.40, math.sin(a) * 0.38, hc[2] + 0.26, 0.09), (math.cos(a) * 0.45, math.sin(a) * 0.42, hc[2] + 0.26 + h_sp, 0.014)],
+            segs=8, mat=M["lich_ice"],
+        ))
+    head_parts.extend(mk_chibi_eyes(
+        "LL", hc, hr, eye_sep=0.14, eye_z_off=0.00, eye_scale=1.12,
+        iris_mat=M["glow_ice"], white_mat=M["glow_ice"], pupil_mat=None,
+        shine_mat=M["shine"], brow_mat=M["lich_ice"], brow_angle=0.28, glow_only=True,
+    ))
+
+    chest_parts = [mk_sphere("LL_BeltOrb", radius=0.11, segs=16, rings=12, mat=M["glow_ice"], loc=(0.0, -0.38, 0.72))]
+    # Frost Star Staff in viewer-left hand (`arm_l`) + Floating Frost Crystal in right hand (`arm_r`)
+    arm_l_parts = [
+        mk_tube("LL_Staff", [(-0.74, -0.22, 0.24, 0.045), (-0.82, -0.22, 1.66, 0.048)], segs=10, mat=M["lich_ice"]),
+        mk_sphere("LL_StaffOrb", radius=0.16, segs=18, rings=12, mat=M["glow_ice"], loc=(-0.83, -0.22, 1.76)),
+    ]
+    for i in range(6):
+        a = math.tau * i / 6.0
+        arm_l_parts.append(mk_tube(f"LL_StSp_{i}", [(-0.83, -0.22, 1.76, 0.04), (-0.83 + math.cos(a) * 0.28, -0.22, 1.76 + math.sin(a) * 0.28, 0.01)], segs=6, mat=M["lich_ice"]))
+    arm_r_parts = [mk_crystal("LL_FrostHand", radius=0.12, height=0.28, segs=4, mat=M["glow_ice"], loc=(0.76, -0.28, 0.96))]
+
+    # Floating glowing ice disc under lich (`ice_ring`)
+    ring_parts = [
+        mk_lathe("LL_IceDisc", [(0.0, 0.0), (0.64, 0.0), (0.64, 0.05), (0.0, 0.05)], segs=28, mat=M["glow_ice"], loc=(0.0, 0.0, 0.12), oval_xy=(1.05, 0.85)),
+    ]
+    for i in range(5):
+        a = math.tau * i / 5.0
+        ring_parts.append(mk_crystal(f"LL_RingShard_{i}", radius=0.065, height=0.18, segs=4, mat=M["lich_ice"], loc=(math.cos(a) * 0.56, math.sin(a) * 0.45, 0.18)))
+
+    # Frost Nova icicle crown VFX for Cast
+    vfx_parts = [
+        mk_torus("LL_NovaRing", major_r=0.58, minor_r=0.045, mat=M["glow_ice"], loc=(0.0, -0.10, 2.05), rot=(math.radians(72), 0, 0)),
+        mk_crystal("LL_NovaCenter", radius=0.18, height=0.48, segs=6, mat=M["glow_ice"], loc=(0.0, -0.10, 2.15)),
+    ]
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {
+        "head": head_parts, "chest": chest_parts, "arm_l": arm_l_parts, "arm_r": arm_r_parts,
+        "ice_ring": ring_parts, "vfx_nova": vfx_parts,
+    })
+    print(f"[LichLord] skin QA: unweighted={qa['bind']['meshes']['LL_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.45, 0.50, 0.82), rim=0.24, spec=0.0, line_radius=0.0085)
+
+    # Hovering float cycle
+    walk_poses = []
+    for i in range(6):
+        ph = math.tau * i / 6.0
+        hv = math.sin(ph) * 0.10
+        walk_poses.append((i + 1, {
+            "pelvis": {"loc": (0, 0, hv), "rot": (2, 0, math.cos(ph) * 5)},
+            "arm_l": {"rot": (-6 + math.sin(ph) * 8, 0, -4)},
+            "arm_r": {"rot": (-10 - math.sin(ph) * 8, 0, 6)},
+            "cape": {"rot": (12 + math.cos(ph) * 8, 0, 0)},
+            "ice_ring": {"rot": (0, i * 60, 0)},
+        }))
+    act_walk = write_action_poses(arm, "LichLord_Walk", walk_poses, make_active=True)
+    act_cast = write_action_poses(arm, "LichLord_Cast", _std_cast_poses("vfx_nova", raise_arms=True), make_active=False)
+    act_death = write_action_poses(arm, "LichLord_Death", _std_death_poses(), make_active=False)
+
+    arm.animation_data.action = act_walk
+    _set_vis(vfx_parts, False)
+    save_blend(os.path.join(SCENE_DIR, "boss_lich_lord.blend"))
+
+    _render_action_strip(arm, act_walk, 112, 112, os.path.join(OUT_DIR, "boss_lich_lord_walk.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.2)
+    _render_action_strip(arm, act_cast, 144, 144, os.path.join(OUT_DIR, "boss_lich_lord_cast.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames={2, 3, 4, 5}, outline_px=2.4)
+    _render_action_strip(arm, act_death, 144, 144, os.path.join(OUT_DIR, "boss_lich_lord_death.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.4)
+    print(f"[LichLord] done in {time.time() - t0:.1f}s")
+
+
+# ===========================================================================
+# BOSS 4: GOBLIN BOUNTY KING (赏金哥布林首领)
+# ===========================================================================
+
+def build_boss_goblin_bounty():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=320, res_y=320)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.95, pitch_deg=15.0, yaw_deg=-22.0, target=(-0.05, 0.0, 0.98))
+    M = _mats()
+
+    arm = create_armature("GoblinBountyRig", _biped_bones(scale=0.98, extra=[
+        ("sack", (-0.52, 0.16, 0.92), (-0.76, 0.24, 1.56), "chest", False),
+        ("vfx_coins", (0.2, -0.3, 1.7), (0.2, -0.3, 2.1), "chest", False),
+    ]))
+
+    deform = []
+    for side in (-1, 1):
+        deform.append(mk_capsule(f"GB_Leg_{side}", radius=0.11, height=0.22, segs=16, mat=M["purple"], loc=(side * 0.18, 0.0, 0.28)))
+        deform.append(mk_lathe(f"GB_Boot_{side}", [(0.0, 0.0), (0.14, 0.0), (0.13, 0.14), (0.0, 0.14)], segs=16, mat=M["crimson"], loc=(side * 0.18, -0.04, 0.0), oval_xy=(0.95, 1.25)))
+    deform.append(mk_lathe(
+        "GB_Coat",
+        [(0.0, 0.34), (0.38, 0.38), (0.36, 0.68), (0.35, 1.02), (0.0, 1.08)],
+        segs=22, mat=M["crimson"], loc=(0.0, 0.0, 0.0), oval_xy=(1.08, 0.92), subsurf=1,
+    ))
+    deform.append(mk_torus("GB_Belt", major_r=0.37, minor_r=0.065, mat=M["gold"], loc=(0.0, 0.0, 0.56), scale=(1.08, 0.92, 1.0)))
+    for side in (-1, 1):
+        deform.append(mk_tube(f"GB_Arm_{side}", [(side * 0.34, 0.0, 0.96, 0.11), (side * 0.52, -0.08, 0.84, 0.10), (side * 0.60, -0.16, 0.74, 0.10)], segs=14, mat=M["crimson"]))
+        deform.append(mk_sphere(f"GB_Hand_{side}", radius=0.115, segs=14, rings=10, mat=M["goblin_green"], loc=(side * 0.64, -0.18, 0.74)))
+    body_mesh = join_meshes(deform, "GB_BodyMesh")
+
+    # Mischievous Goblin Head with big grin, pointy nose, huge pointy ears & jeweled golden crown!
+    hc = (0.02, -0.02, 1.38)
+    hr = 0.40
+    head_parts = [
+        mk_sphere("GB_Head", radius=hr, segs=26, rings=18, mat=M["goblin_green"], loc=hc, scale=(1.05, 0.96, 0.96)),
+        # Pointy goblin nose
+        mk_tube("GB_Nose", [(hc[0], hc[1] - hr * 0.88, hc[2] - 0.02, 0.075), (hc[0] + 0.04, hc[1] - hr * 1.32, hc[2] - 0.06, 0.015)], segs=10, mat=M["goblin_green"]),
+        # Big toothy grin!
+        mk_rounded_box("GB_Grin", size=(0.30, 0.10, 0.12), mat=M["tooth"], loc=(hc[0], hc[1] - hr * 0.88, hc[2] - 0.18), bevel=0.03),
+        # Jeweled Golden King Crown!
+        mk_torus("GB_CrownBand", major_r=0.38, minor_r=0.068, mat=M["gold"], loc=(hc[0], hc[1], hc[2] + 0.28), scale=(1.05, 0.96, 1.0)),
+        mk_sphere("GB_GemRed", radius=0.072, segs=14, rings=10, mat=M["glow_ruby"], loc=(hc[0], hc[1] - 0.40, hc[2] + 0.30)),
+        mk_sphere("GB_GemGreen", radius=0.058, segs=12, rings=8, mat=M["glow_fel"], loc=(hc[0] - 0.18, hc[1] - 0.34, hc[2] + 0.30)),
+        mk_sphere("GB_GemBlue", radius=0.058, segs=12, rings=8, mat=M["glow_ice"], loc=(hc[0] + 0.18, hc[1] - 0.34, hc[2] + 0.30)),
+    ]
+    for side in (-1, 1):
+        head_parts.append(mk_tube(f"GB_Ear_{side}", [(hc[0] + side * 0.38, hc[1], hc[2] + 0.04, 0.09), (hc[0] + side * 0.68, hc[1] + 0.04, hc[2] + 0.14, 0.014)], segs=10, mat=M["goblin_green"], flatten_y=0.5))
+    for i in range(5):
+        a = math.tau * i / 5.0 - math.pi * 0.5
+        head_parts.append(mk_tube(f"GB_CrownSp_{i}", [(hc[0] + math.cos(a) * 0.36, hc[1] + math.sin(a) * 0.34, hc[2] + 0.30, 0.085), (hc[0] + math.cos(a) * 0.40, hc[1] + math.sin(a) * 0.38, hc[2] + 0.62, 0.016)], segs=8, mat=M["gold"]))
+    head_parts.extend(mk_chibi_eyes(
+        "GB", hc, hr, eye_sep=0.145, eye_z_off=0.04, eye_scale=1.08,
+        iris_mat=M["glow_yellow"], white_mat=M["glow_yellow"], pupil_mat=M["pupil"],
+        shine_mat=M["shine"], brow_mat=M["dark_iron"], brow_angle=0.25,
+    ))
+
+    # Giant overflowing Treasure Sack on back-left (`sack` bone)!
+    sack_parts = [
+        mk_sphere("GB_SackBody", radius=0.46, segs=22, rings=16, mat=M["sack"], loc=(-0.56, 0.16, 1.00), scale=(0.95, 0.90, 1.12)),
+        mk_torus("GB_SackTie", major_r=0.24, minor_r=0.055, mat=M["crimson"], loc=(-0.60, 0.16, 1.42), rot=(0, -0.25, 0)),
+        mk_sphere("GB_LootGold1", radius=0.12, segs=14, rings=10, mat=M["glow_gold"], loc=(-0.58, 0.08, 1.56)),
+        mk_sphere("GB_LootGold2", radius=0.11, segs=14, rings=10, mat=M["glow_gold"], loc=(-0.44, 0.12, 1.52)),
+        mk_crystal("GB_LootGem1", radius=0.09, height=0.20, segs=4, mat=M["glow_fel"], loc=(-0.74, 0.10, 1.56)),
+        mk_crystal("GB_LootGem2", radius=0.09, height=0.20, segs=4, mat=M["glow_ruby"], loc=(-0.64, 0.22, 1.66)),
+    ]
+    # Royal Ruby Scepter in right hand (`arm_r`)
+    scepter_parts = [
+        mk_tube("GB_ScepterShaft", [(0.64, -0.18, 0.42, 0.042), (0.76, -0.22, 1.24, 0.046)], segs=10, mat=M["gold"]),
+        mk_sphere("GB_ScepterOrb", radius=0.135, segs=16, rings=12, mat=M["glow_ruby"], loc=(0.78, -0.22, 1.34)),
+    ]
+    # Coin shower VFX for Cast
+    vfx_parts = [
+        mk_sphere("GB_Coin1", radius=0.12, segs=14, rings=10, mat=M["glow_gold"], loc=(0.0, -0.35, 1.98), scale=(1.0, 0.4, 1.0)),
+        mk_sphere("GB_Coin2", radius=0.11, segs=14, rings=10, mat=M["glow_gold"], loc=(0.38, -0.32, 1.88), scale=(1.0, 0.4, 1.0)),
+        mk_sphere("GB_Coin3", radius=0.11, segs=14, rings=10, mat=M["glow_gold"], loc=(-0.34, -0.30, 1.86), scale=(1.0, 0.4, 1.0)),
+    ]
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "sack": sack_parts, "arm_r": scepter_parts, "vfx_coins": vfx_parts})
+    print(f"[GoblinBounty] skin QA: unweighted={qa['bind']['meshes']['GB_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.64, 0.54, 0.68), rim=0.22, spec=0.0, line_radius=0.0085)
+
+    act_walk = write_action_poses(arm, "GoblinBounty_Walk", _std_walk_poses(amp=1.05, bob=0.07, lean=4.0, has_extra_bone="sack"), make_active=True)
+    act_cast = write_action_poses(arm, "GoblinBounty_Cast", _std_cast_poses("vfx_coins", raise_arms=True), make_active=False)
+    act_death = write_action_poses(arm, "GoblinBounty_Death", _std_death_poses(), make_active=False)
+
+    arm.animation_data.action = act_walk
+    _set_vis(vfx_parts, False)
+    save_blend(os.path.join(SCENE_DIR, "boss_goblin_bounty.blend"))
+
+    _render_action_strip(arm, act_walk, 112, 112, os.path.join(OUT_DIR, "goblin_bounty_walk.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.2)
+    _render_action_strip(arm, act_cast, 144, 144, os.path.join(OUT_DIR, "goblin_bounty_cast.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames={2, 3, 4, 5}, outline_px=2.4)
+    _render_action_strip(arm, act_death, 144, 144, os.path.join(OUT_DIR, "goblin_bounty_death.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.4)
+    print(f"[GoblinBounty] done in {time.time() - t0:.1f}s")
+
+
+# ===========================================================================
+# BOSS 5: INFERNAL (炼狱炎魔 — 黑曜石邪能巨兽)
+# ===========================================================================
+
+def build_boss_infernal():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=320, res_y=320)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.95, pitch_deg=15.0, yaw_deg=-22.0, target=(0.0, 0.0, 1.00))
+    M = _mats()
+
+    arm = create_armature("InfernalRig", _biped_bones(scale=1.06, extra=[
+        ("vfx_roar", (0.0, -0.35, 1.15), (0.0, -0.35, 1.65), "chest", False),
+    ]))
+
+    deform = []
+    # Massive rocky pillar legs
+    for side in (-1, 1):
+        deform.append(mk_lathe(f"IF_Leg_{side}", [(0.0, 0.0), (0.24, 0.0), (0.22, 0.44), (0.18, 0.56), (0.0, 0.56)], segs=18, mat=M["obsidian"], loc=(side * 0.28, 0.0, 0.0), oval_xy=(1.0, 1.15)))
+    # Hulking rounded obsidian boulder torso
+    deform.append(mk_sphere("IF_Torso", radius=0.58, segs=26, rings=18, mat=M["obsidian"], loc=(0.0, 0.0, 0.96), scale=(1.12, 0.92, 1.02)))
+    # Giant boulder shoulders & forearms
+    for side in (-1, 1):
+        deform.append(mk_sphere(f"IF_Shoulder_{side}", radius=0.30, segs=20, rings=14, mat=M["obsidian"], loc=(side * 0.62, 0.0, 1.18)))
+        deform.append(mk_capsule(f"IF_Arm_{side}", radius=0.18, height=0.30, segs=16, mat=M["obsidian"], loc=(side * 0.72, -0.10, 0.86), rot=(0.2, side * 0.25, 0)))
+        deform.append(mk_sphere(f"IF_Fist_{side}", radius=0.25, segs=18, rings=14, mat=M["obsidian"], loc=(side * 0.78, -0.22, 0.58)))
+    body_mesh = join_meshes(deform, "IF_BodyMesh")
+
+    # Armored horned demon boulder head + fel-green glowing eyes & jagged mouth
+    hc = (0.0, -0.06, 1.54)
+    hr = 0.38
+    head_parts = [
+        mk_rounded_box("IF_Head", size=(0.68, 0.62, 0.60), mat=M["obsidian"], loc=hc, bevel=0.12),
+        mk_tube("IF_HornL", [(-0.22, 0.0, hc[2] + 0.24, 0.11), (-0.48, 0.06, hc[2] + 0.64, 0.018)], segs=10, mat=M["obsidian"]),
+        mk_tube("IF_HornR", [(0.22, 0.0, hc[2] + 0.24, 0.11), (0.48, 0.06, hc[2] + 0.64, 0.018)], segs=10, mat=M["obsidian"]),
+        # Jagged glowing fel mouth!
+        mk_tube("IF_MouthZig", [(-0.18, hc[1] - 0.32, hc[2] - 0.14, 0.032), (-0.06, hc[1] - 0.34, hc[2] - 0.10, 0.032), (0.06, hc[1] - 0.34, hc[2] - 0.15, 0.032), (0.18, hc[1] - 0.32, hc[2] - 0.11, 0.032)], segs=8, mat=M["glow_fel"]),
+    ]
+    head_parts.extend(mk_chibi_eyes(
+        "IF", hc, hr, eye_sep=0.14, eye_z_off=0.04, eye_scale=1.08,
+        iris_mat=M["glow_fel"], white_mat=M["glow_fel"], pupil_mat=None,
+        shine_mat=M["shine"], brow_mat=M["steel_blue"], brow_angle=0.35, glow_only=True,
+    ))
+
+    # Glowing Fel Core Crystal in chest + Shoulder Fel Crystal Spikes + Fist Runes
+    chest_parts = [
+        mk_crystal("IF_Core", radius=0.22, height=0.44, segs=4, mat=M["glow_fel"], loc=(0.0, -0.52, 1.00), rot=(0, 0, math.radians(45))),
+        mk_tube("IF_CrackL", [(-0.14, -0.50, 0.90, 0.032), (-0.34, -0.46, 0.72, 0.022)], segs=8, mat=M["glow_yellow"]),
+        mk_tube("IF_CrackR", [(0.14, -0.50, 0.90, 0.032), (0.34, -0.46, 0.72, 0.022)], segs=8, mat=M["glow_yellow"]),
+    ]
+    arm_l_parts = [
+        mk_crystal("IF_SpL", radius=0.11, height=0.46, segs=4, mat=M["glow_fel"], loc=(-0.72, 0.04, 1.50), rot=(0, -0.25, 0)),
+        mk_tube("IF_FistCrackL", [(-0.90, -0.34, 0.62, 0.028), (-0.68, -0.44, 0.54, 0.028)], segs=8, mat=M["glow_yellow"]),
+    ]
+    arm_r_parts = [
+        mk_crystal("IF_SpR", radius=0.11, height=0.46, segs=4, mat=M["glow_fel"], loc=(0.72, 0.04, 1.50), rot=(0, 0.25, 0)),
+        mk_tube("IF_FistCrackR", [(0.68, -0.44, 0.62, 0.028), (0.90, -0.34, 0.54, 0.028)], segs=8, mat=M["glow_yellow"]),
+    ]
+    vfx_parts = [
+        mk_torus("IF_RoarRing", major_r=0.72, minor_r=0.06, mat=M["glow_fel"], loc=(0.0, -0.45, 1.10), rot=(math.radians(82), 0, 0)),
+    ]
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "chest": chest_parts, "arm_l": arm_l_parts, "arm_r": arm_r_parts, "vfx_roar": vfx_parts})
+    print(f"[Infernal] skin QA: unweighted={qa['bind']['meshes']['IF_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.45, 0.42, 0.62), rim=0.26, spec=0.0, line_radius=0.009)
+
+    act_walk = write_action_poses(arm, "Infernal_Walk", _std_walk_poses(amp=0.85, bob=0.04, lean=3.0), make_active=True)
+    act_roar = write_action_poses(arm, "Infernal_Roar", _std_cast_poses("vfx_roar", raise_arms=True), make_active=False)
+    act_death = write_action_poses(arm, "Infernal_Death", _std_death_poses(), make_active=False)
+
+    arm.animation_data.action = act_walk
+    _set_vis(vfx_parts, False)
+    save_blend(os.path.join(SCENE_DIR, "boss_infernal.blend"))
+
+    _render_action_strip(arm, act_walk, 112, 112, os.path.join(OUT_DIR, "infernal_walk.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.2)
+    _render_action_strip(arm, act_roar, 112, 112, os.path.join(OUT_DIR, "infernal_roar.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames={2, 3, 4, 5}, outline_px=2.2)
+    _render_action_strip(arm, act_death, 144, 144, os.path.join(OUT_DIR, "infernal_death.png"), res_px=300, vfx_objs=vfx_parts, vfx_frames=set(), outline_px=2.4)
+    print(f"[Infernal] done in {time.time() - t0:.1f}s")
+
+
+# ===========================================================================
+# REGULAR ENEMIES (7 Walk Strips, 672x112 + 7 .blend files)
+# ===========================================================================
+
+def build_enemy_grunt():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=288, res_y=288)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.65, pitch_deg=15.0, yaw_deg=-24.0, target=(0.0, 0.0, 0.92))
+    M = _mats()
+    arm = create_armature("GruntRig", _biped_bones(scale=0.95))
+
+    deform = []
+    for side in (-1, 1):
+        deform.append(mk_capsule(f"Gr_Leg_{side}", radius=0.115, height=0.24, segs=16, mat=M["leather"], loc=(side * 0.17, 0.0, 0.28)))
+        deform.append(mk_lathe(f"Gr_Boot_{side}", [(0.0, 0.0), (0.14, 0.0), (0.13, 0.14), (0.0, 0.14)], segs=14, mat=M["steel_blue"], loc=(side * 0.17, -0.04, 0.0), oval_xy=(0.95, 1.2)))
+    deform.append(mk_lathe("Gr_Torso", [(0.0, 0.42), (0.34, 0.48), (0.36, 0.80), (0.32, 1.04), (0.0, 1.08)], segs=22, mat=M["orc_green"], loc=(0.0, 0.0, 0.0), oval_xy=(1.08, 0.90), subsurf=1))
+    deform.append(mk_torus("Gr_Belt", major_r=0.35, minor_r=0.058, mat=M["leather"], loc=(0.0, 0.0, 0.56), scale=(1.08, 0.92, 1.0)))
+    for side in (-1, 1):
+        deform.append(mk_tube(f"Gr_Arm_{side}", [(side * 0.32, 0.0, 0.96, 0.115), (side * 0.50, -0.08, 0.80, 0.105), (side * 0.58, -0.18, 0.68, 0.105)], segs=14, mat=M["orc_green"]))
+        deform.append(mk_sphere(f"Gr_Paud_{side}", radius=0.17, segs=16, rings=12, mat=M["leather"], loc=(side * 0.38, 0.0, 0.98)))
+    body_mesh = join_meshes(deform, "Gr_BodyMesh")
+
+    hc = (0.0, -0.02, 1.36)
+    hr = 0.39
+    head_parts = [
+        mk_sphere("Gr_Head", radius=hr, segs=24, rings=16, mat=M["orc_green"], loc=hc, scale=(1.08, 0.96, 0.94)),
+        mk_rounded_box("Gr_Mouth", size=(0.26, 0.10, 0.10), mat=M["tooth"], loc=(0.0, -hr * 0.86, hc[2] - 0.16), bevel=0.025),
+        mk_sphere("Gr_Helm", radius=hr * 1.08, segs=24, rings=16, mat=M["steel_blue"], loc=(0.0, 0.02, hc[2] + 0.14), scale=(1.08, 1.02, 0.72)),
+        mk_torus("Gr_HelmRim", major_r=hr * 1.06, minor_r=0.055, mat=M["steel"], loc=(0.0, 0.0, hc[2] + 0.14), scale=(1.08, 1.00, 1.0)),
+        mk_tube("Gr_HornL", [(-0.34, 0.0, hc[2] + 0.28, 0.075), (-0.54, 0.0, hc[2] + 0.54, 0.042)], segs=10, mat=M["bone"]),
+        mk_tube("Gr_HornR", [(0.34, 0.0, hc[2] + 0.28, 0.075), (0.54, 0.0, hc[2] + 0.54, 0.042)], segs=10, mat=M["bone"]),
+    ]
+    head_parts.extend(mk_chibi_eyes("Gr", hc, hr, eye_sep=0.14, eye_z_off=-0.02, eye_scale=1.05, iris_mat=M["glow_orange"], white_mat=M["glow_orange"], pupil_mat=M["pupil"], shine_mat=M["shine"], brow_mat=M["dark_iron"], brow_angle=0.30))
+    chest_parts = [mk_sphere("Gr_Buckle", radius=0.085, segs=14, rings=10, mat=M["gold"], loc=(0.0, -0.35, 0.56))]
+    axe_parts = [
+        mk_tube("Gr_AxeHaft", [(0.40, -0.22, 0.54, 0.042), (0.76, -0.22, 0.96, 0.045)], segs=10, mat=M["wood"]),
+        mk_rounded_box("Gr_AxeHead", size=(0.38, 0.07, 0.42), mat=M["steel"], loc=(0.82, -0.24, 1.02), rot=(0, math.radians(38), 0), bevel=0.02),
+    ]
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "chest": chest_parts, "arm_r": axe_parts})
+    print(f"[Grunt] skin QA: unweighted={qa['bind']['meshes']['Gr_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.60, 0.54, 0.72), rim=0.22, spec=0.0, line_radius=0.0085)
+    act = write_action_poses(arm, "Grunt_Walk", _std_walk_poses(amp=1.0, bob=0.05), make_active=True)
+    save_blend(os.path.join(SCENE_DIR, "enemy_grunt.blend"))
+    _render_action_strip(arm, act, 112, 112, os.path.join(OUT_DIR, "grunt_walk.png"), res_px=288, outline_px=2.3)
+    print(f"[Grunt] done in {time.time() - t0:.1f}s")
+
+
+def build_enemy_ghoul():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=288, res_y=288)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.55, pitch_deg=15.0, yaw_deg=-24.0, target=(0.0, 0.0, 0.88))
+    M = _mats()
+    arm = create_armature("GhoulRig", _biped_bones(scale=0.90))
+
+    deform = []
+    for side in (-1, 1):
+        deform.append(mk_capsule(f"Gh_Leg_{side}", radius=0.095, height=0.24, segs=14, mat=M["ghoul_green"], loc=(side * 0.16, 0.0, 0.26)))
+        deform.append(mk_sphere(f"Gh_Foot_{side}", radius=0.11, segs=14, rings=10, mat=M["ghoul_green"], loc=(side * 0.16, -0.05, 0.08), scale=(0.95, 1.35, 0.72)))
+    deform.append(mk_lathe("Gh_Torso", [(0.0, 0.36), (0.30, 0.44), (0.34, 0.76), (0.30, 0.98), (0.0, 1.02)], segs=20, mat=M["ghoul_green"], loc=(0.0, -0.04, 0.0), oval_xy=(1.05, 0.92), subsurf=1))
+    deform.append(mk_torus("Gh_Loin", major_r=0.31, minor_r=0.06, mat=M["leather"], loc=(0.0, -0.02, 0.48)))
+    for side in (-1, 1):
+        deform.append(mk_tube(f"Gh_Arm_{side}", [(side * 0.30, -0.04, 0.88, 0.095), (side * 0.44, -0.22, 0.76, 0.088), (side * 0.50, -0.40, 0.74, 0.085)], segs=12, mat=M["ghoul_green"]))
+    body_mesh = join_meshes(deform, "Gh_BodyMesh")
+
+    hc = (0.0, -0.10, 1.28)
+    hr = 0.38
+    head_parts = [
+        mk_sphere("Gh_Head", radius=hr, segs=24, rings=16, mat=M["ghoul_green"], loc=hc, scale=(1.04, 0.98, 0.95)),
+        mk_sphere("Gh_Mouth", radius=0.16, segs=14, rings=10, mat=M["mouth_dark"], loc=(0.0, hc[1] - hr * 0.80, hc[2] - 0.16), scale=(1.25, 0.45, 0.55)),
+    ]
+    for side in (-1, 1):
+        head_parts.append(mk_tube(f"Gh_Ear_{side}", [(side * 0.36, hc[1], hc[2] + 0.02, 0.075), (side * 0.58, hc[1] + 0.08, hc[2] + 0.12, 0.014)], segs=8, mat=M["ghoul_green"]))
+        head_parts.append(mk_tube(f"Gh_Fang_{side}", [(side * 0.12, hc[1] - hr * 0.88, hc[2] - 0.20, 0.032), (side * 0.13, hc[1] - hr * 0.94, hc[2] - 0.10, 0.01)], segs=8, mat=M["tooth"]))
+    head_parts.extend(mk_chibi_eyes("Gh", hc, hr, eye_sep=0.14, eye_z_off=0.02, eye_scale=1.10, iris_mat=M["glow_ruby"], white_mat=M["glow_yellow"], pupil_mat=M["pupil"], shine_mat=M["shine"], brow_mat=M["dark_iron"], brow_angle=0.38))
+
+    chest_parts = [
+        mk_tube("Gh_Spine1", [(0.0, 0.24, 0.94, 0.06), (0.0, 0.44, 1.06, 0.014)], segs=8, mat=M["bone"]),
+        mk_tube("Gh_Spine2", [(0.0, 0.26, 0.74, 0.055), (0.0, 0.44, 0.82, 0.014)], segs=8, mat=M["bone"]),
+    ]
+    claw_l = [mk_tube(f"Gh_ClawL_{i}", [(-0.50 + i * 0.06, -0.40, 0.74, 0.028), (-0.52 + i * 0.06, -0.62, 0.68, 0.008)], segs=6, mat=M["bone"]) for i in (-1, 0, 1)]
+    claw_r = [mk_tube(f"Gh_ClawR_{i}", [(0.50 + i * 0.06, -0.40, 0.74, 0.028), (0.52 + i * 0.06, -0.62, 0.68, 0.008)], segs=6, mat=M["bone"]) for i in (-1, 0, 1)]
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "chest": chest_parts, "arm_l": claw_l, "arm_r": claw_r})
+    print(f"[Ghoul] skin QA: unweighted={qa['bind']['meshes']['Gh_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.54, 0.56, 0.68), rim=0.22, spec=0.0, line_radius=0.0085)
+    act = write_action_poses(arm, "Ghoul_Walk", _std_walk_poses(amp=1.15, bob=0.06, lean=8.0), make_active=True)
+    save_blend(os.path.join(SCENE_DIR, "enemy_ghoul.blend"))
+    _render_action_strip(arm, act, 112, 112, os.path.join(OUT_DIR, "ghoul_walk.png"), res_px=288, outline_px=2.3)
+    print(f"[Ghoul] done in {time.time() - t0:.1f}s")
+
+
+def build_enemy_troll():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=288, res_y=288)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.70, pitch_deg=15.0, yaw_deg=-24.0, target=(0.0, 0.0, 0.94))
+    M = _mats()
+    arm = create_armature("TrollRig", _biped_bones(scale=0.95))
+
+    deform = []
+    for side in (-1, 1):
+        deform.append(mk_capsule(f"Tr_Leg_{side}", radius=0.105, height=0.24, segs=16, mat=M["troll_cyan"], loc=(side * 0.16, 0.0, 0.28)))
+        deform.append(mk_sphere(f"Tr_Foot_{side}", radius=0.115, segs=14, rings=10, mat=M["troll_cyan"], loc=(side * 0.16, -0.04, 0.08), scale=(0.95, 1.3, 0.72)))
+    deform.append(mk_lathe("Tr_Torso", [(0.0, 0.38), (0.31, 0.44), (0.33, 0.78), (0.30, 1.04), (0.0, 1.08)], segs=22, mat=M["troll_cyan"], loc=(0.0, 0.0, 0.0), oval_xy=(1.05, 0.90), subsurf=1))
+    deform.append(mk_torus("Tr_Belt", major_r=0.33, minor_r=0.056, mat=M["gold"], loc=(0.0, 0.0, 0.54)))
+    deform.append(mk_cape("Tr_Loin", top_w=0.24, bot_w=0.22, height=0.28, depth_curve=-0.04, thickness=0.025, mat=M["crimson"], loc=(0.0, -0.30, 0.54)))
+    for side in (-1, 1):
+        deform.append(mk_tube(f"Tr_Arm_{side}", [(side * 0.30, 0.0, 0.94, 0.105), (side * 0.48, -0.08, 0.78, 0.095), (side * 0.54, -0.18, 0.68, 0.095)], segs=14, mat=M["troll_cyan"]))
+    body_mesh = join_meshes(deform, "Tr_BodyMesh")
+
+    hc = (0.0, -0.02, 1.36)
+    hr = 0.38
+    head_parts = [
+        mk_sphere("Tr_Head", radius=hr, segs=24, rings=16, mat=M["troll_cyan"], loc=hc, scale=(1.04, 0.96, 0.96)),
+        # Iconic blazing red 3-spike troll crest!
+        mk_tube("Tr_HairL", [(-0.14, 0.0, hc[2] + 0.32, 0.11), (-0.28, 0.02, hc[2] + 0.68, 0.018)], segs=10, mat=M["crimson"]),
+        mk_tube("Tr_HairC", [(0.0, 0.0, hc[2] + 0.34, 0.125), (0.0, 0.02, hc[2] + 0.76, 0.018)], segs=10, mat=M["crimson"]),
+        mk_tube("Tr_HairR", [(0.14, 0.0, hc[2] + 0.32, 0.11), (0.28, 0.02, hc[2] + 0.68, 0.018)], segs=10, mat=M["crimson"]),
+    ]
+    for side in (-1, 1):
+        head_parts.append(mk_tube(f"Tr_Ear_{side}", [(side * 0.36, 0.0, hc[2] + 0.02, 0.075), (side * 0.58, 0.06, hc[2] + 0.10, 0.014)], segs=8, mat=M["troll_cyan"]))
+        head_parts.append(mk_tube(f"Tr_Tusk_{side}", [(side * 0.14, -hr * 0.86, hc[2] - 0.18, 0.042), (side * 0.18, -hr * 0.98, hc[2] - 0.06, 0.01)], segs=8, mat=M["tooth"]))
+    head_parts.extend(mk_chibi_eyes("Tr", hc, hr, eye_sep=0.14, eye_z_off=0.02, eye_scale=1.10, iris_mat=M["glow_yellow"], white_mat=M["glow_yellow"], pupil_mat=M["pupil"], shine_mat=M["shine"], brow_mat=M["crimson"], brow_angle=0.32))
+
+    # Back spare spear + held throwing spear
+    chest_parts = [
+        mk_tube("Tr_BackSpear", [(-0.26, 0.24, 0.56, 0.036), (-0.54, 0.26, 1.56, 0.036)], segs=8, mat=M["wood"]),
+        mk_crystal("Tr_BackTip", radius=0.085, height=0.26, segs=4, mat=M["steel"], loc=(-0.58, 0.26, 1.66), rot=(0, -0.25, 0)),
+    ]
+    spear_parts = [
+        mk_tube("Tr_Spear", [(-0.34, -0.26, 0.56, 0.042), (0.86, -0.26, 0.78, 0.042)], segs=10, mat=M["wood"]),
+        mk_crystal("Tr_SpearTip", radius=0.095, height=0.32, segs=4, mat=M["steel"], loc=(0.98, -0.26, 0.80), rot=(0, math.radians(80), 0)),
+    ]
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "chest": chest_parts, "arm_r": spear_parts})
+    print(f"[Troll] skin QA: unweighted={qa['bind']['meshes']['Tr_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.50, 0.54, 0.76), rim=0.22, spec=0.0, line_radius=0.0085)
+    act = write_action_poses(arm, "Troll_Walk", _std_walk_poses(amp=1.05, bob=0.06), make_active=True)
+    save_blend(os.path.join(SCENE_DIR, "enemy_troll.blend"))
+    _render_action_strip(arm, act, 112, 112, os.path.join(OUT_DIR, "troll_walk.png"), res_px=288, outline_px=2.3)
+    print(f"[Troll] done in {time.time() - t0:.1f}s")
+
+
+def build_enemy_knight():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=288, res_y=288)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.70, pitch_deg=15.0, yaw_deg=-24.0, target=(0.0, 0.0, 0.94))
+    M = _mats()
+    arm = create_armature("KnightRig", _biped_bones(scale=0.98, extra=[
+        ("cape", (0.0, 0.24, 1.02), (0.0, 0.44, 0.26), "chest", False),
+    ]))
+
+    deform = []
+    for side in (-1, 1):
+        deform.append(mk_capsule(f"Kn_Leg_{side}", radius=0.12, height=0.24, segs=16, mat=M["steel_blue"], loc=(side * 0.18, 0.0, 0.28)))
+        deform.append(mk_lathe(f"Kn_Boot_{side}", [(0.0, 0.0), (0.15, 0.0), (0.14, 0.16), (0.0, 0.16)], segs=16, mat=M["steel_blue"], loc=(side * 0.18, -0.04, 0.0), oval_xy=(1.0, 1.25)))
+    deform.append(mk_lathe("Kn_Armor", [(0.0, 0.40), (0.36, 0.44), (0.39, 0.80), (0.35, 1.08), (0.0, 1.12)], segs=22, mat=M["steel_blue"], loc=(0.0, 0.0, 0.0), oval_xy=(1.08, 0.94), subsurf=1))
+    deform.append(mk_torus("Kn_Belt", major_r=0.38, minor_r=0.06, mat=M["gold"], loc=(0.0, 0.0, 0.58), scale=(1.08, 0.94, 1.0)))
+    for side in (-1, 1):
+        deform.append(mk_tube(f"Kn_Arm_{side}", [(side * 0.34, 0.0, 0.98, 0.12), (side * 0.52, -0.08, 0.82, 0.11), (side * 0.60, -0.18, 0.70, 0.11)], segs=14, mat=M["steel_blue"]))
+        deform.append(mk_sphere(f"Kn_Paud_{side}", radius=0.20, segs=16, rings=12, mat=M["steel_blue"], loc=(side * 0.40, 0.0, 1.02)))
+    deform.append(mk_cape("Kn_Cape", top_w=0.58, bot_w=0.96, height=0.84, depth_curve=0.30, thickness=0.032, mat=M["crimson"], loc=(0.0, 0.24, 1.04)))
+    body_mesh = join_meshes(deform, "Kn_BodyMesh")
+
+    # Horned Steel Visor Helm with glowing cyan eyes in dark visor slit!
+    hc = (0.0, -0.02, 1.40)
+    hr = 0.39
+    head_parts = [
+        mk_rounded_box("Kn_Helm", size=(0.74, 0.68, 0.66), mat=M["steel_blue"], loc=hc, bevel=0.14),
+        mk_rounded_box("Kn_VisorSlit", size=(0.48, 0.10, 0.15), mat=M["hood_shadow"], loc=(0.0, -0.34, hc[2] - 0.02), bevel=0.025),
+        mk_tube("Kn_HornL", [(-0.30, 0.0, hc[2] + 0.26, 0.075), (-0.50, 0.0, hc[2] + 0.54, 0.045)], segs=10, mat=M["steel"]),
+        mk_tube("Kn_HornR", [(0.30, 0.0, hc[2] + 0.26, 0.075), (0.50, 0.0, hc[2] + 0.54, 0.045)], segs=10, mat=M["steel"]),
+    ]
+    head_parts.extend(mk_chibi_eyes("Kn", hc, hr, eye_sep=0.12, eye_z_off=-0.02, eye_scale=0.85, iris_mat=M["glow_ice"], white_mat=M["glow_ice"], pupil_mat=None, shine_mat=M["shine"], brow_mat=None, glow_only=True))
+
+    # Glowing Frost Runeblade (`arm_r`) + Kite Shield with blue diamond (`arm_l`)
+    sword_parts = [
+        mk_tube("Kn_Hilt", [(0.42, -0.22, 0.62, 0.042), (0.64, -0.22, 0.72, 0.044)], segs=10, mat=M["gold"]),
+        mk_blade("Kn_Blade", length=1.00, base_w=0.16, mid_w=0.18, thick=0.055, curve_x=0.0, mat=M["glow_ice"], loc=(0.66, -0.22, 0.74), rot=(0, math.radians(60), 0)),
+    ]
+    shield_parts = [
+        mk_rounded_box("Kn_Shield", size=(0.40, 0.10, 0.54), mat=M["steel_blue"], loc=(-0.62, -0.24, 0.76), rot=(0, 0, -0.35), bevel=0.04),
+        mk_crystal("Kn_ShieldGem", radius=0.095, height=0.22, segs=4, mat=M["glow_ice"], loc=(-0.66, -0.30, 0.78), rot=(0, 0, math.radians(45))),
+    ]
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "arm_r": sword_parts, "arm_l": shield_parts})
+    print(f"[Knight] skin QA: unweighted={qa['bind']['meshes']['Kn_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.48, 0.50, 0.74), rim=0.24, spec=0.0, line_radius=0.0085)
+    act = write_action_poses(arm, "Knight_Walk", _std_walk_poses(amp=0.90, bob=0.04, has_cape=True), make_active=True)
+    save_blend(os.path.join(SCENE_DIR, "enemy_knight.blend"))
+    _render_action_strip(arm, act, 112, 112, os.path.join(OUT_DIR, "knight_walk.png"), res_px=288, outline_px=2.3)
+    print(f"[Knight] done in {time.time() - t0:.1f}s")
+
+
+def build_enemy_shade():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=288, res_y=288)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.55, pitch_deg=14.0, yaw_deg=-24.0, target=(0.0, 0.0, 0.94))
+    M = _mats()
+    arm = create_armature("ShadeRig", _biped_bones(scale=0.92, extra=[
+        ("tail", (0.0, 0.0, 0.56), (-0.30, 0.15, 0.06), "pelvis", False),
+    ]))
+
+    deform = []
+    # Swooping ghost ethereal cyan lower tail!
+    deform.append(mk_tube("Sh_Tail", [(0.0, 0.0, 0.72, 0.28), (-0.08, 0.06, 0.42, 0.22), (-0.28, 0.14, 0.18, 0.12), (-0.48, 0.18, 0.08, 0.03)], segs=16, mat=M["glow_ghost"]))
+    # Purple tattered cloak mantle
+    deform.append(mk_lathe("Sh_Cloak", [(0.0, 0.56), (0.46, 0.56), (0.42, 0.80), (0.36, 1.06), (0.0, 1.12)], segs=22, mat=M["purple"], loc=(0.0, 0.0, 0.0), oval_xy=(1.08, 0.96), subsurf=1))
+    body_mesh = join_meshes(deform, "Sh_BodyMesh")
+
+    # Pointed deep purple hood + shadowy face + twin cyan glowing ghost eyes!
+    hc = (0.0, -0.02, 1.36)
+    hr = 0.36
+    head_parts = [
+        mk_sphere("Sh_Void", radius=hr * 0.88, segs=22, rings=16, mat=M["hood_shadow"], loc=(0.0, -0.06, hc[2])),
+        mk_tube("Sh_Hood", [(0.0, 0.04, hc[2] - 0.10, 0.44), (-0.06, 0.08, hc[2] + 0.24, 0.38), (-0.24, 0.16, hc[2] + 0.56, 0.05)], segs=20, mat=M["purple"]),
+    ]
+    head_parts.extend(mk_chibi_eyes("Sh", hc, hr, eye_sep=0.13, eye_z_off=0.00, eye_scale=1.12, iris_mat=M["glow_ghost"], white_mat=M["glow_ghost"], pupil_mat=None, shine_mat=M["shine"], brow_mat=None, glow_only=True))
+
+    # Glowing outstretched ghost claws (`arm_l`, `arm_r`)
+    claw_l = [
+        mk_sphere("Sh_HandL", radius=0.12, segs=14, rings=10, mat=M["glow_ghost"], loc=(0.34, -0.34, 0.94)),
+        mk_tube("Sh_ClL1", [(0.38, -0.34, 0.98, 0.03), (0.58, -0.44, 1.00, 0.01)], segs=6, mat=M["glow_ghost"]),
+        mk_tube("Sh_ClL2", [(0.38, -0.34, 0.90, 0.03), (0.58, -0.44, 0.90, 0.01)], segs=6, mat=M["glow_ghost"]),
+    ]
+    claw_r = [
+        mk_sphere("Sh_HandR", radius=0.12, segs=14, rings=10, mat=M["glow_ghost"], loc=(0.44, -0.20, 0.78)),
+        mk_tube("Sh_ClR1", [(0.48, -0.20, 0.82, 0.03), (0.68, -0.28, 0.84, 0.01)], segs=6, mat=M["glow_ghost"]),
+        mk_tube("Sh_ClR2", [(0.48, -0.20, 0.74, 0.03), (0.68, -0.28, 0.74, 0.01)], segs=6, mat=M["glow_ghost"]),
+    ]
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "arm_l": claw_l, "arm_r": claw_r})
+    print(f"[Shade] skin QA: unweighted={qa['bind']['meshes']['Sh_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.42, 0.36, 0.72), rim=0.26, spec=0.0, line_radius=0.0085)
+
+    walk_poses = []
+    for i in range(6):
+        ph = math.tau * i / 6.0
+        walk_poses.append((i + 1, {
+            "pelvis": {"loc": (0, 0, math.sin(ph) * 0.12), "rot": (6, 0, math.cos(ph) * 6)},
+            "arm_l": {"loc": (0, -math.sin(ph) * 0.06, 0)},
+            "arm_r": {"loc": (0, math.sin(ph) * 0.06, 0)},
+            "tail": {"rot": (math.cos(ph) * 14, 0, math.sin(ph) * 16)},
+        }))
+    act = write_action_poses(arm, "Shade_Walk", walk_poses, make_active=True)
+    save_blend(os.path.join(SCENE_DIR, "enemy_shade.blend"))
+    _render_action_strip(arm, act, 112, 112, os.path.join(OUT_DIR, "shade_walk.png"), res_px=288, outline_px=2.3)
+    print(f"[Shade] done in {time.time() - t0:.1f}s")
+
+
+def build_enemy_gargoyle():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=288, res_y=288)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.95, pitch_deg=15.0, yaw_deg=-22.0, target=(0.0, 0.0, 0.96))
+    M = _mats()
+    arm = create_armature("GargoyleRig", _wing_bones(scale=0.92))
+
+    deform = []
+    deform.append(mk_sphere("Ga_Torso", radius=0.38, segs=24, rings=16, mat=M["stone_grey"], loc=(0.0, 0.0, 0.80), scale=(1.0, 0.96, 1.05)))
+    deform.append(mk_sphere("Ga_Belly", radius=0.28, segs=18, rings=12, mat=M["stone_belly"], loc=(0.0, -0.18, 0.74), scale=(0.9, 0.65, 0.95)))
+    for side in (-1, 1):
+        deform.append(mk_sphere(f"Ga_Arm_{side}", radius=0.13, segs=14, rings=10, mat=M["stone_grey"], loc=(side * 0.28, -0.22, 0.86)))
+        deform.append(mk_capsule(f"Ga_Leg_{side}", radius=0.11, height=0.18, segs=14, mat=M["stone_grey"], loc=(side * 0.16, -0.04, 0.42)))
+    deform.append(mk_tube("Ga_Tail", [(0.0, 0.22, 0.58, 0.09), (-0.28, 0.46, 0.44, 0.06), (-0.54, 0.54, 0.56, 0.025)], segs=10, mat=M["stone_grey"]))
+    body_mesh = join_meshes(deform, "Ga_BodyMesh")
+
+    hc = (0.0, -0.06, 1.32)
+    hr = 0.37
+    head_parts = [
+        mk_sphere("Ga_Head", radius=hr, segs=24, rings=16, mat=M["stone_grey"], loc=hc, scale=(1.04, 0.96, 0.95)),
+        mk_tube("Ga_HornL1", [(-0.18, 0.0, hc[2] + 0.28, 0.075), (-0.34, 0.06, hc[2] + 0.66, 0.015)], segs=8, mat=M["stone_grey"]),
+        mk_tube("Ga_HornR1", [(0.18, 0.0, hc[2] + 0.28, 0.075), (0.34, 0.06, hc[2] + 0.66, 0.015)], segs=8, mat=M["stone_grey"]),
+        mk_tube("Ga_HornL2", [(-0.30, 0.02, hc[2] + 0.18, 0.065), (-0.52, 0.08, hc[2] + 0.44, 0.014)], segs=8, mat=M["stone_grey"]),
+        mk_tube("Ga_HornR2", [(0.30, 0.02, hc[2] + 0.18, 0.065), (0.52, 0.08, hc[2] + 0.44, 0.014)], segs=8, mat=M["stone_grey"]),
+        mk_tube("Ga_FangL", [(-0.12, -hr * 0.88, hc[2] - 0.14, 0.036), (-0.12, -hr * 0.92, hc[2] - 0.26, 0.01)], segs=8, mat=M["tooth"]),
+        mk_tube("Ga_FangR", [(0.12, -hr * 0.88, hc[2] - 0.14, 0.036), (0.12, -hr * 0.92, hc[2] - 0.26, 0.01)], segs=8, mat=M["tooth"]),
+    ]
+    head_parts.extend(mk_chibi_eyes("Ga", hc, hr, eye_sep=0.135, eye_z_off=0.02, eye_scale=1.12, iris_mat=M["glow_yellow"], white_mat=M["glow_yellow"], pupil_mat=M["pupil"], shine_mat=M["shine"], brow_mat=M["dark_iron"], brow_angle=0.35))
+
+    wing_l = mk_wing_mesh("Ga_WingL", side=-1, span=1.16, chord=0.66, mat_bone=M["stone_grey"], mat_mem=M["garg_wing"], loc=(-0.26, 0.12, 0.94))
+    wing_r = mk_wing_mesh("Ga_WingR", side=1, span=1.16, chord=0.66, mat_bone=M["stone_grey"], mat_mem=M["garg_wing"], loc=(0.26, 0.12, 0.94))
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "wing_l": wing_l, "wing_r": wing_r})
+    print(f"[Gargoyle] skin QA: unweighted={qa['bind']['meshes']['Ga_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.48, 0.46, 0.68), rim=0.22, spec=0.0, line_radius=0.0085)
+
+    walk_poses = []
+    for i in range(6):
+        ph = math.tau * i / 6.0
+        fl = math.sin(ph)
+        walk_poses.append((i + 1, {
+            "pelvis": {"loc": (0, 0, math.cos(ph) * 0.10), "rot": (4, 0, 0)},
+            "wing_l": {"rot": (fl * 10, fl * 34, -fl * 10)},
+            "wing_r": {"rot": (fl * 10, -fl * 34, fl * 10)},
+            "tail": {"rot": (-fl * 12, 0, fl * 14)},
+        }))
+    act = write_action_poses(arm, "Gargoyle_Walk", walk_poses, make_active=True)
+    save_blend(os.path.join(SCENE_DIR, "enemy_gargoyle.blend"))
+    _render_action_strip(arm, act, 112, 112, os.path.join(OUT_DIR, "gargoyle_walk.png"), res_px=288, outline_px=2.3)
+    print(f"[Gargoyle] done in {time.time() - t0:.1f}s")
+
+
+def build_enemy_abomination():
+    t0 = time.time()
+    reset_scene(samples=32, res_x=288, res_y=288)
+    setup_storybook_lights()
+    setup_game_camera(ortho_scale=2.75, pitch_deg=15.0, yaw_deg=-24.0, target=(0.0, 0.0, 0.94))
+    M = _mats()
+    arm = create_armature("AbominationRig", _biped_bones(scale=0.98))
+
+    deform = []
+    for side in (-1, 1):
+        deform.append(mk_capsule(f"Ab_Leg_{side}", radius=0.14, height=0.22, segs=16, mat=M["dark_iron"], loc=(side * 0.24, 0.0, 0.26)))
+    deform.append(mk_lathe("Ab_Torso", [(0.0, 0.34), (0.48, 0.42), (0.54, 0.72), (0.50, 1.00), (0.0, 1.14)], segs=24, mat=M["abom_green"], loc=(0.0, 0.0, 0.0), oval_xy=(1.12, 0.92), subsurf=1))
+    deform.append(mk_torus("Ab_Belt", major_r=0.50, minor_r=0.075, mat=M["leather"], loc=(0.0, 0.0, 0.54), scale=(1.10, 0.92, 1.0)))
+    for side in (-1, 1):
+        deform.append(mk_tube(f"Ab_Arm_{side}", [(side * 0.44, 0.0, 0.98, 0.17), (side * 0.62, -0.08, 0.78, 0.15), (side * 0.68, -0.18, 0.60, 0.14)], segs=14, mat=M["abom_green"]))
+    body_mesh = join_meshes(deform, "Ab_BodyMesh")
+
+    hc = (0.02, -0.04, 1.38)
+    hr = 0.38
+    head_parts = [
+        mk_sphere("Ab_Head", radius=hr, segs=24, rings=16, mat=M["abom_green"], loc=hc, scale=(1.08, 0.96, 0.95)),
+        mk_sphere("Ab_Mouth", radius=0.16, segs=14, rings=10, mat=M["mouth_dark"], loc=(hc[0], hc[1] - hr * 0.80, hc[2] - 0.16), scale=(1.25, 0.45, 0.52)),
+        mk_tube("Ab_Scar", [(hc[0] - 0.18, hc[1] - hr * 0.90, hc[2] + 0.22, 0.022), (hc[0] + 0.16, hc[1] - hr * 0.90, hc[2] + 0.12, 0.022)], segs=8, mat=M["dark_iron"]),
+    ]
+    head_parts.extend(mk_chibi_eyes("Ab", hc, hr, eye_sep=0.145, eye_z_off=0.00, eye_scale=1.05, iris_mat=M["glow_yellow"], white_mat=M["glow_yellow"], pupil_mat=M["pupil"], shine_mat=M["shine"], brow_mat=M["dark_iron"], brow_angle=0.35))
+    chest_parts = [
+        mk_sphere("Ab_BeltOrb", radius=0.10, segs=14, rings=10, mat=M["glow_fel"], loc=(0.0, -0.50, 0.54)),
+        mk_tube("Ab_BellyScar", [(-0.20, -0.48, 0.94, 0.026), (0.20, -0.48, 0.70, 0.026)], segs=8, mat=M["crimson"]),
+    ]
+    cleaver = [
+        mk_tube("Ab_CleavHaft", [(0.62, -0.18, 0.46, 0.04), (0.74, -0.22, 0.78, 0.042)], segs=8, mat=M["wood"]),
+        mk_rounded_box("Ab_Cleaver", size=(0.30, 0.06, 0.52), mat=M["steel"], loc=(0.82, -0.24, 0.96), rot=(0, 0.35, 0), bevel=0.018),
+    ]
+    hook = [
+        mk_tube("Ab_Hook", [(-0.68, -0.18, 0.58, 0.055), (-0.86, -0.28, 0.44, 0.048), (-0.76, -0.34, 0.22, 0.014)], segs=10, mat=M["steel"]),
+    ]
+
+    qa = skin_meshes_smooth(arm, [body_mesh], {"head": head_parts, "chest": chest_parts, "arm_r": cleaver, "arm_l": hook})
+    print(f"[Abomination] skin QA: unweighted={qa['bind']['meshes']['Ab_BodyMesh']['unweighted_verts']}")
+    apply_storybook_npr([o for o in bpy.data.objects if o.type == "MESH"], shadow_tint=(0.56, 0.58, 0.66), rim=0.20, spec=0.0, line_radius=0.0085)
+    act = write_action_poses(arm, "Abomination_Walk", _std_walk_poses(amp=0.85, bob=0.04), make_active=True)
+    save_blend(os.path.join(SCENE_DIR, "enemy_abomination.blend"))
+    _render_action_strip(arm, act, 112, 112, os.path.join(OUT_DIR, "abomination_walk.png"), res_px=288, outline_px=2.3)
+    print(f"[Abomination] done in {time.time() - t0:.1f}s")
 
 
 def main():
+    t_all = time.time()
     os.makedirs(OUT_DIR, exist_ok=True)
-    tmp_path = "/tmp/gc_blender_enemy_frame.png"
-
-    sc = reset_scene(samples=14, res_x=224, res_y=224)
-    sc.cycles.adaptive_threshold = 0.035
-    setup_studio_lighting()
-    setup_isometric_camera(ortho_scale=4.2, pitch_deg=35.0, yaw_deg=-10.0, target=(0.0, 0.0, 1.05))
-    M = _mats()
-
-    specs = [
-        # (builder_fn, strips: [(filename, cell_sz, poses)])
-        (lambda: build_grunt(M), [("grunt_walk.png", 112, _biped_walk())]),
-        (lambda: build_ghoul(M), [("ghoul_walk.png", 112, _biped_walk())]),
-        (lambda: build_troll(M), [("troll_walk.png", 112, _biped_walk())]),
-        (lambda: build_knight(M), [("knight_walk.png", 112, _biped_walk())]),
-        (lambda: build_shade(M), [("shade_walk.png", 112, _biped_walk())]),
-        (lambda: build_gargoyle(M), [("gargoyle_walk.png", 112, _wing_walk())]),
-        (lambda: build_abomination(M, boss=False), [("abomination_walk.png", 112, _biped_walk())]),
-        (lambda: build_abomination(M, boss=True), [
-            ("boss_abom_walk.png", 144, _biped_walk()),
-            ("boss_abom_cast.png", 144, _biped_cast()),
-            ("boss_abom_death.png", 144, _biped_death()),
-        ]),
-        (lambda: build_boss_lich(M), [
-            ("boss_lich_lord_walk.png", 112, _biped_walk()),
-            ("boss_lich_lord_cast.png", 144, _biped_cast()),
-            ("boss_lich_lord_death.png", 144, _biped_death()),
-        ]),
-        (lambda: build_boss_infernal(M), [
-            ("infernal_walk.png", 112, _biped_walk()),
-            ("infernal_roar.png", 144, _biped_cast()),
-            ("infernal_death.png", 144, _biped_death()),
-        ]),
-        (lambda: build_boss_frost_wyrm(M), [
-            ("boss_frost_wyrm_walk.png", 112, _wing_walk()),
-            ("boss_frost_wyrm_cast.png", 144, _wing_cast()),
-            ("boss_frost_wyrm_death.png", 144, _wing_death()),
-        ]),
-        (lambda: build_boss_goblin_bounty(M), [
-            ("goblin_bounty_walk.png", 112, _biped_walk()),
-            ("goblin_bounty_cast.png", 144, _biped_cast()),
-            ("goblin_bounty_death.png", 144, _biped_death()),
-        ]),
+    os.makedirs(SCENE_DIR, exist_ok=True)
+    args = set(sys.argv[sys.argv.index("--") + 1:]) if "--" in sys.argv else set()
+    bosses = [
+        ("boss_abom", build_boss_abom),
+        ("boss_frost_wyrm", build_boss_frost_wyrm),
+        ("boss_lich_lord", build_boss_lich_lord),
+        ("goblin_bounty", build_boss_goblin_bounty),
+        ("infernal", build_boss_infernal),
     ]
-
-    for builder, strips in specs:
-        clear_meshes_and_rigs()
-        arm = builder()
-        for fname, cell_sz, poses in strips:
-            render_strip(arm, poses, cell_sz, os.path.join(OUT_DIR, fname), tmp_path)
-
-    if os.path.exists(tmp_path):
-        os.remove(tmp_path)
-    print("ALL 22 ENEMY & BOSS STRIPS RENDERED SUCCESSFULLY.")
+    enemies = [
+        ("grunt", build_enemy_grunt),
+        ("ghoul", build_enemy_ghoul),
+        ("troll", build_enemy_troll),
+        ("knight", build_enemy_knight),
+        ("shade", build_enemy_shade),
+        ("gargoyle", build_enemy_gargoyle),
+        ("abomination", build_enemy_abomination),
+    ]
+    run_bosses = (not args) or ("bosses" in args)
+    run_enemies = (not args) or ("enemies" in args)
+    for key, fn in bosses:
+        if run_bosses or key in args:
+            fn()
+    for key, fn in enemies:
+        if run_enemies or key in args:
+            fn()
+    print(f"MENAGERIE DONE in {time.time() - t_all:.1f}s")
 
 
 if __name__ == "__main__":
