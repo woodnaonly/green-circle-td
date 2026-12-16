@@ -107,6 +107,17 @@ func lobby_and_narrow_layout() -> void:
 	check(dock_bg != null and launch_card != null, "lobby bottom controls present")
 	if dock_bg != null and launch_card != null:
 		check(not dock_bg.get_global_rect().intersects(launch_card.get_global_rect()), "640x360 lobby dock clear of launch card: %s vs %s" % [dock_bg.get_global_rect(), launch_card.get_global_rect()])
+		check(get_viewport().get_visible_rect().encloses(launch_card.get_global_rect()), "640x360 lobby launch card fits inside viewport: %s in %s" % [launch_card.get_global_rect(), get_viewport().get_visible_rect()])
+	get_window().size = Vector2i(1280, 720)
+	game._show_lobby()
+	await settle()
+	var launch_card_hd: Control = game.lobby_layer.find_child("LobbyLaunchCard", true, false) as Control
+	check(launch_card_hd != null and get_viewport().get_visible_rect().encloses(launch_card_hd.get_global_rect()), "1280x720 lobby launch card fits inside viewport: %s in %s" % [launch_card_hd.get_global_rect() if launch_card_hd else Rect2(), get_viewport().get_visible_rect()])
+	var hero_chip_hd: Control = game.lobby_layer.find_child("LobbyHeroChip", true, false) as Control
+	check(hero_chip_hd != null and hero_chip_hd.get_global_rect().size.x >= 48.0, "1280x720 lobby hero chip does not collapse: %s" % [hero_chip_hd.get_global_rect() if hero_chip_hd else Rect2()])
+	get_window().size = Vector2i(640, 360)
+	game._show_lobby()
+	await settle()
 	for kc in [KEY_G, KEY_H, KEY_P, KEY_C, KEY_M]:
 		tap_key(kc)
 		await settle()

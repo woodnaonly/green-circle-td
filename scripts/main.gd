@@ -1310,6 +1310,7 @@ static func _asc_reward_pct(asc_lv: int) -> int:
 func _rebuild_lobby_ui() -> void:
 	var prev_scroll: int = lobby_world_scroll.scroll_horizontal if (lobby_world_scroll != null and is_instance_valid(lobby_world_scroll)) else -1
 	for c in lobby_layer.get_children():
+		lobby_layer.remove_child(c)
 		c.queue_free()
 	lobby_world_scroll = null
 
@@ -1758,15 +1759,16 @@ func _rebuild_lobby_ui() -> void:
 	lobby_layer.add_child(ready_strip)
 
 	var hero_chip: PanelContainer = PanelContainer.new()
+	hero_chip.name = "LobbyHeroChip"
 	hero_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hero_chip.add_theme_stylebox_override("panel", _make_style(Color(0.97, 0.93, 0.82, 0.94), GOLD_TRIM, 12, 2, 10, 4))
 	hero_chip.mouse_filter = Control.MOUSE_FILTER_PASS
 	ready_strip.add_child(hero_chip)
 	var hero_chip_l: Label = Label.new()
 	hero_chip_l.text = "⚔ %s" % I18n.pick(hmeta, "name")
-	hero_chip_l.clip_text = true
-	hero_chip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if narrow_lobby:
+		hero_chip_l.clip_text = true
+		hero_chip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		hero_chip_l.custom_minimum_size = Vector2(96.0, 0.0)
 	hero_chip.tooltip_text = hero_chip_l.text
 	hero_chip_l.add_theme_font_size_override("font_size", 11)
@@ -1830,10 +1832,13 @@ func _rebuild_lobby_ui() -> void:
 	var launch_card: PanelContainer = PanelContainer.new()
 	launch_card.name = "LobbyLaunchCard"
 	launch_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	launch_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	launch_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	launch_card.offset_left = -float(sr + (292 if ultra_narrow_lobby else (344 if narrow_lobby else 416)))
 	launch_card.offset_right = -float(sr)
-	launch_card.offset_top = -float(sb_bot + ((198 if GameData.max_ascension_unlocked > 0 else 186) if compact_h else 214))
-	launch_card.offset_bottom = -float(sb_bot + 4)
+	var lc_bot_pad: float = float(sb_bot + (6 if compact_h else 10))
+	launch_card.offset_bottom = -lc_bot_pad
+	launch_card.offset_top = -lc_bot_pad
 	launch_card.add_theme_stylebox_override("panel", _make_storybook_panel(IVORY_BG, GOLD_TRIM, 22, 3, 14, 8 if compact_h else 10, 8 if compact_h else 10))
 	lobby_layer.add_child(launch_card)
 	launch_card.modulate.a = 0.82
@@ -1920,6 +1925,7 @@ func _rebuild_lobby_ui() -> void:
 	if boss_ico != null:
 		var b_pan: PanelContainer = PanelContainer.new()
 		b_pan.custom_minimum_size = Vector2(42.0, 42.0) if compact_h else Vector2(54.0, 54.0)
+		b_pan.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b_pan.mouse_filter = Control.MOUSE_FILTER_PASS
 		var lb_id: String = ["infernal", "frost_wyrm", "lich_lord"][clampi(selected_chapter, 0, 2)]
 		b_pan.tooltip_text = "%s\n%s" % [I18n.pick(sel_meta, "boss_label"), I18n.t("codex_hint_" + lb_id)]
