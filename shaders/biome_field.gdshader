@@ -7,7 +7,7 @@ uniform vec4 field;
 uniform float tile_span;
 uniform float elapsed;
 uniform int chapter;
-uniform bool high_detail;
+uniform bool high_detail = true;
 uniform float tension : hint_range(0.0, 1.0) = 0.0;
 uniform float boss_focus : hint_range(0.0, 1.0) = 0.0;
 uniform float overdrive_focus : hint_range(0.0, 1.0) = 0.0;
@@ -178,8 +178,10 @@ void fragment() {
 		float shaft_gain = 1.0 + 0.24 * boss_focus + 0.30 * overdrive_focus;
 		ink += shaft_col * shaft * shaft_gain * (0.65 + 0.35 * clamp(key_slope + 0.5, 0.0, 1.0));
 	}
+	float uv_dist = length(UV - vec2(0.5));
+	float edge_r = smoothstep(0.36, 0.78, uv_dist);
+
 	if (boss_focus > 0.01) {
-		float edge_r = smoothstep(0.36, 0.78, length(UV - vec2(0.5)));
 		float b_pulse = 0.88 + 0.12 * sin(elapsed * 2.4);
 		vec3 vig_tint = (chapter == 1) ? vec3(0.76, 0.86, 0.98) : ((chapter == 2) ? vec3(0.92, 0.74, 0.72) : vec3(0.84, 0.78, 0.70));
 		ink = mix(ink, ink * vig_tint * 0.82, edge_r * boss_focus * b_pulse * 0.42);
@@ -188,7 +190,7 @@ void fragment() {
 	}
 	if (overdrive_focus > 0.01) {
 		float od_spd = mix(2.2, 6.4, overdrive_urgent);
-		float od_edge = smoothstep(0.24, 0.72, length(UV - vec2(0.5)));
+		float od_edge = smoothstep(0.24, 0.72, uv_dist);
 		float od_pulse = 0.76 + 0.24 * sin(elapsed * od_spd);
 		float ley = 0.5 + 0.5 * sin(dot(place, vec2(0.022, 0.016)) - elapsed * 1.45);
 		if (high_detail) {
@@ -202,7 +204,7 @@ void fragment() {
 		ink += od_col * od_center * overdrive_focus * od_pulse;
 	}
 	if (wave_warmth > 0.005) {
-		float w_rad = 1.0 - smoothstep(0.08, 0.78, length(UV - vec2(0.5)));
+		float w_rad = 1.0 - smoothstep(0.08, 0.78, uv_dist);
 		vec3 w_col = (chapter == 1) ? vec3(0.11, 0.16, 0.19) : ((chapter == 2) ? vec3(0.19, 0.12, 0.05) : vec3(0.16, 0.14, 0.06));
 		float w_shimmer = 0.86 + 0.14 * sin(dot(place, vec2(0.011, -0.009)) + elapsed * 2.2);
 		ink += w_col * (0.28 + 0.72 * w_rad) * w_shimmer * wave_warmth * 0.44;
@@ -215,16 +217,39 @@ void fragment() {
 			float loc_glow = 1.0 - smoothstep(0.0, skill_radius * 1.15, wd);
 			ink += skill_tint * (0.10 + 0.58 * band + 0.28 * loc_glow) * skill_flash * 0.32;
 		} else {
-			float s_dist = length(UV - vec2(0.5));
-			float s_rad = 1.0 - smoothstep(0.12, 0.82, s_dist);
-			float s_rim = smoothstep(0.32, 0.82, s_dist);
+			float s_rad = 1.0 - smoothstep(0.12, 0.82, uv_dist);
+			float s_rim = smoothstep(0.32, 0.82, uv_dist);
 			ink += skill_tint * (0.14 + 0.42 * s_rad + 0.34 * s_rim) * skill_flash * 0.24;
 		}
 	}
 	if (bullet_time > 0.01) {
-		float bt_edge = smoothstep(0.24, 0.78, length(UV - vec2(0.5)));
+		float bt_edge = smoothstep(0.24, 0.78, uv_dist);
 		vec3 bt_tint = (chapter == 1) ? vec3(0.84, 0.90, 0.96) : vec3(0.88, 0.85, 0.80);
 		ink = mix(ink, ink * bt_tint * (1.0 - 0.17 * bt_edge), bullet_time);
 	}
+
+	// Merged paper light + tension/anomaly vignettes (eliminates fullscreen overdraw passes)
+	float vig_scale = high_detail ? 1.0 : 0.57;
+	float p_r = clamp(length(UV - vec2(0.43, 0.44)) * 1.251, 0.0, 1.0);
+	vec3 p_glow_col = (chapter == 1) ? vec3(0.76, 0.94, 1.00) : ((chapter == 2) ? vec3(1.00, 0.60, 0.27) : vec3(1.00, 0.91, 0.53));
+	float p_glow_a = ((chapter == 1) ? 0.036 : ((chapter == 2) ? 0.048 : 0.038)) * vig_scale;
+	vec3 p_edge_col = (chapter == 1) ? vec3(0.05, 0.11, 0.19) : ((chapter == 2) ? vec3(0.15, 0.06, 0.05) : vec3(0.14, 0.09, 0.04));
+	float p_edge_a = ((chapter == 2) ? 0.125 : 0.115) * vig_scale;
+	ink = mix(ink, p_glow_col, p_glow_a * (1.0 - smoothstep(0.0, 0.36, p_r)));
+	ink = mix(ink, p_edge_col, p_edge_a * smoothstep(0.61, 1.0, p_r));
+
+	if (tension > 0.02) {
+		float t_pulse = tension * (0.88 + 0.12 * sin(elapsed * 2.6)) * vig_scale;
+		vec3 t_rim = (chapter == 1) ? vec3(0.05, 0.16, 0.28) : ((chapter == 2) ? vec3(0.35, 0.08, 0.06) : vec3(0.29, 0.07, 0.09));
+		float t_alpha = (chapter == 1) ? 0.28 : ((chapter == 2) ? 0.30 : 0.26);
+		ink = mix(ink, t_rim, clamp(edge_r * t_alpha * t_pulse, 0.0, 1.0));
+	}
+	if (anomaly_strength > 0.02) {
+		float a_edge = smoothstep(0.46, 0.74, uv_dist);
+		float a_scale = high_detail ? 1.0 : 0.55;
+		float a_alpha = 0.22 * anomaly_strength * (0.80 + 0.20 * sin(elapsed * 2.1)) * a_scale;
+		ink = mix(ink, anomaly_tint, clamp(a_edge * a_alpha, 0.0, 1.0));
+	}
+
 	COLOR = vec4(ink, 1.0);
 }

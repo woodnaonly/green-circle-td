@@ -31,8 +31,10 @@ func camera(tier: int, size: Vector2i) -> void:
 	get_window().size = size
 	game._enter_battle(tier, false, false)
 	await settle()
-	check(is_equal_approx(a.cam_zoom, 1.15), "battle opens at 115%")
-	check("115%" in game.hud_zoom_btn.text, "HUD reports 115%")
+	var exp_zoom: float = 1.0 if tier == 0 else 1.05
+	var exp_pct: String = "100%" if tier == 0 else "105%"
+	check(is_equal_approx(a.cam_zoom, exp_zoom), "battle opens at " + exp_pct)
+	check(exp_pct in game.hud_zoom_btn.text, "HUD reports " + exp_pct)
 	check(not a.has_method("_get_radar_rect"), "minimap removed, not just hidden")
 	check(is_equal_approx(game.hud_boss_wrap.offset_left + game.hud_boss_wrap.offset_right, 0.0), "boss panel centered")
 	a.cycle_zoom_preset()
@@ -40,7 +42,7 @@ func camera(tier: int, size: Vector2i) -> void:
 	a.cycle_zoom_preset()
 	check(is_equal_approx(a.cam_zoom, a.get_fit_zoom()), "fit preset")
 	a.cycle_zoom_preset()
-	check(is_equal_approx(a.cam_zoom, 1.15), "default preset again")
+	check(is_equal_approx(a.cam_zoom, exp_zoom), "default preset again")
 	if tier > 0:
 		var previous: Vector2 = a.cam_center
 		# Begins inside the navigation strip the old radar captured. Test it at
@@ -48,7 +50,7 @@ func camera(tier: int, size: Vector2i) -> void:
 		a._on_pointer_down(7, Vector2(400, 35))
 		a._on_pointer_move(7, Vector2(310, 35))
 		a._on_pointer_up(7, Vector2(310, 35))
-		check(absf(a.cam_center.x - previous.x - 90.0/1.15) < 0.1, "previous radar region pans rather than jumps")
+		check(absf(a.cam_center.x - previous.x - 90.0/1.05) < 0.1, "previous radar region pans rather than jumps")
 		previous = a.cam_center
 		drag(Vector2(740, 350), Vector2(620, 350))
 		await settle()
@@ -98,6 +100,68 @@ func tap_key(code: Key) -> void:
 	ev.pressed = true
 	get_viewport().push_input(ev, true)
 
+func optional_boss_hud() -> void:
+	var orb = game.hud_bounty_btn
+	var sage = game.hud_xp_btn
+	for locale in I18n.LANG_ORDER:
+		var label: String = (I18n.DICT["bounty_escape_pill_fmt"][locale] % 34) + " 0/3"
+		check(I18n.main_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x <= 60.0, "escape label fits 64px orb: " + label)
+	a.start_battle(0, true)
+	a.launch_next_wave()
+	game._refresh_live_counters()
+	check(not orb.visible and not sage.visible, "both optional boss controls hidden in endless")
+	var funds := a.gold
+	orb.pressed.emit()
+	sage.pressed.emit()
+	check(a.in_wave and a.gold == funds and a.enemies.is_empty(), "stale summon signals cannot spend or spawn in endless")
+	a.start_battle(0, false, true)
+	game._refresh_live_counters()
+	check(not sage.visible and orb.visible and not orb.disabled and orb.icon_kind == "vault_start",
+		"vault reuses bounty control for start only")
+	orb.pressed.emit()
+	game._refresh_live_counters()
+	check(a.in_wave and not sage.visible and orb.visible and not orb.disabled and orb.icon_kind == "vault_settle",
+		"vault starts and exposes settlement instead of summons")
+	for xp_first in [true, false]:
+		a.start_battle(0, false, false)
+		a.wave = 3
+		a.in_wave = true
+		a.gold = 9999
+		a._ensure_optional_boss_unlocked()
+		game._refresh_live_counters()
+		check(orb.visible and not orb.disabled and orb.icon_kind == "bounty"
+			and sage.visible and not sage.disabled and sage.icon_kind == "xp", "campaign restores both summon controls")
+		if xp_first:
+			check(a.summon_xp_boss(), "summon sage before bounty")
+		else:
+			a._tick_optional_boss_cd(a.get_bounty_cd_duration())
+		check(a.summon_bounty_boss(), "summon bounty")
+		var bounty: Dictionary = a.enemies.back()
+		if not xp_first:
+			check(a.summon_xp_boss(), "summon sage after bounty")
+		game._refresh_live_counters()
+		var charge: String = " %d/%d" % [a.get_bounty_charges(), a.get_bounty_max_charges()]
+		var normal: String = I18n.t("bounty_orb_name") + charge
+		var cd: String = "%ds" % ceili(a.bounty_cd)
+		if xp_first:
+			check(game._boss_prog_fill_kind == "xp" and orb.pill_text == I18n.tf("bounty_escape_pill_fmt", [ceili(bounty.escape_timer)]) + charge, "sage keeps top slot; orb shows hidden escape")
+			check(orb.center_text == cd and orb.corner_cd_text == "", "empty orb center still shows recharge")
+		else:
+			check(game._boss_prog_fill_kind == "bounty" and game.hud_boss_cast_badge.text == I18n.tf("bounty_escape_hud_fmt", [bounty.escape_timer]), "bounty keeps top timer when summoned first")
+			check(orb.pill_text == normal and orb.center_text == "" and orb.corner_cd_text == cd, "visible timer leaves charge and corner cooldown intact")
+		a._spawn_enemy({"id": "infernal", "boss": true})
+		a._update_enemies(1.1)
+		game._refresh_live_counters()
+		check(game._boss_prog_fill_kind == "crimson" and orb.pill_text == I18n.tf("bounty_escape_pill_fmt", [ceili(bounty.escape_timer)]) + charge, "main boss takes top slot; orb tracks escape countdown")
+		check(I18n.tf("bounty_escape_hud_fmt", [bounty.escape_timer]) in orb.tooltip_text and orb.cost_text == "%dG" % a.get_bounty_deposit(), "orb tooltip and deposit remain distinct")
+		if xp_first:
+			bounty.hp = 0.0
+		else:
+			bounty.escape_timer = 0.1
+		a._update_enemies(0.2)
+		game._refresh_live_counters()
+		check(orb.pill_text == normal, "orb resets on kill or escape")
+
 func lobby_and_narrow_layout() -> void:
 	get_window().size = Vector2i(640, 360)
 	game._show_lobby()
@@ -138,14 +202,31 @@ func lobby_and_narrow_layout() -> void:
 	# Run AA: Boss HUD trail, shield strip, boss-type fill, and in-world hp_trail checks
 	a._spawn_enemy({"id": "infernal", "boss": true})
 	var b0 := a.enemies[0]
-	b0["shield_taps"] = 2
+	game._refresh_live_counters()
+	await settle()
+	check(a.grant_enemy_shield(b0, 0.05) > 0.0 and b0.shield_taps == 0, "grant real boss shield")
 	game._refresh_live_counters()
 	check(game.hud_boss_trail_prog != null and game.hud_boss_shield_bar != null and game.hud_boss_shield_bar.visible, "boss HUD trail bar & shield strip active")
+	var strip: ColorRect = game.hud_boss_shield_bar
+	var full: float = strip.get_parent().size.x - 8.0
+	check(full > 0.0 and is_equal_approx(strip.size.x, full), "shield strip starts full")
+	a._apply_damage_internal(b0, float(b0.shield) * 0.5, true, 0.0)
+	game._refresh_live_counters()
+	check(is_equal_approx(strip.size.x, full * 0.5), "shield strip tracks shield / max_shield")
+	check(game.hud_boss_btn.text.begins_with("🛡%s " % game._fmt_compact_num(ceili(b0.shield))), "header shows remaining shield HP")
+	check(I18n.tf("boss_bar_live_stat_fmt", [roundi(b0.armor), ceili(b0.shield)]) in game.hud_boss_btn.tooltip_text, "shield tooltip tracks damage")
+	a._apply_damage_internal(b0, float(b0.shield), true, 0.0)
+	game._refresh_live_counters()
+	check(not strip.visible and not game.hud_boss_btn.text.contains("🛡"), "broken shield disappears")
+	b0["shield_taps"] = 2
+	game._refresh_live_counters()
+	check(strip.visible and is_equal_approx(strip.size.x, full * 0.5) and game.hud_boss_btn.text.begins_with("🛡×2 "), "legacy shield taps remain readable")
 	b0["hp"] = float(b0["max_hp"]) * 0.5
 	game._refresh_live_counters()
 	check(game.hud_boss_trail_prog.value > game.hud_boss_prog.value + 5.0, "boss HUD damage trail lags behind live HP")
 	a._process(0.05)
 	check(float(b0.get("hp_trail", 0.0)) > float(b0["hp"]) / maxf(1.0, float(b0["max_hp"])), "in-world boss hp_trail lags behind live HP")
+	optional_boss_hud()
 	# 640x360 WorldMapStrip cleared medallion stays clear of top ribbon
 	game._show_lobby()
 	await settle()

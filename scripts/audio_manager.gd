@@ -5,6 +5,19 @@ var sfx_pool: Array[AudioStreamPlayer] = []
 var current_bgm_key: String = ""
 var bgm_enabled: bool = true
 var sfx_enabled: bool = true
+var bgm_volume: float = 1.0
+var sfx_volume: float = 1.0
+var vibration_enabled: bool = true
+
+const _SettingsStore = preload("res://scripts/settings_store.gd")
+
+const BUS_MASTER: StringName = &"Master"
+const BUS_BGM: StringName = &"BGM"
+const BUS_SFX: StringName = &"SFX"
+const WARMUP_SFX_KEYS: Array[String] = [
+	"click", "build", "upgrade", "coin", "pickup",
+	"arrow", "frost", "poison", "cannon", "lightning", "aura", "bond"
+]
 
 const BGM_PATHS: Dictionary = {
 	"lobby": "res://assets/audio/bgm_lobby.wav",
@@ -50,6 +63,7 @@ var _stream_cache: Dictionary = {}
 var _sfx_idx: int = 0
 var _ui_sfx_idx: int = 0
 var _last_play_ms: Dictionary = {}
+var _last_combat_sfx_ms: int = 0
 var combat_speed_scale: float = 1.0
 var _closing := false
 
@@ -59,14 +73,91 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	get_tree().quit_on_go_back = false
 	get_window().close_requested.connect(_request_quit)
+	_ensure_audio_buses()
 	bgm_player = AudioStreamPlayer.new()
+	bgm_player.bus = BUS_BGM
 	bgm_player.volume_db = -7.5
 	bgm_player.finished.connect(_on_bgm_finished)
 	add_child(bgm_player)
 	for i in range(14):
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
+		p.bus = BUS_SFX
 		add_child(p)
 		sfx_pool.append(p)
+	_init_settings_on_ready()
+	call_deferred("_warm_common_sfx")
+
+func _init_settings_on_ready() -> void:
+	# GameData autoload runs before AudioManager and may populate bgm_enabled/sfx_enabled
+	# from a legacy save file before user://settings.cfg exists.
+	var has_cfg: bool = FileAccess.file_exists(_SettingsStore.settings_path)
+	var pre_bgm: bool = bgm_enabled
+	var pre_sfx: bool = sfx_enabled
+	reload_settings()
+	if not has_cfg:
+		bgm_enabled = pre_bgm
+		sfx_enabled = pre_sfx
+		if not bgm_enabled or not sfx_enabled:
+			_SettingsStore.set_bgm_enabled(bgm_enabled, false)
+			_SettingsStore.set_sfx_enabled(sfx_enabled, false)
+			_SettingsStore.save_settings()
+		_apply_bgm_bus()
+		_apply_sfx_bus()
+
+func reload_settings() -> void:
+	bgm_enabled = _SettingsStore.get_bgm_enabled()
+	sfx_enabled = _SettingsStore.get_sfx_enabled()
+	bgm_volume = clampf(_SettingsStore.get_bgm_volume(), 0.0, 1.0)
+	sfx_volume = clampf(_SettingsStore.get_sfx_volume(), 0.0, 1.0)
+	vibration_enabled = _SettingsStore.get_vibration_enabled()
+	_apply_bgm_bus()
+	_apply_sfx_bus()
+
+func _ensure_audio_buses() -> void:
+	if AudioServer.get_bus_index(BUS_BGM) == -1:
+		var bgm_idx: int = AudioServer.bus_count
+		AudioServer.add_bus(bgm_idx)
+		AudioServer.set_bus_name(bgm_idx, BUS_BGM)
+		AudioServer.set_bus_send(bgm_idx, BUS_MASTER)
+	if AudioServer.get_bus_index(BUS_SFX) == -1:
+		var sfx_idx: int = AudioServer.bus_count
+		AudioServer.add_bus(sfx_idx)
+		AudioServer.set_bus_name(sfx_idx, BUS_SFX)
+		AudioServer.set_bus_send(sfx_idx, BUS_MASTER)
+
+func _apply_bgm_bus() -> void:
+	var idx: int = AudioServer.get_bus_index(BUS_BGM)
+	if idx == -1:
+		return
+	var eff: float = clampf(bgm_volume, 0.0, 1.0)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(eff, 0.0001)))
+	AudioServer.set_bus_mute(idx, (not bgm_enabled) or eff <= 0.001)
+
+func _apply_sfx_bus() -> void:
+	var idx: int = AudioServer.get_bus_index(BUS_SFX)
+	if idx == -1:
+		return
+	var eff: float = clampf(sfx_volume, 0.0, 1.0)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(eff, 0.0001)))
+	AudioServer.set_bus_mute(idx, (not sfx_enabled) or eff <= 0.001)
+
+func _warm_common_sfx() -> void:
+	if _closing:
+		return
+	for k: String in WARMUP_SFX_KEYS:
+		if SFX_PATHS.has(k):
+			_load_stream(str(SFX_PATHS[k]))
+
+func _configure_bgm_loop(st: AudioStream) -> void:
+	if st is AudioStreamWAV:
+		var wav: AudioStreamWAV = st as AudioStreamWAV
+		var sample_frames: int = int(round(wav.get_length() * float(wav.mix_rate)))
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		if sample_frames > 0:
+			wav.loop_end = sample_frames
+	elif st is AudioStreamOggVorbis:
+		(st as AudioStreamOggVorbis).loop = true
 
 func _load_stream(path: String) -> AudioStream:
 	if _stream_cache.has(path):
@@ -95,14 +186,15 @@ func play_bgm(key: String) -> void:
 	var st: AudioStream = _load_stream(path)
 	if st == null:
 		return
-	if st is AudioStreamOggVorbis:
-		(st as AudioStreamOggVorbis).loop = true
+	_configure_bgm_loop(st)
 	bgm_player.stream = st
 	bgm_player.volume_db = -6.5 if key == "boss" else -8.0
 	bgm_player.play()
 
 func set_bgm_enabled(enabled: bool) -> void:
 	bgm_enabled = enabled
+	_SettingsStore.set_bgm_enabled(bgm_enabled)
+	_apply_bgm_bus()
 	if not bgm_enabled:
 		bgm_player.stop()
 	elif current_bgm_key != "":
@@ -112,18 +204,53 @@ func set_bgm_enabled(enabled: bool) -> void:
 
 func set_sfx_enabled(enabled: bool) -> void:
 	sfx_enabled = enabled
+	_SettingsStore.set_sfx_enabled(sfx_enabled)
+	_apply_sfx_bus()
+
+func set_bgm_volume(vol: float, persist: bool = true) -> void:
+	bgm_volume = clampf(vol, 0.0, 1.0)
+	_apply_bgm_bus()
+	if persist:
+		_SettingsStore.set_bgm_volume(bgm_volume)
+
+func set_sfx_volume(vol: float, persist: bool = true) -> void:
+	sfx_volume = clampf(vol, 0.0, 1.0)
+	_apply_sfx_bus()
+	if persist:
+		_SettingsStore.set_sfx_volume(sfx_volume)
+
+func set_vibration_enabled(enabled: bool, persist: bool = true) -> void:
+	vibration_enabled = enabled
+	if persist:
+		_SettingsStore.set_vibration_enabled(vibration_enabled)
 
 func play_sfx(key: String, vol_db: float = -4.0, pitch: float = 1.0) -> void:
-	if _closing or not sfx_enabled:
+	if _closing or not sfx_enabled or sfx_volume <= 0.001:
 		return
 	if not SFX_PATHS.has(key):
 		return
 	var is_combat: bool = COMBAT_SFX_KEYS.has(key)
-	var min_gap_ms: int = int(42.0 * clampf(combat_speed_scale, 1.0, 2.0)) if is_combat else 42
 	var now_ms: int = Time.get_ticks_msec()
+	var min_gap_ms: int = int(110.0 * clampf(combat_speed_scale, 1.0, 2.0)) if is_combat else 48
 	var prev_ms: int = int(_last_play_ms.get(key, 0))
 	if now_ms - prev_ms < min_gap_ms:
 		return
+	if is_combat:
+		var global_gap_ms: int = int(58.0 * clampf(combat_speed_scale, 1.0, 1.6))
+		if now_ms - _last_combat_sfx_ms < global_gap_ms:
+			return
+		var active_combat: int = 0
+		var combat_slots: int = mini(6, sfx_pool.size())
+		for ci in range(combat_slots):
+			if sfx_pool[ci].playing:
+				active_combat += 1
+		if active_combat >= 5:
+			return
+		if active_combat >= 3:
+			vol_db -= 3.0
+		elif active_combat >= 2:
+			vol_db -= 1.5
+		_last_combat_sfx_ms = now_ms
 	_last_play_ms[key] = now_ms
 	var st: AudioStream = _load_stream(str(SFX_PATHS[key]))
 	if st == null or sfx_pool.is_empty():
@@ -131,10 +258,10 @@ func play_sfx(key: String, vol_db: float = -4.0, pitch: float = 1.0) -> void:
 	var p: AudioStreamPlayer
 	if sfx_pool.size() >= 14:
 		if is_combat:
-			p = sfx_pool[_sfx_idx % 9]
+			p = sfx_pool[_sfx_idx % 6]
 			_sfx_idx += 1
 		else:
-			p = sfx_pool[9 + (_ui_sfx_idx % 5)]
+			p = sfx_pool[6 + (_ui_sfx_idx % 8)]
 			_ui_sfx_idx += 1
 	else:
 		p = sfx_pool[_sfx_idx % sfx_pool.size()]
@@ -146,8 +273,11 @@ func play_sfx(key: String, vol_db: float = -4.0, pitch: float = 1.0) -> void:
 	p.play()
 
 func play_combo_sfx(combo: int) -> void:
-	var pitch: float = clampf(1.0 + float(combo) * 0.012, 1.0, 1.48)
-	play_sfx("coin", -5.5, pitch)
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms - int(_last_play_ms.get("coin", 0)) < 180:
+		return
+	var pitch: float = clampf(1.0 + float(combo) * 0.012, 1.0, 1.38)
+	play_sfx("coin", -7.5, pitch)
 
 func play_boss_interrupt_sfx() -> void:
 	play_sfx("shield_break", -2.5, 1.18)
@@ -183,69 +313,52 @@ func play_mythic_ascension_sfx() -> void:
 	vibrate(50)
 
 func play_mythic_attack_sfx(mid: String, is_crit: bool = false) -> void:
-	var cp: float = 0.06 if is_crit else 0.0
+	# Keep sfx_mythic.wav (0.7s ascension fanfare) & sfx_bond.wav (0.3s chord)
+	# reserved for milestone/ascension events; use crisp weapon SFX for attacks.
+	var cp: float = 0.05 if is_crit else 0.0
 	match mid:
 		"lunar_temple":
-			play_sfx("mythic", -7.5, 1.14 + cp)
-			play_sfx("bond", -11.2, 1.24 + cp)
+			play_sfx("arrow", -9.2, 1.16 + cp)
 		"storm_shrine":
-			play_sfx("mythic", -8.0, 1.08 + cp)
-			play_sfx("lightning", -11.5, 1.16 + cp)
+			play_sfx("lightning", -9.4, 1.12 + cp)
 		"frost_dragon":
-			play_sfx("mythic", -7.8, 0.94 + cp)
-			play_sfx("frost", -11.0, 0.92 + cp)
+			play_sfx("frost", -9.4, 0.94 + cp)
 		"plague_doom":
-			play_sfx("mythic", -7.8, 0.84 + cp)
-			play_sfx("poison", -11.0, 0.88 + cp)
+			play_sfx("poison", -9.4, 0.88 + cp)
 		"cryo_fortress":
-			play_sfx("mythic", -7.6, 0.88 + cp)
-			play_sfx("cannon", -11.0, 1.06 + cp)
+			play_sfx("cannon", -9.2, 1.04 + cp)
 		"wither_altar":
-			play_sfx("mythic", -7.8, 0.98 + cp)
-			play_sfx("aura", -11.5, 0.86 + cp)
+			play_sfx("aura", -10.0, 0.90 + cp)
 		_:
-			play_sfx("mythic", -7.5, 1.0 + cp)
-	if is_crit and mid != "lunar_temple":
-		play_sfx("bond", -12.0, 1.32)
+			play_sfx("arrow", -9.5, 1.0 + cp)
 
 func play_tower_attack_sfx(tid: String, br: String = "", is_crit: bool = false) -> void:
+	var cp: float = 0.05 if is_crit else 0.0
 	match tid:
 		"archer":
 			var p: float = 0.86 if br == "sniper" else (1.14 if br == "multishot" else 1.0)
-			play_sfx("arrow", -6.8 if br == "sniper" else -7.5, p + (0.06 if is_crit else 0.0))
-			if is_crit and br == "sniper":
-				play_sfx("bond", -12.0, 1.28)
+			play_sfx("arrow", -7.8 if br == "sniper" else -8.5, p + cp)
 		"frost":
 			var p: float = 1.18 if br == "ice_lance" else (0.88 if br == "blizzard_spire" else 1.0)
-			play_sfx("frost", -7.2 if br != "" else -7.5, p + (0.06 if is_crit else 0.0))
-			if is_crit:
-				play_sfx("bond", -12.5, 1.32)
+			play_sfx("frost", -8.2 if br != "" else -8.5, p + cp)
 		"poison":
 			var p: float = 1.12 if br == "venom_lord" else (0.84 if br == "plague_cloud" else 1.0)
-			play_sfx("poison", -7.5, p + (0.06 if is_crit else 0.0))
-			if is_crit:
-				play_sfx("bond", -12.5, 1.18)
+			play_sfx("poison", -8.5, p + cp)
 		"cannon":
 			var p: float = 0.82 if br == "siege_breaker" else (1.12 if br == "cluster_bomb" else 1.0)
-			play_sfx("cannon", -5.8 if br == "siege_breaker" else -6.6, p + (0.06 if is_crit else 0.0))
-			if is_crit:
-				play_sfx("bond", -12.5, 0.96)
+			play_sfx("cannon", -6.8 if br == "siege_breaker" else -7.6, p + cp)
 		"lightning":
 			var p: float = 0.86 if br == "thunder_orb" else (1.16 if br == "chain_storm" else 1.0)
-			play_sfx("lightning", -6.6 if br == "thunder_orb" else -7.0, p + (0.06 if is_crit else 0.0))
-			if is_crit:
-				play_sfx("bond", -12.5, 1.36)
+			play_sfx("lightning", -7.6 if br == "thunder_orb" else -8.0, p + cp)
 		"aura":
 			if br == "war_drum":
-				play_sfx("aura", -9.2, 0.88)
-				play_sfx("cannon", -13.2, 0.68)
+				play_sfx("aura", -10.2, 0.88)
 			elif br == "gold_totem":
-				play_sfx("aura", -9.5, 1.14)
-				play_sfx("coin", -13.5, 1.28)
+				play_sfx("aura", -10.5, 1.14)
 			else:
-				play_sfx("aura", -9.5, 1.0)
+				play_sfx("aura", -10.5, 1.0)
 		_:
-			play_sfx(tid, -7.5, 1.0)
+			play_sfx(tid, -8.5, 1.0)
 
 func play_boss_arrive_sfx(boss_id: String, dual_affix: bool = false) -> void:
 	match boss_id:
@@ -258,6 +371,22 @@ func play_boss_arrive_sfx(boss_id: String, dual_affix: bool = false) -> void:
 		"infernal":
 			play_sfx("cannon", -4.6, 0.66)
 			play_sfx("boss_warn", -4.2, 0.82)
+		"dreadlord":
+			play_sfx("poison", -4.2, 0.84)
+			play_sfx("aura", -5.2, 0.72)
+			play_sfx("boss_warn", -4.4, 0.92)
+		"pit_lord":
+			play_sfx("cannon", -3.8, 0.58)
+			play_sfx("shield_break", -5.8, 0.72)
+			play_sfx("boss_warn", -4.0, 0.76)
+		"magma_titan":
+			play_sfx("cannon", -3.2, 0.54)
+			play_sfx("thunder", -6.2, 0.68)
+			play_sfx("boss_warn", -3.8, 0.72)
+		"void_reaper":
+			play_sfx("lightning", -4.0, 0.78)
+			play_sfx("mythic", -6.0, 0.86)
+			play_sfx("boss_warn", -4.2, 0.96)
 		"lich_lord":
 			play_sfx("frost", -4.0, 0.78)
 			play_sfx("shield_break", -6.2, 0.74)
@@ -425,6 +554,8 @@ func play_hero_voice(hero_id: String, vol_db: float = -3.0) -> void:
 		play_sfx("hero_sh", vol_db, 1.0)
 
 func vibrate(duration_ms: int = 25) -> void:
+	if _closing or not vibration_enabled:
+		return
 	if OS.has_feature("mobile") or OS.get_name() == "Android":
 		Input.vibrate_handheld(clampi(duration_ms, 10, 180))
 
@@ -545,6 +676,22 @@ func play_boss_cast_sfx(boss_id: String, dampened: bool = false) -> void:
 		play_sfx("frost", -2.5 + db_off, (0.86 if boss_id == "frost_wyrm" else 1.02) * p_mul)
 		play_sfx("shield_break", -6.2 + db_off, 1.12 * p_mul)
 		vibrate(14 if dampened else 24)
+	elif boss_id == "dreadlord":
+		play_sfx("poison", -3.0 + db_off, 0.94 * p_mul)
+		play_sfx("aura", -5.0 + db_off, 0.74 * p_mul)
+		vibrate(14 if dampened else 22)
+	elif boss_id == "pit_lord":
+		play_sfx("cannon", -2.6 + db_off, 0.68 * p_mul)
+		play_sfx("boss_warn", -5.8 + db_off, 0.80 * p_mul)
+		vibrate(16 if dampened else 28)
+	elif boss_id == "magma_titan":
+		play_sfx("cannon", -2.2 + db_off, 0.62 * p_mul)
+		play_sfx("thunder", -5.6 + db_off, 0.76 * p_mul)
+		vibrate(18 if dampened else 30)
+	elif boss_id == "void_reaper":
+		play_sfx("lightning", -2.6 + db_off, 0.84 * p_mul)
+		play_sfx("shield_break", -5.8 + db_off, 1.18 * p_mul)
+		vibrate(16 if dampened else 26)
 	else:
 		play_sfx("bounty" if boss_id == "goblin_bounty" else "aura", -4.2 + db_off, 1.14 * p_mul)
 	if dampened:
@@ -665,17 +812,11 @@ func play_sell_confirm_sfx() -> void:
 
 func play_hero_attack_sfx(hero_id: String, is_crit: bool = false) -> void:
 	if hero_id == "blademaster":
-		play_sfx("arrow", -6.6 if is_crit else -7.2, 0.80 if is_crit else 0.95)
-		if is_crit:
-			play_sfx("cannon", -11.8, 1.30)
+		play_sfx("arrow", -7.4 if is_crit else -8.2, 0.82 if is_crit else 0.95)
 	elif hero_id == "archmage":
-		play_sfx("frost", -7.4 if is_crit else -8.0, 1.34 if is_crit else 1.26)
-		if is_crit:
-			play_sfx("bond", -11.5, 1.34)
+		play_sfx("frost", -8.2 if is_crit else -8.8, 1.34 if is_crit else 1.26)
 	else:
-		play_sfx("lightning", -7.4 if is_crit else -8.0, 1.28 if is_crit else 1.20)
-		if is_crit:
-			play_sfx("aura", -10.8, 1.26)
+		play_sfx("lightning", -8.2 if is_crit else -8.8, 1.28 if is_crit else 1.20)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():

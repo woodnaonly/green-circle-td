@@ -68,7 +68,7 @@ func _ready() -> void:
 	await build(0, "archer")
 	await build(2, "archer")
 	await build(4, "archer")
-	check(a.gold == 5, "3 archers for 255G")
+	check(a.gold == int(GameData.CHAPTERS[0].start_gold) - 255, "3 archers for 255G")
 	await touch_pad(0)
 	press(I18n.t("prio_weak"))
 	await settle()
@@ -175,10 +175,10 @@ func boundaries() -> void:
 	a.choose_branch(0, "sniper")
 	a._spawn_enemy({"id":"ghoul"})
 	p = a.pads[0]
-	a.enemies[0].pos = p.pos + Vector2.RIGHT * 350.0
+	a.enemies[0].pos = p.pos + Vector2.RIGHT * 340.0
 	a._update_towers(1.0)
-	check(a.projectiles.size() == 1 and p.cd > 0, "350 VIP sniper shot, no dry cooldown")
-	print("controlled: VIP sniper range ", a.get_pad_tower_stats(0).range, ", distance 350, shots ", a.projectiles.size())
+	check(a.projectiles.size() == 1 and p.cd > 0, "340 VIP sniper shot, no dry cooldown")
+	print("controlled: VIP sniper range ", a.get_pad_tower_stats(0).range, ", distance 340, shots ", a.projectiles.size())
 	a.projectiles.clear()
 	a.enemies[0].pos = p.pos + Vector2.DOWN * 365.0
 	a._update_towers(1.0)
@@ -203,10 +203,10 @@ func boundaries() -> void:
 	a.choose_branch(0, "thunder_orb")
 	check(a.pads[0].prio == "boss", "visible conduit default")
 	a.set_tower_prio(0, "first")
-	for id in ["ghoul", "grunt", "infernal"]:
+	for id in ["ghoul", "grunt", "troll", "infernal"]:
 		a._spawn_enemy({"id":id})
 	a._update_towers(1.0)
-	check(a.enemies[0].shock_timer > 0 and a.enemies[1].shock_timer > 0 and a.enemies[2].shock_timer == 0, "no hidden boss override; stable ties")
+	check(a.enemies[0].shock_timer > 0 and a.enemies[1].shock_timer > 0 and a.enemies[2].shock_timer > 0 and a.enemies[3].shock_timer == 0, "no hidden boss override; stable ties")
 	for mid in ["lunar_temple", "storm_shrine", "wither_altar"]:
 		a.start_battle(0)
 		var info: Dictionary = GameData.MYTHIC_TOWERS[mid]
@@ -323,7 +323,7 @@ func quick_orders() -> void:
 # Optional long route: an uninterrupted new campaign through the first
 # relic choice and the first flying wave. No state edits, no combat stepping.
 func campaign_route() -> void:
-	for w in range(2, 7):
+	for w in range(2, 8):
 		if failures:
 			return
 		for idx in [0, 2, 4]:
@@ -345,7 +345,7 @@ func campaign_route() -> void:
 			await settle()
 			press(I18n.t("close"))
 			await settle()
-		if w == 6:
+		if w == 7:
 			await touch_pad(0)
 			press(I18n.t("prio_air"))
 			await settle()
@@ -358,10 +358,10 @@ func campaign_route() -> void:
 			await get_tree().process_frame
 			if not a.in_wave or a.wave != w:
 				break
-			if w == 6 and not seen_air and a.enemies.any(func(en): return en.flying and en.hp > 0):
+			if w == 7 and not seen_air and a.enemies.any(func(en): return en.flying and en.hp > 0):
 				await touch_pad(0)
 				if game._pad_focus_lbl != null:
-					print("W6 Air First: ", game._pad_focus_lbl.text)
+					print("W7 Air First: ", game._pad_focus_lbl.text)
 					seen_air = game._pad_focus_lbl.text.contains(I18n.pick(GameData.ENEMIES.gargoyle, "name"))
 				press(I18n.t("close"))
 				await settle()
@@ -370,7 +370,7 @@ func campaign_route() -> void:
 			press(I18n.t("relic_inscribe_btn"))
 			await settle()
 			check(a.relics_owned.size() == 1, "boss relic")
-		if w == 6:
+		if w == 7:
 			check(seen_air, "actual airborne target")
 		print("live: W", a.wave, ", queue ", a.spawn_queue.size(), ", alive ", a.enemies.size(), ", gold ", a.gold, ", archer damage ", a.damage_stats.archer, ", levels ", [a.pads[0].level, a.pads[2].level, a.pads[4].level])
 		check(a.wave == w and not a.in_wave and a.enemies.is_empty(), "W%d clear" % w)

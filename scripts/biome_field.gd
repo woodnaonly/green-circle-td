@@ -3,15 +3,57 @@ extends Sprite2D
 # One world-anchored sheet, always behind Arena's immediate-mode drawings.
 # Not a Control: no GUI focus, pointer hit area or input handler.
 const FIELD := preload("res://shaders/biome_field.gdshader")
+const FIELD_LITE := preload("res://shaders/biome_field_lite.gdshader")
 const LEAF := preload("res://assets/maps/wind_leaf.svg")
+
+const U_CHAPTER: StringName = &"chapter"
+const U_FIELD: StringName = &"field"
+const U_TILE_SPAN: StringName = &"tile_span"
+const U_ELAPSED: StringName = &"elapsed"
+const U_HIGH_DETAIL: StringName = &"high_detail"
+const U_TENSION: StringName = &"tension"
+const U_BOSS_FOCUS: StringName = &"boss_focus"
+const U_OVERDRIVE_FOCUS: StringName = &"overdrive_focus"
+const U_OVERDRIVE_URGENT: StringName = &"overdrive_urgent"
+const U_WAVE_WARMTH: StringName = &"wave_warmth"
+const U_SKILL_FLASH: StringName = &"skill_flash"
+const U_SKILL_TINT: StringName = &"skill_tint"
+const U_SKILL_ORIGIN: StringName = &"skill_origin"
+const U_SKILL_RADIUS: StringName = &"skill_radius"
+const U_BULLET_TIME: StringName = &"bullet_time"
+const U_ANOMALY_TINT: StringName = &"anomaly_tint"
+const U_ANOMALY_STRENGTH: StringName = &"anomaly_strength"
+const U_ANOMALY_KIND: StringName = &"anomaly_kind"
+
 var _leaf_uv := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
 var _leaf_quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 var _leaf_col := PackedColorArray([Color.WHITE])
 var _snow_glint := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 var elapsed := 0.0
 var _chapter := -1
-var _paint := ShaderMaterial.new()
-var _paper_light: Array[GradientTexture2D] = []
+var _paint_high := ShaderMaterial.new()
+var _paint_lite := ShaderMaterial.new()
+var _paint: ShaderMaterial = null
+var _active_quality := -1
+var _cache_ready := false
+var _last_viewport_size := Vector2(-1.0, -1.0)
+var _last_field := Vector4(NAN, NAN, NAN, NAN)
+var _last_tile_span := -1.0
+var _last_elapsed := -1.0
+var _last_high_detail := false
+var _last_tension := -1.0
+var _last_boss_focus := -1.0
+var _last_overdrive_focus := -1.0
+var _last_overdrive_urgent := -1.0
+var _last_wave_warmth := -1.0
+var _last_skill_flash := -1.0
+var _last_skill_tint := Vector3(-1.0, -1.0, -1.0)
+var _last_skill_origin := Vector2(NAN, NAN)
+var _last_skill_radius := -1.0
+var _last_bullet_time := -1.0
+var _last_anomaly_tint := Vector3(-1.0, -1.0, -1.0)
+var _last_anomaly_strength := -1.0
+var _last_anomaly_kind := -1
 var _tension := 0.0
 var _boss_focus := 0.0
 var _overdrive_focus := 0.0
@@ -22,11 +64,9 @@ var _skill_tint := Color(0.45, 0.88, 1.0)
 var _skill_origin := Vector2.ZERO
 var _skill_radius := 0.0
 var _bullet_time := 0.0
-var _tension_vignette: Array[GradientTexture2D] = []
 var _anomaly_strength := 0.0
 var _anomaly_tint := Color(0.0, 0.0, 0.0)
 var _anomaly_id := ""
-var _anomaly_vignette: GradientTexture2D = null
 
 func _init() -> void:
 	name = "BiomeField"
@@ -35,7 +75,9 @@ func _init() -> void:
 	visible = false
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_paint.shader = FIELD
+	_paint_high.shader = FIELD
+	_paint_lite.shader = FIELD_LITE
+	_paint = _paint_lite
 	material = _paint
 
 func place_tile(tile: Texture2D, view: Rect2, viewport_size: Vector2, span: float,
@@ -43,31 +85,85 @@ func place_tile(tile: Texture2D, view: Rect2, viewport_size: Vector2, span: floa
 	visible = quality > 0 and tile != null
 	if not visible:
 		return false
-	if texture != tile:
+	var is_high: bool = quality == 2
+	if _active_quality != quality:
+		_active_quality = quality
+		_paint = _paint_high if is_high else _paint_lite
+		material = _paint
+		_cache_ready = false
+		_chapter = -1
+	var tex_changed: bool = texture != tile
+	if tex_changed:
 		texture = tile
+	if self_modulate != ink:
 		self_modulate = ink
-	if _chapter != chapter:
+	if tex_changed or viewport_size != _last_viewport_size:
+		_last_viewport_size = viewport_size
+		scale = viewport_size / tile.get_size()
+	if not _cache_ready or _chapter != chapter:
 		_chapter = chapter
-		_paint.set_shader_parameter("chapter", chapter)
-	scale = viewport_size / tile.get_size()
-	_paint.set_shader_parameter("field", Vector4(view.position.x, view.position.y, view.size.x, view.size.y))
-	_paint.set_shader_parameter("tile_span", span)
-	_paint.set_shader_parameter("elapsed", elapsed)
-	_paint.set_shader_parameter("high_detail", quality == 2)
-	_paint.set_shader_parameter("tension", _tension)
-	_paint.set_shader_parameter("boss_focus", _boss_focus * (0.65 if quality == 1 else 1.0))
-	_paint.set_shader_parameter("overdrive_focus", _overdrive_focus * (0.60 if quality == 1 else 1.0))
-	_paint.set_shader_parameter("overdrive_urgent", _overdrive_urgent)
-	_paint.set_shader_parameter("wave_warmth", _wave_warmth * (0.60 if quality == 1 else 1.0))
-	_paint.set_shader_parameter("skill_flash", _skill_flash * (0.65 if quality == 1 else 1.0))
-	_paint.set_shader_parameter("skill_tint", Vector3(_skill_tint.r, _skill_tint.g, _skill_tint.b))
-	_paint.set_shader_parameter("skill_origin", _skill_origin)
-	_paint.set_shader_parameter("skill_radius", _skill_radius)
-	_paint.set_shader_parameter("bullet_time", _bullet_time)
-	_paint.set_shader_parameter("anomaly_tint", Vector3(_anomaly_tint.r, _anomaly_tint.g, _anomaly_tint.b))
-	_paint.set_shader_parameter("anomaly_strength", _anomaly_strength)
-	var a_kind: int = 1 if _anomaly_id == "blood" else (2 if _anomaly_id == "rift" else (3 if _anomaly_id == "soul" else 0))
-	_paint.set_shader_parameter("anomaly_kind", a_kind)
+		_paint.set_shader_parameter(U_CHAPTER, chapter)
+	var new_field := Vector4(view.position.x, view.position.y, view.size.x, view.size.y)
+	if not _cache_ready or new_field != _last_field:
+		_last_field = new_field
+		_paint.set_shader_parameter(U_FIELD, new_field)
+	if not _cache_ready or span != _last_tile_span:
+		_last_tile_span = span
+		_paint.set_shader_parameter(U_TILE_SPAN, span)
+	if not _cache_ready or elapsed != _last_elapsed:
+		_last_elapsed = elapsed
+		_paint.set_shader_parameter(U_ELAPSED, elapsed)
+	if is_high and (not _cache_ready or is_high != _last_high_detail):
+		_last_high_detail = is_high
+		_paint.set_shader_parameter(U_HIGH_DETAIL, is_high)
+	if not _cache_ready or _tension != _last_tension:
+		_last_tension = _tension
+		_paint.set_shader_parameter(U_TENSION, _tension)
+	var bf: float = _boss_focus * (1.0 if is_high else 0.65)
+	if not _cache_ready or bf != _last_boss_focus:
+		_last_boss_focus = bf
+		_paint.set_shader_parameter(U_BOSS_FOCUS, bf)
+	var odf: float = _overdrive_focus * (1.0 if is_high else 0.60)
+	if not _cache_ready or odf != _last_overdrive_focus:
+		_last_overdrive_focus = odf
+		_paint.set_shader_parameter(U_OVERDRIVE_FOCUS, odf)
+	if not _cache_ready or _overdrive_urgent != _last_overdrive_urgent:
+		_last_overdrive_urgent = _overdrive_urgent
+		_paint.set_shader_parameter(U_OVERDRIVE_URGENT, _overdrive_urgent)
+	var ww: float = _wave_warmth * (1.0 if is_high else 0.60)
+	if not _cache_ready or ww != _last_wave_warmth:
+		_last_wave_warmth = ww
+		_paint.set_shader_parameter(U_WAVE_WARMTH, ww)
+	var sf: float = _skill_flash * (1.0 if is_high else 0.65)
+	if not _cache_ready or sf != _last_skill_flash:
+		_last_skill_flash = sf
+		_paint.set_shader_parameter(U_SKILL_FLASH, sf)
+	var st_vec := Vector3(_skill_tint.r, _skill_tint.g, _skill_tint.b)
+	if not _cache_ready or st_vec != _last_skill_tint:
+		_last_skill_tint = st_vec
+		_paint.set_shader_parameter(U_SKILL_TINT, st_vec)
+	if not _cache_ready or _skill_origin != _last_skill_origin:
+		_last_skill_origin = _skill_origin
+		_paint.set_shader_parameter(U_SKILL_ORIGIN, _skill_origin)
+	if not _cache_ready or _skill_radius != _last_skill_radius:
+		_last_skill_radius = _skill_radius
+		_paint.set_shader_parameter(U_SKILL_RADIUS, _skill_radius)
+	if not _cache_ready or _bullet_time != _last_bullet_time:
+		_last_bullet_time = _bullet_time
+		_paint.set_shader_parameter(U_BULLET_TIME, _bullet_time)
+	var at_vec := Vector3(_anomaly_tint.r, _anomaly_tint.g, _anomaly_tint.b)
+	if not _cache_ready or at_vec != _last_anomaly_tint:
+		_last_anomaly_tint = at_vec
+		_paint.set_shader_parameter(U_ANOMALY_TINT, at_vec)
+	if not _cache_ready or _anomaly_strength != _last_anomaly_strength:
+		_last_anomaly_strength = _anomaly_strength
+		_paint.set_shader_parameter(U_ANOMALY_STRENGTH, _anomaly_strength)
+	if is_high:
+		var a_kind: int = 1 if _anomaly_id == "blood" else (2 if _anomaly_id == "rift" else (3 if _anomaly_id == "soul" else 0))
+		if not _cache_ready or a_kind != _last_anomaly_kind:
+			_last_anomaly_kind = a_kind
+			_paint.set_shader_parameter(U_ANOMALY_KIND, a_kind)
+	_cache_ready = true
 	return true
 
 func step_atmosphere(dt: float, target_tension: float, anomaly_id: String = "", boss_active: bool = false, overdrive_rem: float = 0.0, bullet_time: bool = false) -> void:
@@ -395,59 +491,8 @@ func draw_ambient(surface: CanvasItem, view: Rect2, chapter: int, quality: int) 
 			_snow_glint[3] = wp + Vector2(-wrad * 0.72, 0.0)
 			surface.draw_colored_polygon(_snow_glint, Color(1.0, 0.94, 0.56, 0.82 * wfade))
 
-# A single generated texture pass on the battle canvas after world effects.
-# The HUD and localized labels are separate CanvasItems above this pass.
-func draw_paper_light(surface: CanvasItem, view_size: Vector2, chapter: int, quality: int) -> void:
-	if quality <= 0:
-		return
-	if _paper_light.is_empty():
-		var glows: Array[Color] = [Color(1.00,0.91,0.53,0.038), Color(0.76,0.94,1.00,0.036), Color(1.00,0.60,0.27,0.048)]
-		var edges: Array[Color] = [Color(0.14,0.09,0.04,0.115), Color(0.05,0.11,0.19,0.115), Color(0.15,0.06,0.05,0.125)]
-		for ci in range(3):
-			var glow: Color = glows[ci]
-			var edge: Color = edges[ci]
-			var curve := Gradient.new()
-			curve.offsets = PackedFloat32Array([0.0, 0.36, 0.61, 1.0])
-			curve.colors = PackedColorArray([glow, Color(glow, 0.0), Color(edge, 0.0), edge])
-			var paper := GradientTexture2D.new()
-			paper.gradient = curve
-			paper.width = 112
-			paper.height = 96
-			paper.fill = GradientTexture2D.FILL_RADIAL
-			paper.fill_from = Vector2(0.43, 0.44)
-			paper.fill_to = Vector2(1.0, 1.0)
-			_paper_light.append(paper)
-	surface.draw_texture_rect(_paper_light[clampi(chapter, 0, 2)], Rect2(Vector2.ZERO, view_size),
-		false, Color(1.0, 1.0, 1.0, 0.57 if quality == 1 else 1.0))
-	if _tension > 0.02:
-		if _tension_vignette.is_empty():
-			for rim: Color in [Color(0.29, 0.07, 0.09, 0.26), Color(0.05, 0.16, 0.28, 0.28), Color(0.35, 0.08, 0.06, 0.30)]:
-				var tc := Gradient.new()
-				tc.offsets = PackedFloat32Array([0.0, 0.52, 1.0])
-				tc.colors = PackedColorArray([Color(rim, 0.0), Color(rim, 0.0), rim])
-				var tv := GradientTexture2D.new()
-				tv.gradient = tc
-				tv.width = 112
-				tv.height = 96
-				tv.fill = GradientTexture2D.FILL_RADIAL
-				tv.fill_from = Vector2(0.50, 0.52)
-				tv.fill_to = Vector2(1.0, 1.0)
-				_tension_vignette.append(tv)
-		var pulse_a: float = _tension * (0.88 + 0.12 * sin(elapsed * 2.6)) * (0.57 if quality == 1 else 1.0)
-		surface.draw_texture_rect(_tension_vignette[clampi(chapter, 0, 2)], Rect2(Vector2.ZERO, view_size),
-			false, Color(1.0, 1.0, 1.0, pulse_a))
-	if _anomaly_strength > 0.02:
-		if _anomaly_vignette == null:
-			var ac := Gradient.new()
-			ac.offsets = PackedFloat32Array([0.0, 0.66, 1.0])
-			ac.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.22)])
-			_anomaly_vignette = GradientTexture2D.new()
-			_anomaly_vignette.gradient = ac
-			_anomaly_vignette.width = 112
-			_anomaly_vignette.height = 96
-			_anomaly_vignette.fill = GradientTexture2D.FILL_RADIAL
-			_anomaly_vignette.fill_from = Vector2(0.50, 0.50)
-			_anomaly_vignette.fill_to = Vector2(1.0, 1.0)
-		var a_alpha := _anomaly_strength * (0.80 + 0.20 * sin(elapsed * 2.1)) * (0.55 if quality == 1 else 1.0)
-		surface.draw_texture_rect(_anomaly_vignette, Rect2(Vector2.ZERO, view_size),
-			false, Color(_anomaly_tint.r, _anomaly_tint.g, _anomaly_tint.b, a_alpha))
+# Paper light, tension vignette, and anomaly vignette are merged directly into
+# biome_field.gdshader / biome_field_lite.gdshader to eliminate 3 fullscreen
+# translucent overdraw passes. Signature kept for backward compatibility.
+func draw_paper_light(_surface: CanvasItem, _view_size: Vector2, _chapter: int, _quality: int) -> void:
+	return
